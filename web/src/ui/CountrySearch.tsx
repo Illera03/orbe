@@ -3,13 +3,24 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { flyToBounds } from '../map/globe'
 import { useAppStore } from '../state/store'
-import { buildIndex, loadCountries, search, type Country, type CountryEntry } from './countryIndex'
+import {
+  buildIndex,
+  buildIndicatorIndex,
+  loadCountries,
+  search,
+  type Country,
+  type CountryEntry,
+  type IndicatorEntry,
+} from './countryIndex'
 
 const icon = { width: 18, height: 18, viewBox: '0 0 24 24', 'aria-hidden': true, focusable: false } as const
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' } as const
 
+type Result = { kind: 'country'; entry: CountryEntry } | { kind: 'indicator'; entry: IndicatorEntry }
+
 /**
- * Buscador de países con el patrón combobox de ARIA (lista con `aria-activedescendant`).
+ * Buscador de países e indicadores del catálogo con el patrón combobox de ARIA (lista con `aria-activedescendant`),
+ * con los resultados en dos grupos con nombre: «Países» e «Indicadores».
  * Escritorio: campo siempre visible. Móvil: un botón de 44 px despliega el campo bajo la barra (app.css).
  * `countries.json` se descarga al enfocar el campo, no en el arranque.
  * La lista va en un portal fuera de la barra: dentro, el `backdrop-filter` de la barra anula el de la lista.
@@ -20,6 +31,8 @@ export function CountrySearch() {
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
   const markInteraction = useAppStore((s) => s.markInteraction)
+  const indicators = useAppStore((s) => s.catalog?.indicators)
+  const setIndicator = useAppStore((s) => s.setIndicator)
   const [countries, setCountries] = useState<Country[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [query, setQuery] = useState('')
@@ -35,7 +48,16 @@ export function CountrySearch() {
 
   const index = useMemo(() => (countries ? buildIndex(countries, language) : []), [countries, language])
   const value = (chosen && index.find((c) => c.a3 === chosen)?.name) || query
-  const results = useMemo(() => search(index, value, language), [index, value, language])
+  const indicatorIndex = useMemo(() => buildIndicatorIndex(indicators ?? [], language), [indicators, language])
+  const groups = useMemo(
+    () => [
+      { kind: 'country' as const, results: search(index, value, language) },
+      { kind: 'indicator' as const, results: search(indicatorIndex, value, language, 5) },
+    ],
+    [index, indicatorIndex, value, language],
+  )
+  // Orden de las flechas: países y luego indicadores, como se ven.
+  const results: Result[] = groups.flatMap((g) => g.results.map((entry) => ({ kind: g.kind, entry }) as Result))
   const showList = open && results.length > 0
 
   const [host, setHost] = useState<Element | null>(null)
@@ -78,11 +100,17 @@ export function CountrySearch() {
     toggle.current?.focus()
   }
 
-  const choose = (country: CountryEntry) => {
-    markInteraction()
-    flyToBounds(country.bbox)
-    setChosen(country.a3)
-    setQuery(country.name)
+  const choose = (result: Result) => {
+    if (result.kind === 'indicator') {
+      setIndicator(result.entry.id)
+      setChosen(null)
+      setQuery('')
+    } else {
+      markInteraction()
+      flyToBounds(result.entry.bbox)
+      setChosen(result.entry.a3)
+      setQuery(result.entry.name)
+    }
     close()
     if (expanded) collapse()
   }
@@ -120,9 +148,11 @@ export function CountrySearch() {
 
   let status = ''
   if (open && value.trim()) {
-    if (failed) status = t('search.error')
+    // Los indicadores ya están en el store: puede haber resultados mientras los países cargan o si fallan.
+    if (results.length) status = t('search.results', { count: results.length })
+    else if (failed) status = t('search.error')
     else if (!countries) status = t('search.loading')
-    else status = results.length ? t('search.results', { count: results.length }) : t('search.noResults')
+    else status = t('search.noResults')
   }
 
   return (
@@ -180,22 +210,35 @@ export function CountrySearch() {
       {host &&
         createPortal(
           <div ref={popup} className="search__popup">
-            <ul id={listId} role="listbox" aria-label={t('search.label')} className="search__list panel" hidden={!showList}>
-              {results.map((c, i) => (
-                <li
-                  key={c.a3}
-                  id={`${listId}-${i}`}
-                  role="option"
-                  aria-selected={i === active}
-                  className="search__option"
-                  // Sin esto el campo pierde el foco y la lista se cierra antes del clic.
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => choose(c)}
-                >
-                  {c.name}
-                </li>
-              ))}
-            </ul>
+            <div id={listId} role="listbox" aria-label={t('search.label')} className="search__list panel" hidden={!showList}>
+              {groups.map(
+                (g) =>
+                  g.results.length > 0 && (
+                    <div key={g.kind} role="group" aria-labelledby={`${listId}-${g.kind}`}>
+                      <span id={`${listId}-${g.kind}`} role="presentation" className="search__group">
+                        {t(`search.groups.${g.kind}`)}
+                      </span>
+                      {g.results.map((entry) => {
+                        const i = results.findIndex((r) => r.entry === entry)
+                        return (
+                          <div
+                            key={i}
+                            id={`${listId}-${i}`}
+                            role="option"
+                            aria-selected={i === active}
+                            className="search__option"
+                            // Sin esto el campo pierde el foco y la lista se cierra antes del clic.
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => choose(results[i])}
+                          >
+                            {entry.name}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ),
+              )}
+            </div>
             {/* Con resultados el aviso solo lo oye el lector de pantalla; sin ellos (o con error) se ve bajo el campo. */}
             <p role="status" className={showList || !status ? 'visually-hidden' : 'search__status panel'}>
               {status}

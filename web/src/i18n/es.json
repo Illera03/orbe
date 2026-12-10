@@ -51,15 +51,19 @@
     "fps": "{{fps}} fps · {{updates}} act./s"
   },
   "search": {
-    "label": "Buscar un país",
-    "placeholder": "Buscar un país…",
-    "open": "Buscar un país",
+    "label": "Buscar un país o un indicador",
+    "placeholder": "Buscar país o indicador…",
+    "open": "Buscar un país o un indicador",
     "close": "Cerrar la búsqueda",
-    "results_one": "{{count}} país encontrado; usa las flechas para elegir",
-    "results_other": "{{count}} países encontrados; usa las flechas para elegir",
-    "noResults": "Ningún país coincide",
+    "results_one": "{{count}} resultado; usa las flechas para elegir",
+    "results_other": "{{count}} resultados; usa las flechas para elegir",
+    "noResults": "Ningún país ni indicador coincide",
     "loading": "Cargando países…",
-    "error": "No se ha podido cargar la lista de países. Vuelve a intentarlo."
+    "error": "No se ha podido cargar la lista de países. Vuelve a intentarlo.",
+    "groups": {
+      "country": "Países",
+      "indicator": "Indicadores"
+    }
   },
   "categories": {
     "demografia": "Demografía",
