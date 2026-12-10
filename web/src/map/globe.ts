@@ -8,10 +8,10 @@ import type {
 } from 'maplibre-gl'
 // Sin pasar por theme/index, que inyecta CSS y fuentes: así se puede probar sin DOM.
 import { reducedMotion, shared, type ThemeName } from '../theme/tokens'
-import { GLOBENESS_STATE as MORPH_STATE, countryLineWidth, mapColors, themeMapStyle } from '../theme/map'
+import { GLOBENESS_STATE as MORPH_STATE, countryLineWidth, countrySelectedLineWidth, mapColors, themeMapStyle } from '../theme/map'
 import { prefersReducedMotion, type ProjectionType } from './createMap'
 import type { Language } from '../state/store'
-import { choroplethLayers, COUNTRY_ID_PROPERTY } from './choropleth'
+import { choroplethLayers, COUNTRY_ID_PROPERTY, SELECTED_STATE } from './choropleth'
 
 /** Encuadre [oeste, sur, este, norte] de `data/geo/countries.json`. */
 export type Bbox = [number, number, number, number]
@@ -88,6 +88,17 @@ export function globeStyle(
     source: 'countries',
     'source-layer': 'countries',
     paint: { 'line-color': mapColors(theme).countryBorder, 'line-width': countryLineWidth },
+  }, {
+    // Capa propia encima de los límites: así ninguna frontera vecina tapa el contorno del país seleccionado.
+    id: 'countries-selected',
+    type: 'line',
+    source: 'countries',
+    'source-layer': 'countries',
+    paint: {
+      'line-color': mapColors(theme).countrySelected,
+      'line-width': countrySelectedLineWidth,
+      'line-opacity': ['case', ['boolean', ['feature-state', SELECTED_STATE], false], 1, 0],
+    },
   })
   const baseSource = style.sources[BASE_SOURCE]
   return {

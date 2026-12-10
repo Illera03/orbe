@@ -10,10 +10,12 @@ import { countFeatureStateUpdate } from './fps'
 
 export const FILL_LAYER = 'countries-fill'
 export const NODATA_LAYER = 'countries-nodata'
-const SOURCE = { source: 'countries', sourceLayer: 'countries' }
+export const SOURCE = { source: 'countries', sourceLayer: 'countries' }
 const NODATA_IMAGE = 'orbe-nodata-'
 /** Propiedad de las teselas de `countries.pmtiles` con el ISO alfa-3; la fuente la promueve a id. */
 export const COUNTRY_ID_PROPERTY = 'ISO_A3'
+/** Clave de feature-state del país seleccionado (`countries-selected`). */
+export const SELECTED_STATE = 'selected'
 
 let yearTransitionMs = 500
 /** Duración del paso de un año al siguiente; la línea temporal (INT-14) puede igualarla al ritmo de reproducción. */
@@ -113,6 +115,9 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     if (!map.style?._loaded || !map.getLayer(FILL_LAYER)) return
     countFeatureStateUpdate()
     map.removeFeatureState(SOURCE)
+    // Borrar todo el feature-state también quita la selección: se repone.
+    const selected = useAppStore.getState().selectedCountry
+    if (selected) map.setFeatureState({ ...SOURCE, id: selected }, { [SELECTED_STATE]: true })
     for (const [id, color] of colors ?? []) map.setFeatureState({ ...SOURCE, id }, { color })
     if (colors) addPattern(map.getPaintProperty(NODATA_LAYER, 'fill-pattern') as string)
     map.setLayoutProperty(NODATA_LAYER, 'visibility', colors ? 'visible' : 'none')
