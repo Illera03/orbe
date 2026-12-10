@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { setYearTransitionMs } from '../map/choropleth'
 import type { ColorScale } from '../map/colorScale'
 import { loadIndicator, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import { commitYear } from '../state/urlSync'
 import { legendGradient, legendLabels } from './legend'
+import { nextSpeed, play, startYear, stepMs, type Speed } from './playback'
 
 /** Leyenda y año del indicador activo, abajo en el centro; nada sin indicador. */
 export function Dock() {
@@ -14,6 +16,8 @@ export function Dock() {
 }
 
 const PAGE = 10
+/** Duración por defecto del paso entre años del mapa (MAPA-9), fuera de la reproducción. */
+const TRANSITION_MS = 500
 
 /**
  * Leyenda en una línea (extremos con «≤»/«≥», rampa o tramos, unidad y muestra de «Sin dato») y deslizador de año
@@ -27,6 +31,54 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
   const setYear = useAppStore((s) => s.setYear)
   const [scale, setScale] = useState<ColorScale | null>(null)
   const slider = useRef<HTMLInputElement>(null)
+  const setMode = useAppStore((s) => s.setMode)
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState<Speed>(1)
+  // Solo se rellena al pausar: el aria-live no anuncia cada paso.
+  const [announced, setAnnounced] = useState('')
+
+  const pause = useCallback(() => {
+    setPlaying(false)
+    // Una sola entrada en el historial por reproducción; durante ella el año fue por replaceState.
+    commitYear()
+    setAnnounced(t('dock.pausedAt', { year: useAppStore.getState().year }))
+  }, [t])
+
+  const start = () => {
+    setMode('tiempo')
+    setYear(startYear(year, meta.years))
+    setAnnounced('')
+    setPlaying(true)
+  }
+
+  // El mapa interpola cada paso durante todo el intervalo (salta solo con prefers-reduced-motion). Al desmontar
+  // (cambio de indicador) se para sin commitYear: el cambio de indicador ya crea su entrada.
+  useEffect(() => {
+    if (!playing) return
+    setYearTransitionMs(stepMs(speed))
+    const stop = play({
+      speed,
+      last: meta.years[1],
+      getYear: () => useAppStore.getState().year ?? meta.latestYear,
+      setYear: useAppStore.getState().setYear,
+      onEnd: pause,
+    })
+    const onVisibility = () => document.hidden && pause()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      stop()
+      setYearTransitionMs(TRANSITION_MS)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [playing, speed, meta, pause])
+
+  // Espacio pausa y reanuda desde cualquier control del tiempo (en el botón evita además su clic nativo).
+  const onTimeKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== ' ') return
+    e.preventDefault()
+    if (playing) pause()
+    else start()
+  }
 
   // onChange de React es el evento `input` (cada paso del arrastre, replaceState); el `change` nativo llega al soltar.
   useEffect(() => {
@@ -79,7 +131,26 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
           {t('dock.noData')}
         </span>
       </div>
-      <div className="year">
+      <div className="year" onKeyDown={onTimeKeyDown}>
+        <button
+          type="button"
+          className="year__button"
+          aria-label={t('dock.play')}
+          aria-pressed={playing}
+          onClick={playing ? pause : start}
+        >
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+            {playing ? <path d="M4 3h3v10H4zM9 3h3v10H9z" /> : <path d="M4 2.5v11l9-5.5z" />}
+          </svg>
+        </button>
+        <button
+          type="button"
+          className="year__button year__speed"
+          aria-label={t('dock.speed', { speed: formatSpeed(speed, language) })}
+          onClick={() => setSpeed(nextSpeed(speed))}
+        >
+          {formatSpeed(speed, language)}
+        </button>
         <span className="year__value" aria-hidden="true">
           {year}
         </span>
@@ -95,7 +166,12 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
           onChange={(e) => setYear(Number(e.target.value))}
           onKeyDown={onKeyDown}
         />
+        <span className="visually-hidden" role="status">
+          {announced}
+        </span>
       </div>
     </section>
   )
 }
+
+const formatSpeed = (speed: Speed, language: string) => `${new Intl.NumberFormat(language).format(speed)}×`
