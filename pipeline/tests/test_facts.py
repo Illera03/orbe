@@ -1,9 +1,10 @@
-"""Ficha de país (data/countries/facts.json) sin red: respuestas grabadas de Wikidata y del Banco Mundial.
+"""Ficha de país (data/countries/facts.json) sin red: respuestas grabadas de Wikidata, CLDR y Banco Mundial.
 
 `fixtures/wikidata_facts.json` son las filas reales de la consulta del 2026-12-10 para ESP, DEU, BOL y ZAF,
-con sus declaraciones históricas (peseta y marco con fecha de fin, Bonn, Toledo, Valladolid…), más una
-entidad inventada para el test: Alemania Occidental (Q713750) con P298 DEU, disuelta (P576), capital Bonn
-y marco, que debe quedar fuera.
+con sus declaraciones históricas (Bonn, Toledo, Valladolid… con fecha de fin), más una entidad inventada
+para el test: Alemania Occidental (Q713750) con P298 DEU, disuelta (P576) y capital Bonn, que debe quedar
+fuera. `fixtures/cldr_*.json` son los territorios ES, DE, BO, ZA, ZW y TW de cldr-json 49.0.0, con la
+peseta, el marco y las monedas de Zimbabue con `_to`, y BOV con `_tender: "false"`.
 """
 
 import json
@@ -14,7 +15,8 @@ import pytest
 import build_data as bd
 import resumen
 from conftest import FIXTURES, recorded_facts
-from sources import wikidata, worldbank
+from conftest import load
+from sources import cldr, wikidata, worldbank
 
 VALID = bd.valid_codes()
 WD = json.loads((FIXTURES / "wikidata_facts.json").read_text(encoding="utf-8"))
@@ -53,7 +55,6 @@ def data_dir(tmp_path):
 def test_respuesta_grabada_trae_lo_historico():
     """Sin las declaraciones históricas el test de vigencia no probaría nada."""
     rows = [{k: v["value"] for k, v in b.items()} for b in WD["results"]["bindings"]]
-    assert {"ESP", "DEM"} <= {r.get("code") for r in rows if "end" in r}  # peseta y marco, con fecha de fin
     assert "Bonn" in {r.get("en") for r in rows if r["a3"] == "DEU" and "end" in r}
     assert any("dissolved" in r and r["a3"] == "DEU" for r in rows)
     assert {wikidata.PREFERRED, "http://wikiba.se/ontology#NormalRank"} <= {r["rank"] for r in rows if r["a3"] == "DEU"}
@@ -62,14 +63,23 @@ def test_respuesta_grabada_trae_lo_historico():
 def test_casos_fijos():
     wd = wikidata.parse(WD, VALID)
     assert wd.keys() == {"BOL", "DEU", "ESP", "ZAF"}
-    assert wd["ESP"]["currencies"] == ["EUR"] and es(wd["ESP"]["capitals"]) == {"Madrid"}
-    assert wd["DEU"]["currencies"] == ["EUR"] and wd["DEU"]["capitals"] == [{"es": "Berlín", "en": "Berlin"}]
+    assert es(wd["ESP"]["capitals"]) == {"Madrid"}
+    assert wd["DEU"]["capitals"] == [{"es": "Berlín", "en": "Berlin"}]
     assert es(wd["BOL"]["capitals"]) == {"Sucre", "La Paz"}
     assert es(wd["ZAF"]["capitals"]) == {"Pretoria", "Ciudad del Cabo", "Bloemfontein"}
     assert wd["DEU"]["officialName"] == {"es": "República Federal de Alemania", "en": "Federal Republic of Germany"}
-    assert "officialName" not in wd["ESP"]  # en Wikidata solo tiene P1448 en español
-    assert wd["ESP"]["languages"] == ["es"] and wd["ESP"]["nativeName"]["lang"] == "es"
-    assert wd["BOL"]["nativeName"] == {"text": "Estado Plurinacional de Bolivia", "lang": "es"}  # NATIVE_LANG
+    # Una declaración preferente en un idioma no anula la del otro (antes, por propiedad, se perdía una).
+    assert wd["ESP"]["officialName"] == {"en": "Kingdom of Spain", "es": "Reino de España"}
+    assert set(wd["BOL"]["officialName"]) == {"es", "en"}
+
+
+def test_cldr_idiomas_y_monedas():
+    langs = cldr.parse(load("cldr_territoryInfo.json"), load("cldr_currencyData.json"), bd.a2_to_a3())
+    assert langs["ESP"] == {"languages": ["es"], "currencies": ["EUR"]}  # sin peseta ni idiomas regionales
+    assert langs["DEU"] == {"languages": ["de"], "currencies": ["EUR"]}  # sin marco
+    assert langs["BOL"] == {"languages": ["es", "qu", "ay"], "currencies": ["BOB"]}  # por población; sin BOV
+    assert langs["ZWE"]["currencies"] == ["USD", "ZWG"]  # sin ZWD ni ZWL (con `_to`)
+    assert langs["TWN"]["languages"][0] == "zh-Hant"  # BCP 47 para Intl.DisplayNames
 
 
 def _row(a3, item, prop, st, rank="NormalRank", **extra):
@@ -77,26 +87,35 @@ def _row(a3, item, prop, st, rank="NormalRank", **extra):
     return {k: {"value": v} for k, v in b.items()}
 
 
+def _name(a3, item, st, text, lang, rank="NormalRank", **extra):
+    row = _row(a3, item, "officialName", st, rank, **extra)
+    return {**row, "text": {"value": text, "xml:lang": lang}}
+
+
 def test_vigencia_y_duplicados():
     rows = [
-        _row("ESP", 1, "currencies", "a", code="EUR"),
-        _row("ESP", 1, "currencies", "b", code="ESP", end="2001-12-31"),
-        _row("ESP", 1, "currencies", "c", "DeprecatedRank", code="USD"),
-        _row("ESP", 1, "languages", "d", code="es"),
-        _row("ESP", 1, "languages", "e", "PreferredRank", code="ca"),
-        _row("ESP", 1, "languages", "f", code="999"),
-        _row("ESP", 2, "currencies", "g", code="DEM", dissolved="1990"),
-        _row("XKS", 3, "currencies", "h", code="EUR"),
-        _row("YUG", 4, "currencies", "i", code="YUD"),
+        _name("ESP", 1, "a", "Reino de España", "es"),
+        _name("ESP", 1, "b", "Estado Español", "es", end="1978-12-29"),
+        _name("ESP", 1, "c", "Spanish State", "en", "DeprecatedRank"),
+        _name("FRA", 6, "d", "République", "es"),
+        _name("FRA", 6, "e", "República Francesa", "es", "PreferredRank"),
+        _name("FRA", 6, "f", "French Republic", "en"),  # normal en en: el preferente en es no la anula
+        _name("ESP", 2, "g", "Alemania Occidental", "es", dissolved="1990"),
+        _name("XKS", 3, "h", "Republic of Kosovo", "en"),
+        _name("YUG", 4, "i", "Yugoslavia", "en"),
     ]
     wd = wikidata.parse({"results": {"bindings": rows}}, VALID)
-    assert wd == {"ESP": {"currencies": ["EUR"], "languages": ["ca"]}, "XKX": {"currencies": ["EUR"]}}
+    assert wd == {
+        "ESP": {"officialName": {"es": "Reino de España"}},
+        "FRA": {"officialName": {"en": "French Republic", "es": "República Francesa"}},
+        "XKX": {"officialName": {"en": "Republic of Kosovo"}},
+    }
     with pytest.raises(ValueError, match="mismo P298"):
-        wikidata.parse({"results": {"bindings": rows + [_row("ESP", 5, "currencies", "j", code="EUR")]}}, VALID)
+        wikidata.parse({"results": {"bindings": rows + [_name("ESP", 5, "j", "España", "es")]}}, VALID)
 
 
 def test_user_agent_generico():
-    assert wikidata.USER_AGENT == "Orbe-pipeline/1.0 (+https://github.com/Illera03/orbe)"
+    assert wikidata.USER_AGENT == cldr.USER_AGENT == "Orbe-pipeline/1.0 (+https://github.com/Illera03/orbe)"
     assert "@" not in wikidata.USER_AGENT
 
 
@@ -111,23 +130,28 @@ def test_contrato_y_sin_diff(data_dir):
     raw = (data_dir / bd.FACTS).read_bytes()
     data = json.loads(raw)
     assert set(data) == {"sources", "countries"}
-    assert [(s["id"], s["license"]["id"]) for s in data["sources"]] == [("wikidata", "CC0-1.0"), ("worldbank", "CC-BY-4.0")]
+    assert [(s["id"], s["license"]["id"]) for s in data["sources"]] == [
+        ("wikidata", "CC0-1.0"), ("cldr", "Unicode-3.0"), ("worldbank", "CC-BY-4.0")
+    ]
     for s in data["sources"]:
         assert s["source"]["accessed"] == "2026-01-01" and s["license"]["url"].startswith("https://") and s["license"]["attribution"]
     esp = data["countries"]["ESP"]
-    assert set(esp) == {"nativeName", "capitals", "currencies", "languages", "region"} and esp["region"] == "ECS"
+    assert esp == {
+        "capitals": [{"es": "Madrid", "en": "Madrid"}], "currencies": ["EUR"], "languages": ["es"],
+        "officialName": {"en": "Kingdom of Spain", "es": "Reino de España"}, "region": "ECS",
+    }
     # Sin novedades no hay diff (D46), aunque cambie la fecha.
     assert bd.run_facts(data_dir, today="2026-02-01") == {}
     assert (data_dir / bd.FACTS).read_bytes() == raw
     # Si cambia un dato de Wikidata, cambia solo su `accessed`.
     def moved(valid):
-        wd, reg = recorded_facts(valid)
+        wd, langs, reg = recorded_facts(valid)
         wd["ESP"]["capitals"] = [{"es": "Toledo", "en": "Toledo"}]
-        return wd, reg
+        return wd, langs, reg
 
     assert bd.run_facts(data_dir, fetch=moved, today="2026-03-01") == {}
     acc = {s["id"]: s["source"]["accessed"] for s in json.loads((data_dir / bd.FACTS).read_text())["sources"]}
-    assert acc == {"wikidata": "2026-03-01", "worldbank": "2026-01-01"}
+    assert acc == {"wikidata": "2026-03-01", "cldr": "2026-01-01", "worldbank": "2026-01-01"}
 
 
 def _boom(valid):
@@ -148,19 +172,22 @@ def test_fallo_conserva_lo_publicado(data_dir, monkeypatch, fetch, min_facts, ms
     "change, msg",
     [
         ({"currencies": ["eur"]}, "4217"),
-        ({"languages": ["spa1"]}, "639"),
+        ({"languages": ["spa1"]}, "idioma"),
+        ({"languages": ["zh_Hant"]}, "idioma"),
+        ({"officialName": {"fr": "Royaume d'Espagne"}}, "officialName"),
+        ({"officialName": {"es": ""}}, "officialName"),
         ({"region": "NA"}, "región"),
         ({"capitals": [{"es": "", "en": "Madrid"}]}, "capital"),
     ],
 )
 def test_validaciones_fallan(change, msg):
-    wd, reg = recorded_facts(VALID)
-    countries = bd.build_facts(wd, reg)
-    countries["ESP"] |= change
+    countries = bd.build_facts(*recorded_facts(VALID))
+    bd.validate_facts(countries, VALID)
+    countries["ESP"] = countries["ESP"] | change
     with pytest.raises(ValueError, match=msg):
         bd.validate_facts(countries, VALID)
     with pytest.raises(ValueError, match="countries.json"):
-        bd.validate_facts({**bd.build_facts(wd, reg), "WLD": {}}, VALID)
+        bd.validate_facts({**bd.build_facts(*recorded_facts(VALID)), "WLD": {}}, VALID)
 
 
 def test_resumen_lista_cambios_y_fallos(data_dir):
@@ -170,10 +197,10 @@ def test_resumen_lista_cambios_y_fallos(data_dir):
     resumen.main(out, entries, data_dir, fetch=lambda e, v: recs, today="2026-01-01")
 
     def moved(valid):
-        wd, reg = recorded_facts(valid)
+        wd, langs, reg = recorded_facts(valid)
         wd["ESP"]["capitals"] = [{"es": "Toledo", "en": "Toledo"}]
-        wd["DEU"]["currencies"] = ["DEM"]
-        return wd, reg
+        langs["DEU"]["currencies"] = ["DEM"]
+        return wd, langs, reg
 
     assert resumen.main(out, entries, data_dir, fetch=lambda e, v: recs, fetch_facts=moved, today="2026-02-01") == 0
     md = out.read_text()

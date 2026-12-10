@@ -8,8 +8,8 @@ de ids que ya no están en el catálogo se borran. `source.accessed` y `generate
 cambia lo publicado, así que una ejecución sin cambios en la fuente no deja diff. Para el resumen en
 Markdown de lo que cambia, `python -m resumen` (resumen.py).
 
-`countries/facts.json` (ficha de país) junta Wikidata y la región del Banco Mundial y se trata como un
-indicador más: si falla, se conserva el publicado y cuenta como fallo (código 2).
+`countries/facts.json` (ficha de país) junta Wikidata (capitales y nombre oficial), Unicode CLDR (idiomas y
+monedas) y la región del Banco Mundial, y se trata como un indicador más: si falla, se conserva el publicado y cuenta como fallo (código 2).
 """
 
 import datetime
@@ -169,16 +169,27 @@ def catalog_entry(entry: Entry, data: dict, accessed: str) -> dict:
 
 FACTS = "countries/facts.json"
 FACTS_MAX_BYTES = 200 * 1024
-MIN_FACTS = 190  # países con capital y con región
+MIN_FACTS = 190  # países con capital, idioma, moneda y región
 FACTS_SOURCES = [
     {
         "id": "wikidata",
-        "fields": ["officialName", "nativeName", "capitals", "currencies", "languages"],
+        "fields": ["officialName", "capitals"],
         "source": {"name": "Wikidata", "url": "https://www.wikidata.org/"},
         "license": {
             "id": "CC0-1.0",
             "url": "https://creativecommons.org/publicdomain/zero/1.0/",
             "attribution": "Wikidata (CC0 1.0)",
+            "commercial": True,
+        },
+    },
+    {
+        "id": "cldr",
+        "fields": ["languages", "currencies"],
+        "source": {"name": "Unicode CLDR 49, supplemental territoryInfo y currencyData (cldr-json 49.0.0)", "url": "https://github.com/unicode-org/cldr-json/tree/49.0.0/cldr-json/cldr-core/supplemental"},
+        "license": {
+            "id": "Unicode-3.0",
+            "url": "https://www.unicode.org/license.txt",
+            "attribution": "Unicode CLDR 49, Copyright © 1991-2026 Unicode, Inc., Unicode License v3",
             "commercial": True,
         },
     },
@@ -196,15 +207,23 @@ FACTS_SOURCES = [
 ]
 
 
-def fetch_facts(valid: set[str]) -> tuple[dict[str, dict], dict[str, str]]:
-    """Datos de Wikidata por a3 y región del Banco Mundial por a3."""
-    from sources import wikidata, worldbank
-
-    return wikidata.parse(wikidata.fetch(), valid), worldbank.regions(valid)
+def a2_to_a3(data_dir: Path = DATA) -> dict[str, str]:
+    return {c["a2"]: c["a3"] for c in json.loads((data_dir / "geo" / "countries.json").read_text(encoding="utf-8")) if c.get("a2")}
 
 
-def build_facts(wd: dict[str, dict], regions: dict[str, str]) -> dict[str, dict]:
-    return {a3: {**wd.get(a3, {}), **({"region": regions[a3]} if a3 in regions else {})} for a3 in sorted(wd.keys() | regions.keys())}
+def fetch_facts(valid: set[str], data_dir: Path = DATA) -> tuple[dict[str, dict], dict[str, dict], dict[str, str]]:
+    """Por a3: capitales y nombre oficial de Wikidata, idiomas y monedas de CLDR y región del Banco Mundial."""
+    from sources import cldr, wikidata, worldbank
+
+    return wikidata.parse(wikidata.fetch(), valid), cldr.records(a2_to_a3(data_dir)), worldbank.regions(valid)
+
+
+def build_facts(wd: dict[str, dict], langs: dict[str, dict], regions: dict[str, str]) -> dict[str, dict]:
+    reg = {a3: {"region": r} for a3, r in regions.items()}
+    return {
+        a3: dict(sorted({**wd.get(a3, {}), **langs.get(a3, {}), **reg.get(a3, {})}.items()))
+        for a3 in sorted(wd.keys() | langs.keys() | reg.keys())
+    }
 
 
 def validate_facts(countries: dict[str, dict], valid: set[str]) -> None:
@@ -213,14 +232,17 @@ def validate_facts(countries: dict[str, dict], valid: set[str]) -> None:
 
     if bad := sorted(countries.keys() - valid):
         raise ValueError(f"códigos fuera de countries.json: {bad[:10]}")
-    for field in ("capitals", "region"):
+    for field in ("capitals", "languages", "currencies", "region"):
         if (n := sum(bool(c.get(field)) for c in countries.values())) < MIN_FACTS:
             raise ValueError(f"solo {n} países con {field}, menos de {MIN_FACTS}")
     for a3, c in countries.items():
         if bad := [x for x in c.get("currencies", []) if not re.fullmatch(r"[A-Z]{3}", x)]:
             raise ValueError(f"{a3}: códigos ISO 4217 mal formados {bad}")
-        if bad := [x for x in c.get("languages", []) if not re.fullmatch(r"[a-z]{2,3}", x)]:
-            raise ValueError(f"{a3}: códigos ISO 639 mal formados {bad}")
+        # ISO 639 con escritura opcional en BCP 47, como la acepta Intl.DisplayNames (zh-Hant, sr-Latn).
+        if bad := [x for x in c.get("languages", []) if not re.fullmatch(r"[a-z]{2,3}(-[A-Z][a-z]{3})?", x)]:
+            raise ValueError(f"{a3}: códigos de idioma mal formados {bad}")
+        if set(c.get("officialName", {})) - {"es", "en"} or not all(c.get("officialName", {"es": "x"}).values()):
+            raise ValueError(f"{a3}: officialName solo admite es y en, no vacíos")
         if "region" in c and c["region"] not in REGIONS:
             raise ValueError(f"{a3}: región {c['region']} fuera de las 7 del Banco Mundial")
         if any(not (cap["es"] and cap["en"]) for cap in c.get("capitals", [])):
@@ -244,7 +266,7 @@ def run_facts(data_dir: Path = DATA, fetch=None, today: str | None = None) -> di
     prev = _read_json(path)
     try:
         valid = valid_codes(data_dir)
-        countries = build_facts(*(fetch or fetch_facts)(valid))
+        countries = build_facts(*(fetch or (lambda v: fetch_facts(v, data_dir)))(valid))
         validate_facts(countries, valid)
         prev_sources = {s["id"]: s for s in prev["sources"]} if prev else {}
         sources = []

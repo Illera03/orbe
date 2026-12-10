@@ -50,13 +50,13 @@ def big_changes(old: dict, new: dict, decimals: int) -> list[tuple[float, str, i
 
 
 def _fact(v) -> str:
-    """Valor de facts.json legible: capitales y nombres por su texto en español, listas separadas por comas."""
+    """Valor de facts.json legible: capitales y nombres en español (o en inglés si falta), listas separadas por comas."""
     if v is None:
         return "—"
     if isinstance(v, list):
         return ", ".join(_fact(x) for x in v) or "—"
     if isinstance(v, dict):
-        return v.get("es") or v.get("text") or json.dumps(v, ensure_ascii=False)
+        return v.get("es") or v.get("en") or json.dumps(v, ensure_ascii=False)
     return str(v)
 
 
