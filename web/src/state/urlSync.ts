@@ -19,7 +19,8 @@ function urlOf(s: AppState): string {
       mode: s.mode,
       camera: s.camera,
       country: s.selectedCountry,
-      language: s.language === 'es' ? null : s.language,
+      // Siempre explícito: un enlace muestra el idioma de quien lo comparte, no el del navegador de quien lo abre.
+      language: s.language,
       projection: s.projection,
     },
     location.search,

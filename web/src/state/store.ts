@@ -132,7 +132,7 @@ function indicatorFromUrl(url: UrlState, catalog = useAppStore.getState().catalo
 
 /**
  * Aplica un estado de URL al navegar por el historial. El idioma no se guarda en `localStorage`; una entrada sin
- * idioma es español (se omite por defecto).
+ * idioma (enlaces anteriores a que se escribiera siempre) mantiene el actual.
  */
 export function applyUrlState(url: UrlState): void {
   useAppStore.setState({
@@ -140,7 +140,7 @@ export function applyUrlState(url: UrlState): void {
     mode: url.mode,
     camera: url.camera,
     selectedCountry: url.country,
-    language: url.language ?? 'es',
+    language: url.language ?? useAppStore.getState().language,
     projection: url.projection,
   })
 }
