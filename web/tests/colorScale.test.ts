@@ -1,6 +1,6 @@
 import { interpolatePuOr, interpolateViridis } from 'd3-scale-chromatic'
 import { describe, expect, it } from 'vitest'
-import { colorScaleFor, percentile, valuesForYear } from '../src/map/colorScale'
+import { colorScaleFor, percentile, valuesAt, valuesForYear } from '../src/map/colorScale'
 import { stripes } from '../src/map/choropleth'
 import { themes } from '../src/theme/tokens'
 import type { IndicatorMeta } from '../src/state/data'
@@ -107,6 +107,40 @@ describe('valuesForYear', () => {
     const values = { AAA: [1, null], BBB: [10, 100] }
     expect([...valuesForYear({ id: 'x', years: [2000, 2001], values }, 2001)]).toEqual([['BBB', 100]])
     expect(valuesForYear({ id: 'x', years: [2000, 2001], values }, 1999).size).toBe(0)
+  })
+})
+
+describe('valuesAt', () => {
+  const d = { id: 'x', years: [2000, 2001, 2005], values: { AAA: [10, 20, 60], BBB: [1, null, 4], CCC: [1, 100, 10000] } }
+  const at = (y: number, log = false) => Object.fromEntries(valuesAt(d, y, log))
+
+  it('interpola linealmente entre los dos años vecinos, aunque haya huecos de años', () => {
+    expect(at(2000.25).AAA).toBeCloseTo(12.5)
+    expect(at(2003).AAA).toBeCloseTo(40)
+  })
+
+  it('en un año entero devuelve el valor tal cual', () => {
+    expect(at(2001)).toEqual({ AAA: 20, CCC: 100 })
+  })
+
+  it('si falta uno de los dos años, salta al año más cercano', () => {
+    expect(at(2000.4).BBB).toBe(1)
+    expect('BBB' in at(2000.6)).toBe(false)
+    expect('BBB' in at(2001.4)).toBe(false)
+    expect(at(2003.5).BBB).toBe(4)
+  })
+
+  it('fuera del rango de años, el del extremo', () => {
+    expect(at(1990)).toEqual({ AAA: 10, BBB: 1, CCC: 1 })
+    expect(at(2010)).toEqual({ AAA: 60, BBB: 4, CCC: 10000 })
+  })
+
+  it('con escala log interpola en log (geométrica)', () => {
+    expect(at(2000.5, true).CCC).toBeCloseTo(10)
+    expect(at(2000.5).CCC).toBeCloseTo(50.5)
+    // Con 0 o negativos no hay log: lineal.
+    const z = { id: 'x', years: [2000, 2001], values: { AAA: [0, 10] } }
+    expect(valuesAt(z, 2000.5, true).get('AAA')).toBe(5)
   })
 })
 
