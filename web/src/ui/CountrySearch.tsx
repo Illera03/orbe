@@ -31,6 +31,7 @@ export function CountrySearch() {
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
   const markInteraction = useAppStore((s) => s.markInteraction)
+  const setSelectedCountry = useAppStore((s) => s.setSelectedCountry)
   const indicators = useAppStore((s) => s.catalog?.indicators)
   const setIndicator = useAppStore((s) => s.setIndicator)
   const [countries, setCountries] = useState<Country[] | null>(null)
@@ -108,6 +109,7 @@ export function CountrySearch() {
     } else {
       markInteraction()
       flyToBounds(result.entry.bbox)
+      setSelectedCountry(result.entry.a3)
       setChosen(result.entry.a3)
       setQuery(result.entry.name)
     }

@@ -28,6 +28,7 @@ export function Ranking() {
   const { meta, year, language, values, countries, failed } = useIndicatorValues()
   const hovered = useAppStore((s) => s.hoveredCountry)
   const markInteraction = useAppStore((s) => s.markInteraction)
+  const setSelectedCountry = useAppStore((s) => s.setSelectedCountry)
   const [open, setOpen] = useState(() => !globalThis.matchMedia?.(FOLDED).matches)
   const [active, setActive] = useState(0)
   const toggle = useRef<HTMLButtonElement>(null)
@@ -66,6 +67,7 @@ export function Ranking() {
   const choose = (row: RankedCountry) => {
     markInteraction()
     flyToBounds(row.bbox)
+    setSelectedCountry(row.a3)
     if (globalThis.matchMedia?.(MOBILE).matches) collapse()
   }
 

@@ -1,8 +1,9 @@
-import { useEffect, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ColorScale } from '../map/colorScale'
 import { loadIndicator, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
+import { commitYear } from '../state/urlSync'
 import { legendGradient, legendLabels } from './legend'
 
 /** Leyenda y año del indicador activo, abajo en el centro; nada sin indicador. */
@@ -25,6 +26,14 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
   const year = useAppStore((s) => s.year) ?? meta.latestYear
   const setYear = useAppStore((s) => s.setYear)
   const [scale, setScale] = useState<ColorScale | null>(null)
+  const slider = useRef<HTMLInputElement>(null)
+
+  // onChange de React es el evento `input` (cada paso del arrastre, replaceState); el `change` nativo llega al soltar.
+  useEffect(() => {
+    const el = slider.current
+    el?.addEventListener('change', commitYear)
+    return () => el?.removeEventListener('change', commitYear)
+  }, [])
 
   useEffect(() => {
     let live = true
@@ -45,6 +54,7 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     if (e.key !== 'PageUp' && e.key !== 'PageDown') return
     e.preventDefault()
     setYear(year + (e.key === 'PageUp' ? PAGE : -PAGE))
+    commitYear()
   }
 
   return (
@@ -74,6 +84,7 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
           {year}
         </span>
         <input
+          ref={slider}
           className="year__slider"
           type="range"
           aria-label={t('dock.year')}
