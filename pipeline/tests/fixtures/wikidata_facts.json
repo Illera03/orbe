@@ -1,0 +1,755 @@
+{
+"head": {
+"vars": [
+"a3",
+"item",
+"dissolved",
+"prop",
+"st",
+"rank",
+"end",
+"text",
+"es",
+"en",
+"mul"
+]
+},
+"results": {
+"bindings": [
+{
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "La Paz"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "La Paz"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q750"
+},
+"a3": {
+"type": "literal",
+"value": "BOL"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q750-2df55a60-4400-a0c9-f2a5-9fda7656a114"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+}
+},
+{
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Sucre"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Sucre"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q750"
+},
+"a3": {
+"type": "literal",
+"value": "BOL"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q750-7a026b7b-463f-c9b1-91c7-cb3112f7b02c"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+}
+},
+{
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q750"
+},
+"a3": {
+"type": "literal",
+"value": "BOL"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q750-EDCE6B21-2B0D-49B8-839B-6BDBDA743597"
+},
+"text": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Estado Plurinacional de Bolivia"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "officialName"
+}
+},
+{
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q750"
+},
+"a3": {
+"type": "literal",
+"value": "BOL"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q750-d5573a27-42c2-4483-e345-7860435b6858"
+},
+"text": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Plurinational State of Bolivia"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "officialName"
+}
+},
+{
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Berlin"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Berlín"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q183"
+},
+"a3": {
+"type": "literal",
+"value": "DEU"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q183-0cf8133c-44be-a094-4c18-56434f7f4b9f"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#PreferredRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+}
+},
+{
+"mul": {
+"xml:lang": "mul",
+"type": "literal",
+"value": "Bonn"
+},
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Bonn"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Bonn"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q183"
+},
+"a3": {
+"type": "literal",
+"value": "DEU"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q183-cf822bf6-4ee8-c141-725c-aef66e18cdae"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+},
+"end": {
+"datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+"type": "literal",
+"value": "1990-01-01T00:00:00Z"
+}
+},
+{
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Berlin"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Berlín"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q183"
+},
+"a3": {
+"type": "literal",
+"value": "DEU"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q183-f28369da-4f68-b2bb-29c9-ae986f663dc0"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+}
+},
+{
+"a3": {
+"type": "literal",
+"value": "DEU"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q713750"
+},
+"dissolved": {
+"type": "literal",
+"datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+"value": "1990-10-03T00:00:00Z"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q713750-fixture-capital"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Bonn"
+},
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Bonn"
+}
+},
+{
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Berlin"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Berlín"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q183"
+},
+"a3": {
+"type": "literal",
+"value": "DEU"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/q183-7068B86F-8E11-4456-8297-2CE3B50C38EA"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#PreferredRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+}
+},
+{
+"mul": {
+"xml:lang": "mul",
+"type": "literal",
+"value": "Bonn"
+},
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Bonn"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Bonn"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q183"
+},
+"a3": {
+"type": "literal",
+"value": "DEU"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/q183-dca01d99-4ddf-3773-f17e-1e150e2cedf0"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+},
+"end": {
+"datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+"type": "literal",
+"value": "1999-01-01T00:00:00Z"
+}
+},
+{
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q183"
+},
+"a3": {
+"type": "literal",
+"value": "DEU"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q183-45BE6773-4CD7-4EFB-8FA0-A9AAF176F6D9"
+},
+"text": {
+"xml:lang": "es",
+"type": "literal",
+"value": "República Federal de Alemania"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "officialName"
+}
+},
+{
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q183"
+},
+"a3": {
+"type": "literal",
+"value": "DEU"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q183-e46e87bf-4f84-85ff-b099-4631a103bf57"
+},
+"text": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Federal Republic of Germany"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "officialName"
+}
+},
+{
+"mul": {
+"xml:lang": "mul",
+"type": "literal",
+"value": "Valladolid"
+},
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Valladolid city"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Ciudad de Valladolid"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q29"
+},
+"a3": {
+"type": "literal",
+"value": "ESP"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q29-2f93423d-4269-f69d-4321-b895e2be0c34"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+},
+"end": {
+"datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+"type": "literal",
+"value": "1606-01-01T00:00:00Z"
+}
+},
+{
+"mul": {
+"xml:lang": "mul",
+"type": "literal",
+"value": "Toledo"
+},
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Toledo city"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Ciudad de Toledo"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q29"
+},
+"a3": {
+"type": "literal",
+"value": "ESP"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q29-4e49ad78-4f44-4216-5ab5-b997fd855871"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+},
+"end": {
+"datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+"type": "literal",
+"value": "1561-01-01T00:00:00Z"
+}
+},
+{
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Madrid city"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Ciudad de Madrid"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q29"
+},
+"a3": {
+"type": "literal",
+"value": "ESP"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q29-c733c8b8-45d9-36dc-6b69-6fd5ab887846"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+},
+"end": {
+"datatype": "http://www.w3.org/2001/XMLSchema#dateTime",
+"type": "literal",
+"value": "1601-01-01T00:00:00Z"
+}
+},
+{
+"mul": {
+"xml:lang": "mul",
+"type": "literal",
+"value": "Madrid"
+},
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Madrid"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Madrid"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q29"
+},
+"a3": {
+"type": "literal",
+"value": "ESP"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/q29-946C671C-6198-4B49-B8E5-A9E616E125BF"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#PreferredRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+}
+},
+{
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q29"
+},
+"a3": {
+"type": "literal",
+"value": "ESP"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q29-18db9077-4c21-7f45-f982-37cf14453ab6"
+},
+"text": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Reino de España"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#PreferredRank"
+},
+"prop": {
+"type": "literal",
+"value": "officialName"
+}
+},
+{
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q29"
+},
+"a3": {
+"type": "literal",
+"value": "ESP"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q29-23f92dc1-495b-ea04-819b-fd647d625cb2"
+},
+"text": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Kingdom of Spain"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "officialName"
+}
+},
+{
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Cape Town"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Ciudad del Cabo"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q258"
+},
+"a3": {
+"type": "literal",
+"value": "ZAF"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q258-27941c24-4459-00e6-3aba-0c42f18dfcdd"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+}
+},
+{
+"mul": {
+"xml:lang": "mul",
+"type": "literal",
+"value": "Bloemfontein"
+},
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Bloemfontein"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Bloemfontein"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q258"
+},
+"a3": {
+"type": "literal",
+"value": "ZAF"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q258-6cfdfa49-4730-bbcc-5c63-5f34469f270a"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+}
+},
+{
+"mul": {
+"xml:lang": "mul",
+"type": "literal",
+"value": "Pretoria"
+},
+"en": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Pretoria"
+},
+"es": {
+"xml:lang": "es",
+"type": "literal",
+"value": "Pretoria"
+},
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q258"
+},
+"a3": {
+"type": "literal",
+"value": "ZAF"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/q258-45FA18AF-AD77-46AF-8C4F-80E0B0B66797"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "capitals"
+}
+},
+{
+"item": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/Q258"
+},
+"a3": {
+"type": "literal",
+"value": "ZAF"
+},
+"st": {
+"type": "uri",
+"value": "http://www.wikidata.org/entity/statement/Q258-2083ec2f-48fd-9e59-d6d6-ed3cc3a25087"
+},
+"text": {
+"xml:lang": "en",
+"type": "literal",
+"value": "Republic of South Africa"
+},
+"rank": {
+"type": "uri",
+"value": "http://wikiba.se/ontology#NormalRank"
+},
+"prop": {
+"type": "literal",
+"value": "officialName"
+}
+}
+]
+}
+}

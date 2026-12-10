@@ -1,0 +1,206 @@
+[
+{
+"page": 1,
+"pages": 1,
+"per_page": "400",
+"total": 7
+},
+[
+{
+"id": "BOL",
+"iso2Code": "BO",
+"name": "Bolivia",
+"region": {
+"id": "LCN",
+"iso2code": "ZJ",
+"value": "Latin America & Caribbean "
+},
+"adminregion": {
+"id": "LAC",
+"iso2code": "XJ",
+"value": "Latin America & Caribbean (excluding high income)"
+},
+"incomeLevel": {
+"id": "LMC",
+"iso2code": "XN",
+"value": "Lower middle income"
+},
+"lendingType": {
+"id": "IBD",
+"iso2code": "XF",
+"value": "IBRD"
+},
+"capitalCity": "La Paz",
+"longitude": "-66.1936",
+"latitude": "-13.9908"
+},
+{
+"id": "CHI",
+"iso2Code": "JG",
+"name": "Channel Islands",
+"region": {
+"id": "ECS",
+"iso2code": "Z7",
+"value": "Europe & Central Asia"
+},
+"adminregion": {
+"id": "",
+"iso2code": "",
+"value": ""
+},
+"incomeLevel": {
+"id": "HIC",
+"iso2code": "XD",
+"value": "High income"
+},
+"lendingType": {
+"id": "LNX",
+"iso2code": "XX",
+"value": "Not classified"
+},
+"capitalCity": "",
+"longitude": "",
+"latitude": ""
+},
+{
+"id": "DEU",
+"iso2Code": "DE",
+"name": "Germany",
+"region": {
+"id": "ECS",
+"iso2code": "Z7",
+"value": "Europe & Central Asia"
+},
+"adminregion": {
+"id": "",
+"iso2code": "",
+"value": ""
+},
+"incomeLevel": {
+"id": "HIC",
+"iso2code": "XD",
+"value": "High income"
+},
+"lendingType": {
+"id": "LNX",
+"iso2code": "XX",
+"value": "Not classified"
+},
+"capitalCity": "Berlin",
+"longitude": "13.4115",
+"latitude": "52.5235"
+},
+{
+"id": "ESP",
+"iso2Code": "ES",
+"name": "Spain",
+"region": {
+"id": "ECS",
+"iso2code": "Z7",
+"value": "Europe & Central Asia"
+},
+"adminregion": {
+"id": "",
+"iso2code": "",
+"value": ""
+},
+"incomeLevel": {
+"id": "HIC",
+"iso2code": "XD",
+"value": "High income"
+},
+"lendingType": {
+"id": "LNX",
+"iso2code": "XX",
+"value": "Not classified"
+},
+"capitalCity": "Madrid",
+"longitude": "-3.70327",
+"latitude": "40.4167"
+},
+{
+"id": "EUU",
+"iso2Code": "EU",
+"name": "European Union",
+"region": {
+"id": "NA",
+"iso2code": "NA",
+"value": "Aggregates"
+},
+"adminregion": {
+"id": "",
+"iso2code": "",
+"value": ""
+},
+"incomeLevel": {
+"id": "NA",
+"iso2code": "NA",
+"value": "Aggregates"
+},
+"lendingType": {
+"id": "",
+"iso2code": "",
+"value": "Aggregates"
+},
+"capitalCity": "",
+"longitude": "",
+"latitude": ""
+},
+{
+"id": "WLD",
+"iso2Code": "1W",
+"name": "World",
+"region": {
+"id": "NA",
+"iso2code": "NA",
+"value": "Aggregates"
+},
+"adminregion": {
+"id": "",
+"iso2code": "",
+"value": ""
+},
+"incomeLevel": {
+"id": "NA",
+"iso2code": "NA",
+"value": "Aggregates"
+},
+"lendingType": {
+"id": "",
+"iso2code": "",
+"value": "Aggregates"
+},
+"capitalCity": "",
+"longitude": "",
+"latitude": ""
+},
+{
+"id": "ZAF",
+"iso2Code": "ZA",
+"name": "South Africa",
+"region": {
+"id": "SSF",
+"iso2code": "ZG",
+"value": "Sub-Saharan Africa "
+},
+"adminregion": {
+"id": "SSA",
+"iso2code": "ZF",
+"value": "Sub-Saharan Africa (excluding high income)"
+},
+"incomeLevel": {
+"id": "UMC",
+"iso2code": "XT",
+"value": "Upper middle income"
+},
+"lendingType": {
+"id": "IBD",
+"iso2code": "XF",
+"value": "IBRD"
+},
+"capitalCity": "Pretoria",
+"longitude": "28.1871",
+"latitude": "-25.746"
+}
+]
+]

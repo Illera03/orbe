@@ -1,4 +1,5 @@
-"""Ejecuta el pipeline y escribe en Markdown qué ha cambiado en data/ (cuerpo del PR mensual).
+"""Ejecuta el pipeline y escribe en Markdown qué ha cambiado en data/ (cuerpo del PR mensual): indicadores
+y, país a país, los campos de countries/facts.json (capital, moneda, idioma, región…).
 
     uv run --directory pipeline python -m resumen /ruta/absoluta/resumen.md
 
@@ -18,6 +19,7 @@ import build_data as bd
 # último decimal (para no contar saltos de redondeo); se listan los TOP_N mayores por indicador.
 THRESHOLD = 0.20
 TOP_N = 5
+FACTS_TOP_N = 50  # líneas de cambios de facts.json
 
 
 def snapshot(data_dir: Path) -> tuple[dict, dict]:
@@ -47,21 +49,54 @@ def big_changes(old: dict, new: dict, decimals: int) -> list[tuple[float, str, i
     return sorted(out, key=lambda c: (-c[0], c[1], c[2]))
 
 
-def summarize(before: tuple[dict, dict], after: tuple[dict, dict], failures: dict[str, str]) -> str:
+def _fact(v) -> str:
+    """Valor de facts.json legible: capitales y nombres en español (o en inglés si falta), listas separadas por comas."""
+    if v is None:
+        return "—"
+    if isinstance(v, list):
+        return ", ".join(_fact(x) for x in v) or "—"
+    if isinstance(v, dict):
+        return v.get("es") or v.get("en") or json.dumps(v, ensure_ascii=False)
+    return str(v)
+
+
+def facts_changes(old: dict | None, new: dict | None) -> list[str]:
+    """Una línea por país y campo de facts.json que cambia (capital, moneda, idioma, región…)."""
+    if old == new:
+        return []
+    a_all, b_all = (old or {}).get("countries", {}), (new or {}).get("countries", {})
+    out = [
+        f"- {a3} `{f}`: {_fact(a.get(f))} → {_fact(b.get(f))}"
+        for a3 in sorted(a_all.keys() | b_all.keys())
+        for a, b in [(a_all.get(a3, {}), b_all.get(a3, {}))]
+        for f in sorted(a.keys() | b.keys())
+        if a.get(f) != b.get(f)
+    ]
+    if len(out) > FACTS_TOP_N:  # p. ej. la primera publicación: el PR sigue legible
+        out = out[:FACTS_TOP_N] + [f"- (y {len(out) - FACTS_TOP_N} cambios más)"]
+    return out or ["- Cambian solo los metadatos (fuentes o licencias)."]
+
+
+def summarize(before: tuple[dict, dict], after: tuple[dict, dict], failures: dict[str, str],
+              facts: tuple[dict | None, dict | None] = (None, None)) -> str:
     (old_cat, old), (new_cat, new) = before, after
     lines = ["# Resumen de la actualización de datos", ""]
     # También cuenta un cambio solo de metadatos (nombre, licencia…): catalog.json cambia y el PR no debe decir «Sin cambios».
     changed = [k for k in new if k in old and (new[k] != old[k] or new_cat[k] != old_cat[k])]
     added, removed = sorted(new.keys() - old.keys()), sorted(old.keys() - new.keys())
-    if not (changed or added or removed or failures):
+    fchanges = facts_changes(*facts)
+    if not (changed or added or removed or failures or fchanges):
         return "\n".join(lines + ["Sin cambios: ningún indicador tiene datos nuevos y `data/` no se ha modificado.", ""])
 
     lines += [f"- Indicadores publicados: {len(new)}", f"- Con cambios: {len(changed)}",
               f"- Nuevos: {len(added)}", f"- Retirados: {len(removed)}", f"- Fallidos: {len(failures)}", ""]
     if failures:
         lines += ["## Fallidos (se conserva lo publicado)", ""]
-        lines += [f"- `{k}`: {msg}" + ("" if k in old_cat else " (sin publicación previa)") for k, msg in sorted(failures.items())]
+        published = old_cat.keys() | ({bd.FACTS} if facts[0] else set())
+        lines += [f"- `{k}`: {msg}" + ("" if k in published else " (sin publicación previa)") for k, msg in sorted(failures.items())]
         lines.append("")
+    if fchanges:
+        lines += [f"## Ficha de país (`{bd.FACTS}`)", ""] + fchanges + [""]
     if added:
         lines += ["## Nuevos", ""] + [f"- `{k}` (último año {new_cat[k]['latestYear']})" for k in added] + [""]
     if removed:
@@ -90,9 +125,10 @@ def summarize(before: tuple[dict, dict], after: tuple[dict, dict], failures: dic
 
 
 def main(out: Path, entries: list[bd.Entry] | None = None, data_dir: Path = bd.DATA, **kwargs) -> int:
-    before = snapshot(data_dir)
+    before, facts_before = snapshot(data_dir), bd._read_json(data_dir / bd.FACTS)
     failures = bd.run(bd.load_catalog() if entries is None else entries, data_dir, **kwargs)
-    out.write_text(summarize(before, snapshot(data_dir), failures), encoding="utf-8")
+    facts = (facts_before, bd._read_json(data_dir / bd.FACTS))
+    out.write_text(summarize(before, snapshot(data_dir), failures, facts), encoding="utf-8")
     return 2 if failures else 0
 
 
