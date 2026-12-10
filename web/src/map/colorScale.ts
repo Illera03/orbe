@@ -113,3 +113,24 @@ export function valuesForYear(data: IndicatorData, year: number): Map<string, nu
   }
   return out
 }
+
+/**
+ * Valor de cada país en un año fraccionario, interpolado entre los dos años vecinos de `data.years`. Con `log`
+ * (escala log) la interpolación es geométrica: el color avanza al mismo ritmo que en la escala, sin quedarse en el
+ * extremo bajo casi todo el tramo. Si a un país le falta uno de los dos años, salta: toma el del año más cercano
+ * (y puede quedar sin dato). Fuera del rango de años, el del extremo.
+ */
+export function valuesAt(data: IndicatorData, year: number, log = false): Map<string, number> {
+  const { years } = data
+  const j = years.findIndex((y) => y >= year)
+  if (j <= 0 || years[j] === year) return valuesForYear(data, years[j < 0 ? years.length - 1 : j])
+  const f = (year - years[j - 1]) / (years[j] - years[j - 1])
+  const out = new Map<string, number>()
+  for (const [a3, series] of Object.entries(data.values)) {
+    const a = series[j - 1] ?? null
+    const b = series[j] ?? null
+    const v = a == null || b == null ? (f < 0.5 ? a : b) : log && a > 0 && b > 0 ? a * (b / a) ** f : a + (b - a) * f
+    if (v != null) out.set(a3, v)
+  }
+  return out
+}

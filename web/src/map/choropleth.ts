@@ -6,6 +6,7 @@ import type { ThemeName } from '../theme/tokens'
 import { loadIndicator, type IndicatorData, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import type { ColorScale } from './colorScale'
+import { countFeatureStateUpdate } from './fps'
 
 export const FILL_LAYER = 'countries-fill'
 export const NODATA_LAYER = 'countries-nodata'
@@ -13,6 +14,16 @@ const SOURCE = { source: 'countries', sourceLayer: 'countries' }
 const NODATA_IMAGE = 'orbe-nodata-'
 /** Propiedad de las teselas de `countries.pmtiles` con el ISO alfa-3; la fuente la promueve a id. */
 export const COUNTRY_ID_PROPERTY = 'ISO_A3'
+
+let yearTransitionMs = 500
+/** Duración del paso de un año al siguiente; la línea temporal (INT-14) puede igualarla al ritmo de reproducción. */
+export const setYearTransitionMs = (ms: number) => {
+  yearTransitionMs = ms
+}
+// Unas 30 tandas de feature-state por segundo como mucho (≈ 200 países cada una); el margen absorbe el jitter de rAF.
+const MIN_STEP_MS = 1000 / 30 - 2
+// Sin matchMedia (Vitest en Node) se trata como movimiento reducido: salto directo.
+const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true
 
 /**
  * Capas de la coropleta, bajo `countries-line`. El rayado de «sin dato» va debajo, oculto sin indicador; el relleno
@@ -58,7 +69,8 @@ export function stripes(theme: ThemeName, size = 16, width = 6): { width: number
 }
 
 /**
- * Conecta la coropleta al store: pinta `indicatorId`/`year` sin recargar el estilo, lo vuelve a pintar si un cambio
+ * Conecta la coropleta al store: pinta `indicatorId`/`year` sin recargar el estilo; al cambiar solo el año interpola
+ * desde el año pintado hasta el nuevo en `yearTransitionMs` (salto directo con `prefers-reduced-motion`), lo vuelve a pintar si un cambio
  * de tema lo borra (D32) y publica en `hoveredCountry` el país bajo el puntero. Marca `data-choropleth="<id>:<año>"`
  * en `el` cuando el mapa ya lo ha dibujado (e2e). Devuelve la función que lo desconecta.
  */
@@ -70,6 +82,9 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   // Colores pintados ahora; `null` sin indicador.
   let colors: Map<string, string> | null = null
   let key = ''
+  // Año pintado, fraccionario durante la transición; `null` sin indicador.
+  let shown: number | null = null
+  let frame = 0
 
   // El rayado se registra antes de mostrar su capa: si llega tarde por `styleimagemissing`, las teselas ya analizadas
   // se quedan sin patrón hasta recargarse (en móvil, Somalilandia salía del color de la tierra).
@@ -77,17 +92,61 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     if (id.startsWith(NODATA_IMAGE) && !map.hasImage(id)) map.addImage(id, stripes(id.slice(NODATA_IMAGE.length) as ThemeName), { pixelRatio: 2 })
   }
 
+  const colorsAt = (year: number) => {
+    const out = new Map<string, string>()
+    for (const [a3, v] of lib!.valuesAt(data!, year, scale!.transform === 'log')) {
+      const c = scale!.color(v)
+      if (c) out.set(a3, c)
+    }
+    return out
+  }
+
+  // setFeatureState no lanza `dataloading`: se espera al siguiente idle para saber que ya se ve.
+  const settle = () => {
+    const painted = key
+    map.once('idle', () => {
+      if (key === painted && painted) el.dataset.choropleth = painted
+    })
+  }
+
   const paint = () => {
     if (!map.style?._loaded || !map.getLayer(FILL_LAYER)) return
+    countFeatureStateUpdate()
     map.removeFeatureState(SOURCE)
     for (const [id, color] of colors ?? []) map.setFeatureState({ ...SOURCE, id }, { color })
     if (colors) addPattern(map.getPaintProperty(NODATA_LAYER, 'fill-pattern') as string)
     map.setLayoutProperty(NODATA_LAYER, 'visibility', colors ? 'visible' : 'none')
-    const painted = key
-    // setFeatureState no lanza `dataloading`: se espera al siguiente idle para saber que ya se ve.
-    map.once('idle', () => {
-      if (key === painted && painted) el.dataset.choropleth = painted
-    })
+    settle()
+  }
+
+  // Fotograma de la transición: solo escribe los países cuyo color cambia.
+  const step = (next: Map<string, string>) => {
+    if (map.style?._loaded && map.getLayer(FILL_LAYER)) {
+      countFeatureStateUpdate()
+      for (const id of colors!.keys()) if (!next.has(id)) map.removeFeatureState({ ...SOURCE, id })
+      for (const [id, color] of next) if (colors!.get(id) !== color) map.setFeatureState({ ...SOURCE, id }, { color })
+    }
+    colors = next
+  }
+
+  // Última tanda, compartida entre transiciones: el límite vale aunque el año cambie más rápido que las tandas.
+  let last = -Infinity
+  const animate = (from: number, to: number) => {
+    const start = performance.now()
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / yearTransitionMs)
+      // En t ≤ 0 no hay nada que pintar; las tandas intermedias esperan al limitador.
+      if (t <= 0 || (t < 1 && now - last < MIN_STEP_MS)) {
+        frame = requestAnimationFrame(tick)
+        return
+      }
+      last = now
+      shown = from + (to - from) * t
+      step(colorsAt(shown))
+      if (t < 1) frame = requestAnimationFrame(tick)
+      else settle()
+    }
+    frame = requestAnimationFrame(tick)
   }
 
   // Un cambio de tema (setStyle) puede dejar el rayado oculto o borrar el feature-state: se comprueba y se repinta.
@@ -105,10 +164,17 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     const nextKey = next && year != null ? `${next.id}:${year}` : ''
     if (nextKey === key) return
     key = nextKey
+    if (frame) cancelAnimationFrame(frame)
     delete el.dataset.choropleth
     if (!next || year == null) {
       colors = null
+      shown = null
       paint()
+      return
+    }
+    // Solo cambia el año del indicador ya pintado: transición desde el año que se ve (también a mitad de otra).
+    if (next === meta && colors && shown != null && !reducedMotion()) {
+      animate(shown, year)
       return
     }
     if (next !== meta) {
@@ -130,11 +196,8 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
       data = loaded
       scale = lib.colorScaleFor(next, loaded)
     }
-    colors = new Map()
-    for (const [a3, v] of lib!.valuesForYear(data!, year)) {
-      const c = scale!.color(v)
-      if (c) colors.set(a3, c)
-    }
+    colors = colorsAt(year)
+    shown = year
     paint()
   }
 
@@ -158,6 +221,7 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   })
   void update()
   return () => {
+    if (frame) cancelAnimationFrame(frame)
     unsubscribe()
     map.off('styledata', onStyle)
     map.off('mousemove', FILL_LAYER, onMove)
