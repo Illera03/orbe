@@ -5,6 +5,7 @@ import { MAP_STYLE_URL, type ThemeName } from '../theme'
 import { useAppStore } from '../state/store'
 import { attachChoropleth } from './choropleth'
 import { attachSelection } from './selection'
+import { attachCamera, flyToCountry, jumpTo } from './camera'
 import { createMap } from './createMap'
 import { FpsMeter, fpsRequested } from './FpsMeter'
 import { animateProjection, cameraMs, fitGlobeZoom, globeStyle, LANGUAGE_STATE, PROJECTION_STATE, setActiveMap } from './globe'
@@ -30,8 +31,10 @@ export function GlobeMap() {
     // Antes de crear el mapa, para que la cabecera viaje en paralelo con el estilo base (D21).
     const countriesUrl = preloadPmtiles('data/geo/countries.pmtiles')
     const map = createMap(el, null)
-    // El globo llena la ventana: en escritorio lo limita el alto y en móvil el ancho.
-    map.setZoom(fitGlobeZoom(el.clientWidth, el.clientHeight, map.getCenter().lat, map.getVerticalFieldOfView()))
+    const { camera, selectedCountry } = useAppStore.getState()
+    // La cámara de la URL manda; si no, el globo llena la ventana: en escritorio lo limita el alto y en móvil el ancho.
+    if (camera) jumpTo(map, camera)
+    else map.setZoom(fitGlobeZoom(el.clientWidth, el.clientHeight, map.getCenter().lat, map.getVerticalFieldOfView()))
     let stopMorph: (() => void) | null = null
     const apply = (theme: ThemeName) => {
       stopMorph?.()
@@ -44,12 +47,15 @@ export function GlobeMap() {
       map.setStyle(MAP_STYLE_URL[theme], { transformStyle })
     }
     apply(useAppStore.getState().theme)
-    // Gira al entrar (solo en globo) hasta la primera interacción; data-spinning, para e2e.
+    // Gira al entrar (solo en globo y sin cámara ni país en la URL) hasta la primera interacción; data-spinning, para e2e.
     const stopSpin =
-      useAppStore.getState().projection === 'globe'
+      useAppStore.getState().projection === 'globe' && !camera && !selectedCountry
         ? spinUntilInteraction(map, () => delete el.dataset.spinning)
         : null
     if (stopSpin) el.dataset.spinning = ''
+    const detachCamera = attachCamera(map, () => 'spinning' in el.dataset, () => stopSpin?.())
+    // Un enlace con país y sin cámara lo encuadra al entrar.
+    if (selectedCountry && !camera) void flyToCountry(selectedCountry)
     const unsubscribe = useAppStore.subscribe((s, prev) => {
       if (s.theme !== prev.theme) apply(s.theme)
       // Sin estilo cargado (aún no ha llegado el primero) no hay estado que cambiar: transformStyle leerá el idioma nuevo.
@@ -98,6 +104,7 @@ export function GlobeMap() {
     return () => {
       detachChoropleth()
       detachSelection()
+      detachCamera()
       unsubscribe()
       stopSpin?.()
       stopMorph?.()
