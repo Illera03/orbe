@@ -11,6 +11,7 @@ import { reducedMotion, shared, type ThemeName } from '../theme/tokens'
 import { GLOBENESS_STATE as MORPH_STATE, countryLineWidth, countrySelectedLineWidth, mapColors, themeMapStyle } from '../theme/map'
 import { prefersReducedMotion, type ProjectionType } from './createMap'
 import type { Language } from '../state/store'
+import { MOBILE } from '../ui/catalog'
 import { choroplethLayers, COUNTRY_ID_PROPERTY, SELECTED_STATE } from './choropleth'
 
 /** Encuadre [oeste, sur, este, norte] de `data/geo/countries.json`. */
@@ -129,16 +130,51 @@ export function setActiveMap(map: maplibregl.Map | null): void {
   active = map
 }
 
+/** Píxeles de una longitud CSS (`clamp()`, `dvh`…) medida en el documento; sin DOM (Vitest), `fallback`. */
+function cssPx(value: string, fallback: number): number {
+  if (typeof document === 'undefined') return fallback
+  const probe = document.createElement('div')
+  probe.style.cssText = `position:absolute;visibility:hidden;width:${value}`
+  document.body.append(probe)
+  const px = probe.offsetWidth
+  probe.remove()
+  return px
+}
+
+const GAP = 16
+
 /**
- * Lleva la cámara al encuadre de un país (buscador, ficha). Con `prefers-reduced-motion`, transición corta.
- * No hace nada si el mapa aún no existe (sin WebGL2, por ejemplo).
+ * Relleno del encuadre de un país: libre la barra superior y, en escritorio, los paneles laterales (la ficha a la
+ * derecha y el catálogo a la izquierda, del mismo ancho); en móvil, la hoja inferior a media altura. Nunca más que el
+ * lienzo, o `fitBounds` no encuadra.
+ */
+export function countryPadding(width: number, height: number, mobile: boolean): maplibregl.PaddingOptions {
+  const top = 88
+  const pad = mobile
+    ? { top, bottom: cssPx(shared.layout.sheetHalf, height / 2) + GAP, left: GAP, right: GAP }
+    : { top, bottom: 32, left: cssPx(shared.layout.sidePanel, 400) + GAP, right: cssPx(shared.layout.sidePanel, 400) + GAP }
+  // Al menos un tercio del lienzo para el país.
+  const fit = (a: number, b: number, size: number) => Math.min(1, (size * 2) / 3 / Math.max(1, a + b))
+  const kx = fit(pad.left, pad.right, width)
+  const ky = fit(pad.top, pad.bottom, height)
+  return { top: pad.top * ky, bottom: pad.bottom * ky, left: pad.left * kx, right: pad.right * kx }
+}
+
+let flying = ''
+
+/**
+ * Lleva la cámara al encuadre de un país (buscador, clasificación, selección en el mapa). Con
+ * `prefers-reduced-motion`, sin animación. Si ya vuela a ese mismo encuadre no empieza otro vuelo: el buscador y la
+ * clasificación lo llaman y además seleccionan el país, que vuelve a pedirlo. No hace nada si el mapa aún no existe.
  */
 export function flyToBounds(bbox: Bbox): void {
   if (!active) return
-  const ms = cameraMs()
-  // shortcut: margen fijo que deja libre la barra superior; ajustarlo cuando existan la ficha y las hojas móviles.
-  const padding = { top: 96, right: 32, bottom: 32, left: 32 }
-  active.fitBounds(boundsFor(bbox), { padding, maxZoom: MAX_FIT_ZOOM, duration: ms })
+  const key = bbox.join()
+  if (key === flying && active.isMoving()) return
+  flying = key
+  const { clientWidth: w, clientHeight: h } = active.getContainer()
+  const padding = countryPadding(w, h, !!globalThis.matchMedia?.(MOBILE).matches)
+  active.fitBounds(boundsFor(bbox), { padding, maxZoom: MAX_FIT_ZOOM, duration: prefersReducedMotion() ? 0 : cameraMs() })
 }
 
 /** Duración de las transiciones de cámara del tema; corta con `prefers-reduced-motion`. */

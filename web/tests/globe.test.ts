@@ -4,6 +4,7 @@ import type { StyleSpecification } from 'maplibre-gl'
 import {
   animateProjection,
   boundsFor,
+  countryPadding,
   fitGlobeZoom,
   FLATTEN_ZOOM,
   flyToBounds,
@@ -14,7 +15,7 @@ import {
   projectionSpec,
   setActiveMap,
 } from '../src/map/globe'
-import { reducedMotion, shared } from '../src/theme/tokens'
+import { shared } from '../src/theme/tokens'
 import { mapColors } from '../src/theme/map'
 
 const reduce = { value: false }
@@ -218,16 +219,43 @@ describe('boundsFor', () => {
 
 describe('flyToBounds', () => {
   const fitBounds = vi.fn()
-  setActiveMap({ fitBounds } as unknown as maplibregl.Map)
+  const easing = { value: false }
+  setActiveMap({ fitBounds, isMoving: () => easing.value, getContainer: () => ({ clientWidth: 1280, clientHeight: 800 }) } as unknown as maplibregl.Map)
 
-  it('limita el zoom a z6 y usa la duración de cámara del tema', () => {
+  it('limita el zoom a z6, usa la duración de cámara del tema y deja libres los paneles', () => {
     flyToBounds([179.08, -9.0, 179.24, -8.47])
-    expect(fitBounds.mock.lastCall![1]).toMatchObject({ maxZoom: 6, duration: parseInt(shared.motion.camera) })
+    expect(fitBounds.mock.lastCall![1]).toMatchObject({
+      maxZoom: 6,
+      duration: parseInt(shared.motion.camera),
+      padding: { top: 88, bottom: 32, left: 416, right: 416 },
+    })
   })
 
-  it('con prefers-reduced-motion, transición corta', () => {
+  it('no repite el vuelo al mismo encuadre mientras dura; a otro sí', () => {
+    fitBounds.mockClear()
+    easing.value = true
+    flyToBounds([1, 2, 3, 4])
+    flyToBounds([1, 2, 3, 4])
+    flyToBounds([5, 6, 7, 8])
+    easing.value = false
+    flyToBounds([5, 6, 7, 8])
+    expect(fitBounds).toHaveBeenCalledTimes(3)
+  })
+
+  it('con prefers-reduced-motion, sin animación', () => {
     reduce.value = true
     flyToBounds([72.68, -0.7, 73.76, 7.11])
-    expect(fitBounds.mock.lastCall![1]).toMatchObject({ duration: parseInt(reducedMotion.camera) })
+    expect(fitBounds.mock.lastCall![1]).toMatchObject({ duration: 0 })
+  })
+})
+
+describe('countryPadding', () => {
+  it('en móvil deja libre media altura para la hoja', () => {
+    expect(countryPadding(390, 844, true)).toEqual({ top: 88, bottom: 438, left: 16, right: 16 })
+  })
+
+  it('en un lienzo pequeño reduce el relleno para que quepa el país', () => {
+    const { left, right } = countryPadding(600, 800, false)
+    expect(left! + right!).toBeCloseTo(400)
   })
 })
