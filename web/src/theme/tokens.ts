@@ -28,6 +28,12 @@ export const shared = {
   border: { width: '1px' },
   focus: { width: '2px', offset: '2px' },
   motion: { fast: '150ms', base: '300ms', camera: '1200ms', easing: 'cubic-bezier(0.2, 0, 0, 1)' },
+  // Ficha de país (DIS-7). Escritorio: panel lateral de 340–400 px (≈ 28 % del ancho; a 1440 px deja ≥ 70 % al globo).
+  // Móvil: hoja inferior asomada (nombre y valor, sin tapar más que la fila de D49 y el dock), media y casi completa.
+  layout: { sidePanel: 'clamp(340px, 28vw, 400px)', sheetPeek: '22dvh', sheetHalf: '50dvh', sheetFull: '92dvh' },
+  // Trazo de las gráficas de la ficha: las medianas se distinguen del país por patrón, no solo por tono (WCAG 1.4.1).
+  // Números para Observable Plot (`strokeWidth`, `strokeDasharray`); en CSS, `stroke-width: var(--chart-country-width)`.
+  chart: { countryWidth: 2, medianWidth: 1.5, worldMedianDash: '6 4', regionMedianDash: '2 3' },
 } as const
 
 /**
@@ -49,6 +55,8 @@ export const mapType = {
   // Línea de países propia (Natural Earth): un punto más que las del mapa base, que no se ven por debajo de z5.
   // Mínimo 0,7 px: en el oscuro la costa la marca esta línea (tierra/océano ≈ 1,2:1) y más fina el antialiasing la diluye.
   countryBorderWidth: [[0, 0.7], [3, 0.8], [6, 1.1], [10, 1.8]],
+  // Contorno del país seleccionado (`map.countrySelected`): al menos el doble que la línea de países, para no depender del tono.
+  countrySelectedWidth: [[0, 1.6], [3, 2], [6, 2.6], [10, 3.6]],
 } as const
 
 // Escalas de datos para d3-scale-chromatic (`interpolate${scheme}` evaluado entre range[0] y range[1]), iguales en ambos temas.
@@ -115,6 +123,7 @@ export const themes = {
       labelHalo: 'rgba(2, 3, 7, 0.8)',
       countryBorder: 'rgba(176, 191, 211, 0.50)',
       countryHover: '#e8ecf3',
+      // Selección: ≥ 3:1 con tierra y océano, ámbar frente al gris de countryBorder y al blanco del hover, y más gruesa.
       countrySelected: '#ffd166',
       noDataBg: '#0b0f18',
       noDataStripe: '#4a5261',
@@ -128,6 +137,9 @@ export const themes = {
     data: {
       categorical: ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#0072b2', '#d55e00', '#cc79a7'],
     },
+    // Series de las gráficas de la ficha: país azul continuo, mediana regional naranja punteada y mundial gris discontinua
+    // (azul/naranja de Okabe-Ito, separables con cualquier daltonismo; el gris se separa por luminosidad y trazo). ≥ 3:1 con el panel.
+    chart: { country: '#7cc4ff', regionMedian: '#e69f00', worldMedian: '#a3acbb' },
   },
   light: {
     color: {
@@ -180,6 +192,7 @@ export const themes = {
     data: {
       categorical: ['#e69f00', '#56b4e9', '#009e73', '#f0e442', '#0072b2', '#d55e00', '#cc79a7'],
     },
+    chart: { country: '#0072b2', regionMedian: '#c25400', worldMedian: '#6b665c' },
   },
 } as const
 

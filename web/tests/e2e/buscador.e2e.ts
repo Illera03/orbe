@@ -101,3 +101,22 @@ test.describe('buscador en móvil (320 px)', () => {
     expect(await longitud(page)).toBeGreaterThan(-140)
   })
 })
+
+test.describe('buscador de indicadores', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, locale: 'es-ES' })
+
+  test('«esperanza» encuentra «Esperanza de vida» en su grupo y la activa', async ({ page }) => {
+    const t = textos('es').search
+    await page.goto('./')
+    const caja = page.getByRole('combobox', { name: t.label })
+    await caja.fill('esperanza')
+    const grupo = page.getByRole('group', { name: t.groups.indicator })
+    await expect(grupo.getByRole('option').first()).toHaveText(/^Esperanza de vida/)
+    const { violations } = await new AxeBuilder({ page }).analyze()
+    expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('region', { name: /^Esperanza de vida/ })).toBeVisible()
+    await expect(caja).toHaveValue('')
+  })
+})

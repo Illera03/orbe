@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import aliases from '../src/config/country-aliases.json'
-import { buildIndex, normalize, search, type Country } from '../src/ui/countryIndex'
+import type { IndicatorMeta } from '../src/state/data'
+import { buildIndex, buildIndicatorIndex, normalize, search, type Country } from '../src/ui/countryIndex'
 
 const countries: Country[] = JSON.parse(readFileSync(new URL('../../data/geo/countries.json', import.meta.url), 'utf8'))
 const es = buildIndex(countries, 'es')
@@ -78,5 +79,28 @@ describe('country-aliases.json', () => {
 
   it('cada país tiene nombre de Intl.DisplayNames, no su código', () => {
     for (const c of es) expect(c.name, c.a3).not.toBe(c.a2)
+  })
+})
+
+describe('buildIndicatorIndex', () => {
+  const catalog: { indicators: IndicatorMeta[] } = JSON.parse(
+    readFileSync(new URL('../../data/catalog.json', import.meta.url), 'utf8'),
+  )
+  const ind = buildIndicatorIndex(catalog.indicators, 'es')
+  const ids = (q: string) => search(ind, q, 'es').map((i) => i.id)
+
+  it('busca por prefijo de palabra en el nombre del idioma activo y del otro, sin acentos', () => {
+    expect(ids('esperanza')[0]).toBe('esperanza-vida')
+    expect(ids('life')[0]).toBe('esperanza-vida')
+    expect(ids('VIDA')).toContain('esperanza-vida')
+    expect(ids('poblacion')).toEqual(expect.arrayContaining(['poblacion', 'densidad']))
+    expect(ids('peranza')).toEqual([])
+    expect(search(ind, 'esperanza', 'es')[0].name).toBe('Esperanza de vida al nacer')
+  })
+
+  it('un indicador nuevo del catálogo se encuentra sin tocar nada más', () => {
+    const nuevo = { ...catalog.indicators[0], id: 'nuevo', name: { es: 'Árboles por habitante', en: 'Trees per capita' } }
+    const index = buildIndicatorIndex([...catalog.indicators, nuevo], 'en')
+    expect(search(index, 'arboles', 'en').map((i) => i.name)).toEqual(['Trees per capita'])
   })
 })

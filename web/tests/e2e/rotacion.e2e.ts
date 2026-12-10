@@ -82,7 +82,7 @@ test.describe('contador de fps', () => {
     const contador = page.locator('.fps-meter')
     await expect(contador).toBeVisible()
     await expect(contador).toHaveAttribute('data-fps', /^\d+$/, { timeout: 5_000 })
-    await expect(contador).toHaveText(/^\d+ fps$/)
+    await expect(contador).toHaveText(/^\d+ fps · \d+ act\.\/s$/)
   })
 
   // Enlace de la medida en móvil (D42). `?indicador=` lo lee initIndicator desde la interfaz (INT-4).
