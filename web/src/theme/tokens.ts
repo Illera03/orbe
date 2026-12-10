@@ -57,6 +57,8 @@ export const mapType = {
   countryBorderWidth: [[0, 0.7], [3, 0.8], [6, 1.1], [10, 1.8]],
   // Contorno del país seleccionado (`map.countrySelected`): al menos el doble que la línea de países, para no depender del tono.
   countrySelectedWidth: [[0, 1.6], [3, 2], [6, 2.6], [10, 3.6]],
+  // Halo bajo el contorno seleccionado (`map.countrySelectedHalo`), en px por cada lado de la línea (DIS-8).
+  countrySelectedHaloWidth: 1.5,
 } as const
 
 // Escalas de datos para d3-scale-chromatic (`interpolate${scheme}` evaluado entre range[0] y range[1]), iguales en ambos temas.
@@ -123,8 +125,10 @@ export const themes = {
       labelHalo: 'rgba(2, 3, 7, 0.8)',
       countryBorder: 'rgba(176, 191, 211, 0.50)',
       countryHover: '#e8ecf3',
-      // Selección: ≥ 3:1 con tierra y océano, ámbar frente al gris de countryBorder y al blanco del hover, y más gruesa.
+      // Selección (DIS-8): línea ámbar sobre un halo oscuro. Ningún color solo llega a 3:1 con la tierra negra, el violeta
+      // y el amarillo de viridis a la vez; con el par, la línea o el halo dan ≥ 3:1 contra cada fondo y entre sí 14:1.
       countrySelected: '#ffd166',
+      countrySelectedHalo: '#020307',
       noDataBg: '#0b0f18',
       noDataStripe: '#4a5261',
       sky: '#020307',
@@ -178,7 +182,9 @@ export const themes = {
       labelHalo: 'rgba(247, 243, 234, 0.85)',
       countryBorder: 'rgba(29, 27, 23, 0.55)',
       countryHover: '#1d1b17',
-      countrySelected: '#b35900',
+      // Mismo par que en oscuro: aquí el halo es el que recorta sobre el papel y el océano, y la línea sobre los violetas.
+      countrySelected: '#ffd166',
+      countrySelectedHalo: '#1d1b17',
       noDataBg: '#ece7dc',
       noDataStripe: '#958e80',
       sky: '#e2dccf',
