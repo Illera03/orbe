@@ -129,13 +129,14 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     colors = next
   }
 
+  // Última tanda, compartida entre transiciones: el límite vale aunque el año cambie más rápido que las tandas.
+  let last = -Infinity
   const animate = (from: number, to: number) => {
-    let start = -1
-    let last = -Infinity
+    const start = performance.now()
     const tick = (now: number) => {
-      if (start < 0) start = now
       const t = Math.min(1, (now - start) / yearTransitionMs)
-      if (t < 1 && now - last < MIN_STEP_MS) {
+      // En t ≤ 0 no hay nada que pintar; las tandas intermedias esperan al limitador.
+      if (t <= 0 || (t < 1 && now - last < MIN_STEP_MS)) {
         frame = requestAnimationFrame(tick)
         return
       }

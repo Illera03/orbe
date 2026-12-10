@@ -5,7 +5,7 @@ import { useAppStore } from '../src/state/store'
 import type { IndicatorMeta } from '../src/state/data'
 
 vi.mock('../src/state/data', () => ({
-  loadIndicator: () => Promise.resolve({ id: 'x', years: [2000, 2001], values: { AAA: [1, 2], BBB: [3, null] } }),
+  loadIndicator: vi.fn(() => Promise.resolve({ id: 'x', years: [2000, 2001], values: { AAA: [1, 2], BBB: [3, null] } } as unknown)),
 }))
 const updates = vi.hoisted(() => ({ n: 0 }))
 vi.mock('../src/map/fps', () => ({ countFeatureStateUpdate: () => updates.n++ }))
@@ -88,7 +88,12 @@ describe('attachChoropleth', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }))
     vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => frames.push(fn))
     vi.stubGlobal('cancelAnimationFrame', () => {})
-    const run = (now: number) => frames.splice(0).forEach((fn) => fn(now))
+    let clock = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => clock)
+    const run = (now: number) => {
+      clock = now
+      frames.splice(0).forEach((fn) => fn(now))
+    }
     const before = updates.n
     useAppStore.getState().setYear(2000)
     await flush()
@@ -111,5 +116,45 @@ describe('attachChoropleth', () => {
     expect([...states.keys()]).toEqual(['AAA'])
     detach()
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('con el año cambiando cada 10 ms el color avanza y no pasa de ≈ 30 tandas por segundo', async () => {
+    const years = Array.from({ length: 101 }, (_, i) => 2000 + i)
+    const values = { AAA: years.map((_, i) => i), BBB: years.map(() => 0), CCC: years.map(() => 100) }
+    const { loadIndicator } = await import('../src/state/data')
+    vi.mocked(loadIndicator).mockResolvedValueOnce({ id: 'y', years, values })
+    const ymeta = { ...meta, id: 'y', years, latestYear: 2100, scale: { ...meta.scale, domain: [0, 100] } }
+    const { map, states, fire } = fakeMap()
+    const el = { dataset: {} } as HTMLElement
+    useAppStore.setState({ catalog: { generated: '', indicators: [ymeta as unknown as IndicatorMeta] }, indicatorId: null, year: null })
+    const detach = attachChoropleth(map, el)
+    useAppStore.getState().setIndicator('y')
+    await vi.waitFor(() => expect(states.size).toBe(3))
+    fire('idle')
+    useAppStore.getState().setYear(2000)
+    await flush()
+    const start = states.get('AAA')!.color
+
+    const frames: FrameRequestCallback[] = []
+    let clock = 0
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => frames.push(fn))
+    // Solo hay un bucle de rAF pendiente a la vez: cancelar es vaciar la cola.
+    vi.stubGlobal('cancelAnimationFrame', () => (frames.length = 0))
+    vi.spyOn(performance, 'now').mockImplementation(() => clock)
+    const before = updates.n
+    // 1 s a 120 Hz con un año más cada 10 ms (como arrastrar el deslizador).
+    for (let ms = 0; ms <= 1000; ms++) {
+      clock = ms
+      if (ms % 10 === 0) useAppStore.setState({ year: 2001 + ms / 10 })
+      if (ms % 8 === 0) frames.splice(0).forEach((fn) => fn(ms))
+    }
+    expect(updates.n - before).toBeLessThanOrEqual(31)
+    expect(updates.n - before).toBeGreaterThanOrEqual(25)
+    expect(states.get('AAA')!.color).not.toBe(start)
+    detach()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 })
