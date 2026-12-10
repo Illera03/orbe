@@ -25,8 +25,14 @@ test.describe('selección de país en escritorio', () => {
     await page.mouse.click(m.x + m.width - 20, centro.y)
     await expect(page.locator('#map')).not.toHaveAttribute('data-selected')
 
-    await page.mouse.move(centro.x, centro.y)
-    await expect.poll(() => page.locator('#map canvas').evaluate((c) => getComputedStyle(c).cursor)).toBe('pointer')
+    // MapLibre decide el `mouseenter` con cada `mousemove`; en WebKit el primero a veces llega con el mapa aún moviéndose.
+    let paso = 0
+    await expect
+      .poll(async () => {
+        await page.mouse.move(centro.x + (paso++ % 2), centro.y)
+        return page.locator('#map canvas').evaluate((c) => getComputedStyle(c).cursor)
+      })
+      .toBe('pointer')
     await page.mouse.click(centro.x, centro.y)
     await expect(page.locator('#map')).toHaveAttribute('data-selected', /^[A-Z]{3}$/)
     await expect(page).toHaveURL(/[?&]pais=[A-Z]{3}/)
