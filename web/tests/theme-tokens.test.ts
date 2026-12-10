@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { StyleSpecification } from 'maplibre-gl'
 import * as chromatic from 'd3-scale-chromatic'
-import { cssVars, DATA_SCALES, mapType, themeCss, themes, type ThemeName } from '../src/theme/tokens'
+import { cssVars, DATA_SCALES, mapType, shared, themeCss, themes, type ThemeName } from '../src/theme/tokens'
 import { expression, latest, type StylePropertySpecification } from '@maplibre/maplibre-gl-style-spec'
-import { GLOBENESS_STATE, SUBNATIONAL_MIN_ZOOM, themeMapStyle, themeSky } from '../src/theme/map'
+import { countrySelectedLineWidth, GLOBENESS_STATE, SUBNATIONAL_MIN_ZOOM, themeMapStyle, themeSky } from '../src/theme/map'
 
 const names: ThemeName[] = ['dark', 'light']
 
@@ -213,6 +213,38 @@ describe('tokens de tema', () => {
     expect(contrast(rgb(m.noDataStripe), rgb(m.ocean))).toBeGreaterThanOrEqual(2)
     expect(contrast(rgb(m.noDataStripe), rgb(m.land))).toBeGreaterThanOrEqual(2)
     expect(contrast(rgb(m.noDataStripe), rgb(m.noDataBg))).toBeGreaterThanOrEqual(2)
+  })
+
+  // DIS-7: el panel oscuro es translúcido; se mide sobre blanco y sobre negro (peor caso para series claras y oscuras).
+  it.each(names)('series de las gráficas de la ficha ≥ 3:1 con el panel y separables por trazo en %s', (n) => {
+    const { panelBg } = themes[n].color
+    for (const c of Object.values(themes[n].chart))
+      for (const under of [[255, 255, 255], [0, 0, 0]]) expect(contrast(rgb(c), rgb(panelBg, under))).toBeGreaterThanOrEqual(3)
+    expect(new Set(Object.values(themes[n].chart)).size).toBe(3)
+    const s = shared.chart
+    // País continuo y más grueso; cada mediana con su patrón.
+    expect(s.countryWidth).toBeGreaterThan(s.medianWidth)
+    expect(s.worldMedianDash).not.toBe(s.regionMedianDash)
+  })
+
+  it.each(names)('línea de selección de país ≥ 3:1 con tierra y océano y distinta del contorno y del hover en %s', (n) => {
+    const m = themes[n].map
+    for (const bg of [m.land, m.ocean]) expect(contrast(rgb(m.countrySelected), rgb(bg))).toBeGreaterThanOrEqual(3)
+    expect(m.countrySelected).not.toBe(m.countryHover)
+    expect(m.countrySelected).not.toBe(m.countryBorder)
+    // Al menos el doble de grosor que la línea de países en cada parada de zoom.
+    const w = new Map(mapType.countryBorderWidth.map(([z, px]) => [z, px]))
+    for (const [z, px] of mapType.countrySelectedWidth) expect(px).toBeGreaterThanOrEqual(2 * w.get(z)!)
+    expect(countrySelectedLineWidth).toEqual(['interpolate', ['linear'], ['zoom'], ...mapType.countrySelectedWidth.flat()])
+  })
+
+  it('expone el panel lateral, la hoja inferior y el trazo de las gráficas como variables CSS', () => {
+    for (const v of ['--layout-side-panel: clamp(340px, 28vw, 400px)', '--layout-sheet-peek:', '--layout-sheet-half:', '--layout-sheet-full:', '--chart-country-width: 2', '--chart-world-median-dash: 6 4', '--chart-country: #0072b2', '--chart-region-median:'])
+      expect(themeCss()).toContain(v)
+    const [peek, half, full] = [shared.layout.sheetPeek, shared.layout.sheetHalf, shared.layout.sheetFull].map(parseFloat)
+    expect(peek).toBeLessThan(half)
+    expect(half).toBeLessThan(full)
+    expect(full).toBeLessThan(100)
   })
 
   it.each(names)('leyenda y tabla del indicador cumplen WCAG AA en %s', (n) => {

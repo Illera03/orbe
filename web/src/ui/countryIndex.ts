@@ -1,7 +1,7 @@
 import type { Bbox } from '../map/globe'
 import type { Language } from '../state/store'
 import aliases from '../config/country-aliases.json'
-import { loadData } from '../state/data'
+import { loadData, type IndicatorMeta } from '../state/data'
 
 export interface Country {
   a3: string
@@ -9,10 +9,16 @@ export interface Country {
   bbox: Bbox
 }
 
-export interface CountryEntry extends Country {
+interface Entry {
   name: string
   /** Nombre y alias normalizados; el primero es el nombre en el idioma activo. */
   keys: string[]
+}
+
+export interface CountryEntry extends Country, Entry {}
+
+export interface IndicatorEntry extends Entry {
+  id: string
 }
 
 export type Aliases = Record<string, { es: string[]; en: string[] }>
@@ -43,6 +49,16 @@ export function buildIndex(countries: Country[], language: Language, extra: Alia
   })
 }
 
+/** Índice de indicadores del catálogo por su nombre en el idioma activo y en el otro (SPEC, principio 3). */
+export function buildIndicatorIndex(indicators: readonly IndicatorMeta[], language: Language): IndicatorEntry[] {
+  const other: Language = language === 'es' ? 'en' : 'es'
+  return indicators.map(({ id, name }) => ({
+    id,
+    name: name[language],
+    keys: [...new Set([name[language], name[other]].map(normalize).filter(Boolean))],
+  }))
+}
+
 // 0: coincide entera con el nombre o un alias («UK» antes que «Ukraine»); 1: el nombre empieza por la consulta;
 // 2: un alias empieza por ella; 3 y 4: lo mismo en el inicio de otra palabra.
 function score(keys: string[], q: string): number {
@@ -54,8 +70,8 @@ function score(keys: string[], q: string): number {
   return -1
 }
 
-/** Países cuyo nombre o alias tiene una palabra que empieza por la consulta, mejores primero. */
-export function search(index: CountryEntry[], query: string, language: Language, limit = 8): CountryEntry[] {
+/** Entradas cuyo nombre o alias tiene una palabra que empieza por la consulta, mejores primero. */
+export function search<T extends Entry>(index: T[], query: string, language: Language, limit = 8): T[] {
   const q = normalize(query)
   if (!q) return []
   const collator = new Intl.Collator(language)

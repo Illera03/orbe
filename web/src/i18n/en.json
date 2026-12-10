@@ -48,18 +48,22 @@
   "map": {
     "noWebgl": "Your browser cannot show the map because it lacks WebGL2. Try the latest Chrome, Firefox, Safari or Edge, or turn on hardware acceleration.",
     "title": "World map",
-    "fps": "{{fps}} fps"
+    "fps": "{{fps}} fps · {{updates}} upd/s"
   },
   "search": {
-    "label": "Search for a country",
-    "placeholder": "Search for a country…",
-    "open": "Search for a country",
+    "label": "Search for a country or an indicator",
+    "placeholder": "Search country or indicator…",
+    "open": "Search for a country or an indicator",
     "close": "Close search",
-    "results_one": "{{count}} country found; use the arrow keys to choose",
-    "results_other": "{{count}} countries found; use the arrow keys to choose",
-    "noResults": "No country matches",
+    "results_one": "{{count}} result; use the arrow keys to choose",
+    "results_other": "{{count}} results; use the arrow keys to choose",
+    "noResults": "No country or indicator matches",
     "loading": "Loading countries…",
-    "error": "The country list could not be loaded. Please try again."
+    "error": "The country list could not be loaded. Please try again.",
+    "groups": {
+      "country": "Countries",
+      "indicator": "Indicators"
+    }
   },
   "categories": {
     "demografia": "Demographics",
