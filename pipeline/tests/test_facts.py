@@ -97,9 +97,13 @@ def test_vigencia_y_duplicados():
         _name("ESP", 1, "a", "Reino de España", "es"),
         _name("ESP", 1, "b", "Estado Español", "es", end="1978-12-29"),
         _name("ESP", 1, "c", "Spanish State", "en", "DeprecatedRank"),
-        _name("FRA", 6, "d", "République", "es"),
+        # La normal vigente ordena antes que la preferente («Francia» < «República Francesa», «Bordeaux» < «Paris»):
+        # sin la regla del rango preferente, `min()` y la lista de capitales sacarían la normal.
+        _name("FRA", 6, "d", "Francia", "es"),
         _name("FRA", 6, "e", "República Francesa", "es", "PreferredRank"),
         _name("FRA", 6, "f", "French Republic", "en"),  # normal en en: el preferente en es no la anula
+        _row("FRA", 6, "capitals", "k", es="Burdeos", en="Bordeaux"),
+        _row("FRA", 6, "capitals", "l", "PreferredRank", es="París", en="Paris"),
         _name("ESP", 2, "g", "Alemania Occidental", "es", dissolved="1990"),
         _name("XKS", 3, "h", "Republic of Kosovo", "en"),
         _name("YUG", 4, "i", "Yugoslavia", "en"),
@@ -107,7 +111,10 @@ def test_vigencia_y_duplicados():
     wd = wikidata.parse({"results": {"bindings": rows}}, VALID)
     assert wd == {
         "ESP": {"officialName": {"es": "Reino de España"}},
-        "FRA": {"officialName": {"en": "French Republic", "es": "República Francesa"}},
+        "FRA": {
+            "capitals": [{"es": "París", "en": "Paris"}],
+            "officialName": {"en": "French Republic", "es": "República Francesa"},
+        },
         "XKX": {"officialName": {"en": "Republic of Kosovo"}},
     }
     with pytest.raises(ValueError, match="mismo P298"):
