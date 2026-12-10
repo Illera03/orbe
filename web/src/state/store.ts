@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import type { ThemeName } from '../theme/tokens'
 import { loadCatalog, type Catalog } from './data'
+import { parseUrl, type Camera, type Language, type Mode, type Projection, type UrlState } from './url'
 
-export type Language = 'es' | 'en'
-export type Projection = 'globe' | 'mercator'
+export type { Camera, Language, Mode, Projection }
 
 export interface AppState {
   theme: ThemeName
@@ -18,6 +18,14 @@ export interface AppState {
   year: number | null
   /** País bajo el puntero (ISO alfa-3). */
   hoveredCountry: string | null
+  /** País elegido (ISO alfa-3) en el buscador, la clasificación o la URL; la ficha lo mostrará (INT-10). */
+  selectedCountry: string | null
+  mode: Mode
+  /**
+   * Cámara compartible: la de la URL al cargar o al navegar por el historial, y la que el mapa escribe al soltar
+   * (MAPA-8). `null`: la vista inicial del mapa.
+   */
+  camera: Camera | null
   setTheme: (theme: ThemeName) => void
   setLanguage: (language: Language) => void
   setProjection: (projection: Projection) => void
@@ -30,6 +38,9 @@ export interface AppState {
   /** Cambia el año del indicador activo, redondeado y limitado a su `years`; sin indicador no hace nada. */
   setYear: (year: number) => void
   setHoveredCountry: (a3: string | null) => void
+  setSelectedCountry: (a3: string | null) => void
+  setMode: (mode: Mode) => void
+  setCamera: (camera: Camera | null) => void
 }
 
 export const THEME_KEY = 'orbe.theme'
@@ -59,7 +70,11 @@ function initialTheme(): ThemeName {
   return globalThis.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
 }
 
+const urlAtStart = (): UrlState => parseUrl(globalThis.location?.search ?? '')
+
 function initialLanguage(): Language {
+  const fromUrl = urlAtStart().language
+  if (fromUrl) return fromUrl
   const saved = read(LANGUAGE_KEY)
   if (saved === 'es' || saved === 'en') return saved
   for (const tag of globalThis.navigator?.languages ?? []) {
@@ -69,16 +84,19 @@ function initialLanguage(): Language {
   return 'es'
 }
 
-// shortcut: proyección solo en memoria; pasará a la URL si se decide que forma parte del estado compartible.
+// Lo compartible arranca desde la URL; indicador y año esperan al catálogo (`initIndicator`).
 export const useAppStore = create<AppState>()((set, get) => ({
   theme: initialTheme(),
   language: initialLanguage(),
-  projection: 'globe',
+  projection: urlAtStart().projection,
   lastInteraction: null,
   catalog: null,
   indicatorId: null,
   year: null,
   hoveredCountry: null,
+  selectedCountry: urlAtStart().country,
+  mode: urlAtStart().mode,
+  camera: urlAtStart().camera,
   setTheme: (theme) => {
     write(THEME_KEY, theme)
     set({ theme })
@@ -99,20 +117,45 @@ export const useAppStore = create<AppState>()((set, get) => ({
     if (meta && Number.isFinite(year)) set({ year: Math.min(Math.max(Math.round(year), meta.years[0]), meta.years[1]) })
   },
   setHoveredCountry: (hoveredCountry) => set({ hoveredCountry }),
+  setSelectedCountry: (selectedCountry) => set({ selectedCountry }),
+  setMode: (mode) => set({ mode }),
+  setCamera: (camera) => set({ camera }),
 }))
+
+/** Indicador y año de la URL según el catálogo: desconocido, sin indicador; sin año, el `latestYear`. */
+function indicatorFromUrl(url: UrlState, catalog = useAppStore.getState().catalog): Pick<AppState, 'indicatorId' | 'year'> {
+  const meta = catalog?.indicators.find((i) => i.id === url.indicator)
+  if (!meta) return { indicatorId: null, year: null }
+  const year = url.year === null ? meta.latestYear : Math.min(Math.max(url.year, meta.years[0]), meta.years[1])
+  return { indicatorId: meta.id, year }
+}
+
+/**
+ * Aplica un estado de URL al navegar por el historial. El idioma no se guarda en `localStorage`; una entrada sin
+ * idioma es español (se omite por defecto).
+ */
+export function applyUrlState(url: UrlState): void {
+  useAppStore.setState({
+    ...indicatorFromUrl(url),
+    mode: url.mode,
+    camera: url.camera,
+    selectedCountry: url.country,
+    language: url.language ?? 'es',
+    projection: url.projection,
+  })
+}
 
 let init: Promise<void> | null = null
 
 /**
- * Carga el catálogo y activa `?indicador=<id>` si existe en él; la URL se lee una sola vez (solo lectura hasta M3).
- * Si falla la carga, se puede volver a llamar.
+ * Carga el catálogo y activa el indicador y el año de la URL de ese momento; desde ahí `urlSync` mantiene la URL al
+ * día. Si falla la carga, se puede volver a llamar.
  */
 export function initIndicator(): Promise<void> {
   init ??= loadCatalog().then(
     (catalog) => {
-      useAppStore.setState({ catalog })
-      const id = new URLSearchParams(globalThis.location?.search).get('indicador')
-      if (id) useAppStore.getState().setIndicator(id)
+      // En un solo paso: urlSync no escribe la URL hasta que hay catálogo. El resto ya salió de la URL al crear el store.
+      useAppStore.setState({ catalog, ...indicatorFromUrl(urlAtStart(), catalog) })
     },
     (error: unknown) => {
       init = null

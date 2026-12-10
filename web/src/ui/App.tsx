@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { GlobeMap } from '../map/GlobeMap'
+import { startUrlSync } from '../state/urlSync'
 import { CatalogPanel } from './CatalogPanel'
 import { Dock } from './Dock'
 import { Ranking } from './Ranking'
@@ -10,6 +12,7 @@ import './app.css'
 // Disposición (app.css): columna izquierda con catálogo y ficha de fuente; leyenda y año abajo en el centro (Dock).
 // Clasificación a la derecha (Ranking) y botón de tabla en la barra superior.
 export function App() {
+  useEffect(startUrlSync, [])
   return (
     <>
       <TopBar />
