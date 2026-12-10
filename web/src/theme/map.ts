@@ -45,7 +45,7 @@ function paintFor(layer: LayerSpecification, theme: ThemeName): Record<string, s
   return undefined
 }
 
-type LabelRole = keyof Omit<typeof mapType, 'halo' | 'borderWidth' | 'countryBorderWidth'>
+type LabelRole = keyof Omit<typeof mapType, 'halo' | 'borderWidth' | 'countryBorderWidth' | 'countrySelectedWidth'>
 
 // Clase de una capa de etiquetas según las clases de OpenMapTiles que filtra; varias clases (positron `label_other`) = minor.
 function labelRole(layer: LayerSpecification): LabelRole | undefined {
@@ -62,6 +62,9 @@ const stops = (pairs: readonly (readonly [number, number])[]) => pairs.flat()
 
 /** Grosor por zoom de la línea de países propia (`countries-line` en web/src/map/globe.ts). */
 export const countryLineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], ...stops(mapType.countryBorderWidth)]
+
+/** Grosor por zoom del contorno del país seleccionado; color en `mapColors(theme).countrySelected`. */
+export const countrySelectedLineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], ...stops(mapType.countrySelectedWidth)]
 
 /** Etiquetas sin mayúsculas ni espaciado, con tamaño, color y zoom de entrada por clase (tokens `mapType`). */
 function styleLabel(layer: LayerSpecification, role: LabelRole, theme: ThemeName): LayerSpecification {
