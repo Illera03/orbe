@@ -1,4 +1,4 @@
-"""Genera data/catalog.json y data/indicators/<id>.json a partir de catalog.yaml.
+"""Genera data/catalog.json y data/indicators/<id>.json a partir de catalog.yaml, y data/countries/facts.json.
 
     uv run --directory pipeline python -m build_data
 
@@ -7,6 +7,9 @@ fichero anteriores (si los hay), el resto sigue y el proceso termina con código
 de ids que ya no están en el catálogo se borran. `source.accessed` y `generated` solo cambian cuando
 cambia lo publicado, así que una ejecución sin cambios en la fuente no deja diff. Para el resumen en
 Markdown de lo que cambia, `python -m resumen` (resumen.py).
+
+`countries/facts.json` (ficha de país) junta Wikidata y la región del Banco Mundial y se trata como un
+indicador más: si falla, se conserva el publicado y cuenta como fallo (código 2).
 """
 
 import datetime
@@ -164,12 +167,115 @@ def catalog_entry(entry: Entry, data: dict, accessed: str) -> dict:
     }
 
 
+FACTS = "countries/facts.json"
+FACTS_MAX_BYTES = 200 * 1024
+MIN_FACTS = 190  # países con capital y con región
+FACTS_SOURCES = [
+    {
+        "id": "wikidata",
+        "fields": ["officialName", "nativeName", "capitals", "currencies", "languages"],
+        "source": {"name": "Wikidata", "url": "https://www.wikidata.org/"},
+        "license": {
+            "id": "CC0-1.0",
+            "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+            "attribution": "Wikidata (CC0 1.0)",
+            "commercial": True,
+        },
+    },
+    {
+        "id": "worldbank",
+        "fields": ["region"],
+        "source": {"name": "World Bank, country classification (API v2 /country)", "url": "https://api.worldbank.org/v2/country"},
+        "license": {
+            "id": "CC-BY-4.0",
+            "url": "https://creativecommons.org/licenses/by/4.0/",
+            "attribution": "World Bank, country classification by region (API v2), CC BY 4.0",
+            "commercial": True,
+        },
+    },
+]
+
+
+def fetch_facts(valid: set[str]) -> tuple[dict[str, dict], dict[str, str]]:
+    """Datos de Wikidata por a3 y región del Banco Mundial por a3."""
+    from sources import wikidata, worldbank
+
+    return wikidata.parse(wikidata.fetch(), valid), worldbank.regions(valid)
+
+
+def build_facts(wd: dict[str, dict], regions: dict[str, str]) -> dict[str, dict]:
+    return {a3: {**wd.get(a3, {}), **({"region": regions[a3]} if a3 in regions else {})} for a3 in sorted(wd.keys() | regions.keys())}
+
+
+def validate_facts(countries: dict[str, dict], valid: set[str]) -> None:
+    """Lanza ValueError si facts.json no se puede publicar (los a3 repetidos en Wikidata los rechaza wikidata.parse)."""
+    from sources.worldbank import REGIONS
+
+    if bad := sorted(countries.keys() - valid):
+        raise ValueError(f"códigos fuera de countries.json: {bad[:10]}")
+    for field in ("capitals", "region"):
+        if (n := sum(bool(c.get(field)) for c in countries.values())) < MIN_FACTS:
+            raise ValueError(f"solo {n} países con {field}, menos de {MIN_FACTS}")
+    for a3, c in countries.items():
+        if bad := [x for x in c.get("currencies", []) if not re.fullmatch(r"[A-Z]{3}", x)]:
+            raise ValueError(f"{a3}: códigos ISO 4217 mal formados {bad}")
+        if bad := [x for x in c.get("languages", []) if not re.fullmatch(r"[a-z]{2,3}", x)]:
+            raise ValueError(f"{a3}: códigos ISO 639 mal formados {bad}")
+        if "region" in c and c["region"] not in REGIONS:
+            raise ValueError(f"{a3}: región {c['region']} fuera de las 7 del Banco Mundial")
+        if any(not (cap["es"] and cap["en"]) for cap in c.get("capitals", [])):
+            raise ValueError(f"{a3}: capital sin nombre en es o en")
+    for s in FACTS_SOURCES:
+        if not all(s["license"].get(k) for k in ("id", "url", "attribution")):
+            raise ValueError(f"{s['id']}: sin licencia completa")
+
+
+def dump_facts(data: dict) -> bytes:
+    """Un país por línea: el diff mensual se lee país a país."""
+    rows = [f"{json.dumps(a3)}:{json.dumps(c, ensure_ascii=False, separators=(',', ':'))}" for a3, c in data["countries"].items()]
+    head = json.dumps(data["sources"], ensure_ascii=False, separators=(",", ":"))
+    return ('{"sources":' + head + ',\n"countries":{\n' + ",\n".join(rows) + "\n}}\n").encode()
+
+
+def run_facts(data_dir: Path = DATA, fetch=None, today: str | None = None) -> dict[str, str]:
+    """Publica countries/facts.json; si falla, conserva el publicado y devuelve {FACTS: motivo}."""
+    today = today or datetime.date.today().isoformat()
+    path = data_dir / FACTS
+    prev = _read_json(path)
+    try:
+        valid = valid_codes(data_dir)
+        countries = build_facts(*(fetch or fetch_facts)(valid))
+        validate_facts(countries, valid)
+        prev_sources = {s["id"]: s for s in prev["sources"]} if prev else {}
+        sources = []
+        for s in FACTS_SOURCES:
+            # `accessed` de cada fuente cambia solo si cambian sus campos (D46).
+            part = lambda cs: {a3: {f: c[f] for f in s["fields"] if f in c} for a3, c in cs.items()}  # noqa: E731
+            same = s["id"] in prev_sources and part(prev["countries"]) == part(countries)
+            sources.append({**s, "source": {**s["source"], "accessed": prev_sources[s["id"]]["source"]["accessed"] if same else today}})
+        data = {"sources": sources, "countries": countries}
+        blob = dump_facts(data)
+        if len(blob) > FACTS_MAX_BYTES:
+            raise ValueError(f"{len(blob)} bytes, más de {FACTS_MAX_BYTES}")
+    except Exception as exc:  # noqa: BLE001 — cualquier fallo deja publicado lo anterior
+        print(f"[{FACTS}] NO SE PUBLICA: {type(exc).__name__}: {exc}", file=sys.stderr)
+        return {FACTS: f"{type(exc).__name__}: {exc}"}
+    if data != prev:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(blob)
+    print(f"[{FACTS}] {'sin cambios' if data == prev else 'actualizado'}: {len(blob)} bytes", file=sys.stderr)
+    return {}
+
+
 def _read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
-def run(entries: list[Entry], data_dir: Path = DATA, fetch=None, today: str | None = None) -> dict[str, str]:
-    """Publica los indicadores que pasan y devuelve {id: motivo} de los que fallaron. `fetch(entry, valid)` da los registros."""
+def run(entries: list[Entry], data_dir: Path = DATA, fetch=None, today: str | None = None, fetch_facts=None) -> dict[str, str]:
+    """Publica los indicadores que pasan y facts.json, y devuelve {id: motivo} de lo que falló.
+
+    `fetch(entry, valid)` da los registros de un indicador y `fetch_facts(valid)`, los datos de facts.json.
+    """
     today = today or datetime.date.today().isoformat()
     fetch = fetch or (lambda e, valid: importlib.import_module(f"sources.{e.source.module}").records(e.sourceCode, valid))
     valid = valid_codes(data_dir)
@@ -210,7 +316,7 @@ def run(entries: list[Entry], data_dir: Path = DATA, fetch=None, today: str | No
         if f"indicators/{orphan.name}" not in published:
             orphan.unlink()
             print(f"[{orphan.stem}] borrado: ya no está en el catálogo", file=sys.stderr)
-    return failures
+    return failures | run_facts(data_dir, fetch_facts, today)
 
 
 if __name__ == "__main__":
