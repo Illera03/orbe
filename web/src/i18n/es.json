@@ -107,7 +107,10 @@
   "dock": {
     "title": "Leyenda y año",
     "year": "Año",
-    "noData": "Sin dato"
+    "noData": "Sin dato",
+    "play": "Reproducir",
+    "speed": "Velocidad {{speed}}",
+    "pausedAt": "En pausa: {{year}}"
   },
   "table": {
     "open": "Ver como tabla",

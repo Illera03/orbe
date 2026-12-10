@@ -107,7 +107,10 @@
   "dock": {
     "title": "Legend and year",
     "year": "Year",
-    "noData": "No data"
+    "noData": "No data",
+    "play": "Play",
+    "speed": "Speed {{speed}}",
+    "pausedAt": "Paused at {{year}}"
   },
   "table": {
     "open": "View as table",
