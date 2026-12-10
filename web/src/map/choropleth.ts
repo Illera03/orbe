@@ -128,7 +128,7 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   const step = (next: Map<string, string>) => {
     if (map.style?._loaded && map.getLayer(FILL_LAYER)) {
       countFeatureStateUpdate()
-      for (const id of colors!.keys()) if (!next.has(id)) map.removeFeatureState({ ...SOURCE, id })
+      for (const id of colors!.keys()) if (!next.has(id)) map.removeFeatureState({ ...SOURCE, id }, 'color')
       for (const [id, color] of next) if (colors!.get(id) !== color) map.setFeatureState({ ...SOURCE, id }, { color })
     }
     colors = next
