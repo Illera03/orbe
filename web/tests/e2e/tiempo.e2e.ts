@@ -18,29 +18,62 @@ const controles = (page: Page) => {
 }
 const historial = (page: Page) => page.evaluate(() => history.length)
 
-test('reproduce a 2×, pausa con Espacio y deja una sola entrada en el historial', async ({ page }) => {
-  await page.goto('./?indicador=esperanza-vida&anio=2000')
-  await expect(page.locator('#map')).toHaveAttribute('data-choropleth', 'esperanza-vida:2000', { timeout: 30_000 })
+/**
+ * Carga el mapa y congela el reloj de la página (fixture `page.clock`): la reproducción solo avanza con `pasos`, así que
+ * el año no depende de lo que tarde el equipo. Sin fotogramas entre pasos, tampoco se satura con WebGL por software.
+ */
+async function cargar(page: Page, consulta: string, año: number) {
+  await page.clock.install()
+  await page.goto(`./?indicador=esperanza-vida&anio=${año}${consulta}`)
+  await expect(page.locator('#map')).toHaveAttribute('data-choropleth', `esperanza-vida:${año}`, { timeout: 30_000 })
+  // Con margen: el reloj sigue corriendo hasta que llega la orden y pauseAt no puede ir hacia atrás.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000)
   const c = controles(page)
   await c.velocidad.click()
   await expect(c.velocidad).toHaveText('2×')
+  return c
+}
+
+/** Avanza el reloj `n` intervalos de la reproducción a 2× (medio segundo cada uno). */
+async function pasos(page: Page, n: number) {
+  for (let i = 0; i < n; i++) await page.clock.fastForward(500)
+}
+
+async function reproducir(page: Page) {
+  const c = controles(page)
+  const desde = Number(await c.año.inputValue())
+  await c.play.click()
+  await expect(c.play).toHaveAttribute('aria-pressed', 'true')
+  await pasos(page, 2)
+  await expect(c.año).toHaveValue(String(desde + 2))
+}
+
+// Tras parar, ni el año ni la URL se mueven aunque pasen más pasos.
+async function quieto(page: Page, año: string) {
+  const url = page.url()
+  await pasos(page, 3)
+  await expect(controles(page).año).toHaveValue(año)
+  expect(page.url()).toBe(url)
+}
+
+test('reproduce a 2×, pausa con Espacio y deja una sola entrada en el historial', async ({ page }) => {
+  const c = await cargar(page, '', 2000)
 
   await c.play.click()
   await expect(c.play).toHaveAttribute('aria-pressed', 'true')
   // Entrar en modo tiempo crea su propia entrada; desde ahí la reproducción solo reescribe la actual.
   await expect(page).toHaveURL(/modo=tiempo/)
   const antes = await historial(page)
-  await expect.poll(async () => Number(await c.año.inputValue()), { timeout: 10_000 }).toBeGreaterThanOrEqual(2002)
+  await pasos(page, 2)
+  await expect(c.año).toHaveValue('2002')
   await expect(c.estado).toHaveText('')
   expect(await historial(page)).toBe(antes)
 
   await c.play.focus()
   await page.keyboard.press(' ')
   await expect(c.play).toHaveAttribute('aria-pressed', 'false')
-  const año = await c.año.inputValue()
-  expect(Number(año)).toBeGreaterThanOrEqual(2002)
-  await expect(c.estado).toHaveText(es.dock.pausedAt.replace('{{year}}', año))
-  await expect(page).toHaveURL(new RegExp(`anio=${año}`))
+  await expect(c.estado).toHaveText(es.dock.pausedAt.replace('{{year}}', '2002'))
+  await expect(page).toHaveURL(/anio=2002/)
   expect(await historial(page)).toBe(antes + 1)
 
   // Espacio también reanuda.
@@ -51,58 +84,38 @@ test('reproduce a 2×, pausa con Espacio y deja una sola entrada en el historial
 
 test('desde el último año vuelve al primero y se para al llegar al final', async ({ page }) => {
   const [primero, último] = vida.years as [number, number]
-  await page.goto(`./?indicador=esperanza-vida&modo=tiempo&anio=${último - 1}`)
-  await expect(page.locator('#map')).toHaveAttribute('data-choropleth', `esperanza-vida:${último - 1}`, { timeout: 30_000 })
-  const c = controles(page)
+  const c = await cargar(page, '&modo=tiempo', último - 1)
   // Con modo=tiempo no arranca solo.
   await expect(c.play).toHaveAttribute('aria-pressed', 'false')
-  await c.velocidad.click()
   await c.play.click()
-  await expect(c.play).toHaveAttribute('aria-pressed', 'false', { timeout: 5_000 })
+  await expect(c.play).toHaveAttribute('aria-pressed', 'true')
+  await pasos(page, 1)
+  await expect(c.play).toHaveAttribute('aria-pressed', 'false')
   await expect(c.año).toHaveValue(String(último))
   await expect(c.estado).toHaveText(es.dock.pausedAt.replace('{{year}}', String(último)))
 
   await c.play.click()
   await expect(c.play).toHaveAttribute('aria-pressed', 'true')
-  expect(Number(await c.año.inputValue())).toBeLessThanOrEqual(primero + 1)
-  await c.play.click()
+  await expect(c.año).toHaveValue(String(primero))
+  await pasos(page, 1)
+  await expect(c.año).toHaveValue(String(primero + 1))
 })
 
-// Arranca a 2× desde 2000 y espera a que la reproducción haya avanzado al menos un año.
-async function reproducir(page: Page) {
-  const c = controles(page)
-  if ((await c.velocidad.textContent()) !== '2×') await c.velocidad.click()
-  const desde = Number(await c.año.inputValue())
-  await c.play.click()
-  await expect(c.play).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(async () => Number(await c.año.inputValue()), { timeout: 10_000 }).toBeGreaterThan(desde)
-  return c
-}
-
-// Tras parar, ni el año ni la URL se mueven (pasan más de dos pasos a 2×).
-async function quieto(page: Page, año: string, url: string) {
-  await page.waitForTimeout(1_500)
-  await expect(controles(page).año).toHaveValue(año)
-  expect(page.url()).toBe(url)
-}
-
 test('«atrás» durante la reproducción la para sin reescribir la entrada a la que vuelve', async ({ page }) => {
-  await page.goto('./?indicador=esperanza-vida&anio=2000')
-  await expect(page.locator('#map')).toHaveAttribute('data-choropleth', 'esperanza-vida:2000', { timeout: 30_000 })
-  const c = await reproducir(page)
+  const c = await cargar(page, '', 2000)
+  await reproducir(page)
   await page.goBack()
   await expect(c.play).toHaveAttribute('aria-pressed', 'false')
   await expect(page).not.toHaveURL(/modo=tiempo/)
   await expect(page).toHaveURL(/anio=2000/)
   await expect(c.estado).toHaveText(es.dock.pausedAt.replace('{{year}}', '2000'))
-  await quieto(page, '2000', page.url())
+  await quieto(page, '2000')
 })
 
 test('«atrás» a otra entrada en modo tiempo también para la reproducción', async ({ page }) => {
-  await page.goto('./?indicador=esperanza-vida&anio=2000&modo=tiempo')
-  await expect(page.locator('#map')).toHaveAttribute('data-choropleth', 'esperanza-vida:2000', { timeout: 30_000 })
+  const c = await cargar(page, '&modo=tiempo', 2000)
   // Reproducir y pausar deja una entrada; reproducir otra vez y «atrás» vuelve a la de 2000, también en modo tiempo.
-  const c = await reproducir(page)
+  await reproducir(page)
   await c.play.click()
   await expect(c.play).toHaveAttribute('aria-pressed', 'false')
   await reproducir(page)
@@ -110,31 +123,30 @@ test('«atrás» a otra entrada en modo tiempo también para la reproducción', 
   await expect(c.play).toHaveAttribute('aria-pressed', 'false')
   await expect(page).toHaveURL(/modo=tiempo/)
   await expect(page).toHaveURL(/anio=2000/)
-  await quieto(page, '2000', page.url())
+  await quieto(page, '2000')
 })
 
 test('tocar el deslizador durante la reproducción la para con una sola entrada por gesto', async ({ page }) => {
-  await page.goto('./?indicador=esperanza-vida&anio=2000&modo=tiempo')
-  await expect(page.locator('#map')).toHaveAttribute('data-choropleth', 'esperanza-vida:2000', { timeout: 30_000 })
+  const c = await cargar(page, '&modo=tiempo', 2000)
 
   // Con el teclado.
-  let c = await reproducir(page)
+  await reproducir(page)
   let antes = await historial(page)
   await c.año.focus()
   await page.keyboard.press('ArrowRight')
   await expect(c.play).toHaveAttribute('aria-pressed', 'false')
-  let año = await c.año.inputValue()
-  await expect(page).toHaveURL(new RegExp(`anio=${año}`))
+  await expect(c.año).toHaveValue('2003')
+  await expect(page).toHaveURL(/anio=2003/)
   expect(await historial(page)).toBe(antes + 1)
-  await quieto(page, año, page.url())
+  await quieto(page, '2003')
 
   // Con el puntero (clic en el centro de la pista).
-  c = await reproducir(page)
+  await reproducir(page)
   antes = await historial(page)
   await c.año.click()
   await expect(c.play).toHaveAttribute('aria-pressed', 'false')
-  año = await c.año.inputValue()
+  const año = await c.año.inputValue()
   await expect(page).toHaveURL(new RegExp(`anio=${año}`))
   expect(await historial(page)).toBe(antes + 1)
-  await quieto(page, año, page.url())
+  await quieto(page, año)
 })
