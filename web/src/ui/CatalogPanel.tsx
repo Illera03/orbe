@@ -44,7 +44,9 @@ export function CatalogPanel() {
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Escape' && open) collapse()
+    if (e.key !== 'Escape' || !open) return
+    e.preventDefault() // un Esc cierra una sola cosa (la ficha de país escucha en document)
+    collapse()
   }
 
   // En móvil la hoja se cierra al elegir, para ver el mapa; en escritorio el panel sigue abierto.

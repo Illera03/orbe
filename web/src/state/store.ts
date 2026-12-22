@@ -41,13 +41,19 @@ export interface AppState {
   setSelectedCountry: (a3: string | null) => void
   setMode: (mode: Mode) => void
   setCamera: (camera: Camera | null) => void
-  /** Falló la descarga de un indicador o de `facts.json`: el aviso global (LoadError) ofrece reintentar. */
-  loadFailed: boolean
+  /**
+   * Descargas que han fallado (`indicator`, `facts` o `chunk`, un módulo de `lazy()`): si hay alguna, el aviso global
+   * (LoadError) ofrece reintentar. Cada una se quita cuando su descarga vuelve a ir bien.
+   */
+  loadErrors: LoadErrorKind[]
   /** Sube con cada «Reintentar»: quien descarga datos lo pone en las dependencias de su efecto. */
   loadAttempt: number
-  reportLoadError: () => void
+  reportLoadError: (kind: LoadErrorKind) => void
+  resolveLoadError: (kind: LoadErrorKind) => void
   retryLoad: () => void
 }
+
+export type LoadErrorKind = 'indicator' | 'facts' | 'chunk'
 
 export const THEME_KEY = 'orbe.theme'
 export const LANGUAGE_KEY = 'orbe.language'
@@ -126,10 +132,12 @@ export const useAppStore = create<AppState>()((set, get) => ({
   setSelectedCountry: (selectedCountry) => set({ selectedCountry }),
   setMode: (mode) => set({ mode }),
   setCamera: (camera) => set({ camera }),
-  loadFailed: false,
+  loadErrors: [],
   loadAttempt: 0,
-  reportLoadError: () => set({ loadFailed: true }),
-  retryLoad: () => set((s) => ({ loadFailed: false, loadAttempt: s.loadAttempt + 1 })),
+  reportLoadError: (kind) => set((s) => (s.loadErrors.includes(kind) ? s : { loadErrors: [...s.loadErrors, kind] })),
+  resolveLoadError: (kind) =>
+    set((s) => (s.loadErrors.includes(kind) ? { loadErrors: s.loadErrors.filter((k) => k !== kind) } : s)),
+  retryLoad: () => set((s) => ({ loadErrors: [], loadAttempt: s.loadAttempt + 1 })),
 }))
 
 /** Indicador y año de la URL según el catálogo: desconocido, sin indicador; sin año, el `latestYear`. */

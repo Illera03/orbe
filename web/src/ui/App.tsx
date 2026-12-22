@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, useEffect } from 'react'
 import { GlobeMap } from '../map/GlobeMap'
 import { useAppStore } from '../state/store'
 import { startUrlSync } from '../state/urlSync'
 import { CatalogPanel } from './CatalogPanel'
 import { Dock } from './Dock'
-import { LoadError } from './LoadError'
+import { LazyBoundary, LoadError } from './LoadError'
 import { Ranking } from './Ranking'
 import { SourceCard } from './SourceCard'
 import { TopBar } from './TopBar'
@@ -34,9 +34,9 @@ export function App() {
         <LoadError />
       </main>
       {selected && (
-        <Suspense>
+        <LazyBoundary>
           <CountrySheet a3={selected} />
-        </Suspense>
+        </LazyBoundary>
       )}
     </>
   )

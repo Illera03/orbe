@@ -27,7 +27,7 @@ export function useIndicatorValues() {
       () => {
         if (!live) return
         setFailed(meta.id)
-        reportLoadError()
+        reportLoadError('indicator')
       },
     )
     return () => {
