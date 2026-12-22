@@ -71,6 +71,16 @@ export function stripes(theme: ThemeName, size = 16, width = 6): { width: number
 }
 
 /**
+ * Si un punto de pantalla cae sobre el mapa. Fuera del disco del globo `unproject` devuelve el punto del horizonte más
+ * cercano (y MapLibre, el país que haya allí), que al proyectarlo ya no vuelve al mismo píxel; en plano siempre vuelve.
+ * `isPointOnMapSurface` haría lo mismo, pero es interno de MapLibre y no está en sus tipos públicos.
+ */
+export function onMapSurface(map: maplibregl.Map, point: { x: number; y: number }): boolean {
+  const back = map.project(map.unproject([point.x, point.y]))
+  return Math.hypot(back.x - point.x, back.y - point.y) < 1
+}
+
+/**
  * Conecta la coropleta al store: pinta `indicatorId`/`year` sin recargar el estilo; al cambiar solo el año interpola
  * desde el año pintado hasta el nuevo en `yearTransitionMs` (salto directo con `prefers-reduced-motion`), lo vuelve a pintar si un cambio
  * de tema lo borra (D32) y publica en `hoveredCountry` el país bajo el puntero. Marca `data-choropleth="<id>:<año>"`
@@ -212,7 +222,9 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     hovered = a3
     useAppStore.getState().setHoveredCountry(a3)
   }
-  const onMove = (e: maplibregl.MapLayerMouseEvent) => hover((e.features?.[0]?.id as string | undefined) ?? null)
+  // Fuera del disco del globo no hay país, aunque MapLibre devuelva el del horizonte.
+  const onMove = (e: maplibregl.MapLayerMouseEvent) =>
+    hover(onMapSurface(map, e.point) ? ((e.features?.[0]?.id as string | undefined) ?? null) : null)
   const onLeave = () => hover(null)
 
   map.on('styledata', onStyle)

@@ -1,7 +1,7 @@
 // País seleccionado: clic o toque en el mapa -> `selectedCountry`, y su contorno con feature-state (`countries-selected`).
 import type * as maplibregl from 'maplibre-gl'
 import { useAppStore } from '../state/store'
-import { FILL_LAYER, SELECTED_STATE, SOURCE } from './choropleth'
+import { FILL_LAYER, onMapSurface, SELECTED_STATE, SOURCE } from './choropleth'
 
 /**
  * Conecta la selección al store. MapLibre solo emite `click` si el puntero apenas se ha movido entre pulsar y soltar,
@@ -24,16 +24,17 @@ export function attachSelection(map: maplibregl.Map, el: HTMLElement): () => voi
     marked = selected
   }
 
+  // Fuera del disco del globo MapLibre aún devuelve el país del horizonte bajo el puntero: ahí no hay país.
   const onClick = (e: maplibregl.MapLayerMouseEvent) => {
     const a3 = e.features?.[0]?.id
-    if (typeof a3 === 'string') useAppStore.getState().setSelectedCountry(a3)
+    if (typeof a3 === 'string' && onMapSurface(map, e.point)) useAppStore.getState().setSelectedCountry(a3)
   }
   const canvas = map.getCanvas()
-  const onEnter = () => (canvas.style.cursor = 'pointer')
+  const onMove = (e: maplibregl.MapLayerMouseEvent) => (canvas.style.cursor = onMapSurface(map, e.point) ? 'pointer' : '')
   const onLeave = () => (canvas.style.cursor = '')
 
   map.on('click', FILL_LAYER, onClick)
-  map.on('mouseenter', FILL_LAYER, onEnter)
+  map.on('mousemove', FILL_LAYER, onMove)
   map.on('mouseleave', FILL_LAYER, onLeave)
   map.on('styledata', sync)
   const unsubscribe = useAppStore.subscribe((s, prev) => {
@@ -43,7 +44,7 @@ export function attachSelection(map: maplibregl.Map, el: HTMLElement): () => voi
   return () => {
     unsubscribe()
     map.off('click', FILL_LAYER, onClick)
-    map.off('mouseenter', FILL_LAYER, onEnter)
+    map.off('mousemove', FILL_LAYER, onMove)
     map.off('mouseleave', FILL_LAYER, onLeave)
     map.off('styledata', sync)
   }
