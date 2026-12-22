@@ -5,6 +5,7 @@ import { useAppStore } from '../state/store'
 import { withoutHistory } from '../state/urlSync'
 import { shared } from '../theme/tokens'
 import { loadCountries, type Country } from './countryIndex'
+import { CountryDetails } from './CountryDetails'
 import { countryNames } from './countryName'
 import { focusFallback } from './LoadError'
 
@@ -34,7 +35,12 @@ type Loaded = { countries: Country[]; facts: Facts }
 /** Datos ya descargados: al volver a abrir la ficha, el encabezado nace con el nombre (sin «Cargando país…»). */
 let cached: Loaded | null = null
 
-const px = (dvh: string) => (parseFloat(dvh) / 100) * window.innerHeight
+/** Alto real de una posición en px, con los límites de app.css (en apaisado, los dos cuentan). */
+function snapHeight(sheet: HTMLElement, snap: Snap): number {
+  const { minHeight, maxHeight } = getComputedStyle(sheet)
+  const height = (parseFloat(SNAP_HEIGHT[snap]) / 100) * window.innerHeight
+  return Math.min(Math.max(height, parseFloat(minHeight) || 0), parseFloat(maxHeight) || Infinity)
+}
 
 /**
  * Ficha de país (INT-10), chunk aparte con `lazy()`: se monta mientras hay `selectedCountry` y al cerrarse lo pone a
@@ -138,7 +144,7 @@ export default function CountrySheet({ a3 }: { a3: string }) {
     if (!d.moved && Math.abs(dy) < DRAG) return
     d.moved = true
     sheet.current.dataset.dragging = ''
-    const height = Math.min(Math.max(d.height + dy, px(SNAP_HEIGHT.peek)), px(SNAP_HEIGHT.full))
+    const height = Math.min(Math.max(d.height + dy, snapHeight(sheet.current, 'peek')), snapHeight(sheet.current, 'full'))
     sheet.current.style.height = `${height}px`
   }
   const onPointerUp = () => {
@@ -148,7 +154,7 @@ export default function CountrySheet({ a3 }: { a3: string }) {
     dragged.current = !!d?.moved
     if (!el || !d?.moved) return
     const height = el.getBoundingClientRect().height
-    const nearest = SNAPS.reduce((a, b) => (Math.abs(px(SNAP_HEIGHT[b]) - height) < Math.abs(px(SNAP_HEIGHT[a]) - height) ? b : a))
+    const nearest = SNAPS.reduce((a, b) => (Math.abs(snapHeight(el, b) - height) < Math.abs(snapHeight(el, a) - height) ? b : a))
     delete el.dataset.dragging
     el.style.height = ''
     setSnap(nearest)
@@ -198,10 +204,9 @@ export default function CountrySheet({ a3 }: { a3: string }) {
       <p className="visually-hidden" role="status">
         {silentFor === a3 ? '' : names?.name}
       </p>
-      <div className="country__body">
-        {/* INT-11: datos clave (capital, idiomas, monedas y región de `facts.json`) y sus fuentes (`facts.sources`). */}
-        {/* INT-12: valor del indicador activo, puesto en el ranking y medianas mundial y regional. */}
-        {/* INT-13: gráficas de evolución con Observable Plot (`--chart-*`), cargadas bajo demanda. */}
+      {/* Con foco propio para desplazarla con el teclado también en Safari. */}
+      <div className="country__body" role="group" aria-label={t('country.details')} tabIndex={0}>
+        {country && data && <CountryDetails a3={a3} countries={data.countries} facts={data.facts} />}
       </div>
     </aside>
   )

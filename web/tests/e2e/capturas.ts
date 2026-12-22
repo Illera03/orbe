@@ -102,3 +102,47 @@ for (const { vista, tema, plano } of casos) {
     })
   })
 }
+
+// Contenido de la ficha (INT-11 a INT-13) con datos y con huecos: `npm run capturas -- -g ficha-`.
+const [escritorio, movil] = vistas
+const apaisado = { nombre: 'apaisado', viewport: { width: 812, height: 375 }, isMobile: true }
+const fichas = [
+  { vista: escritorio, tema: 'dark', a3: 'ESP' },
+  { vista: movil, tema: 'light', a3: 'ESP' },
+  { vista: apaisado, tema: 'dark', a3: 'ESP' },
+  { vista: movil, tema: 'dark', a3: 'TWN' },
+] as const
+
+for (const { vista, tema, a3 } of fichas) {
+  test.describe(() => {
+    test.use({ viewport: vista.viewport, isMobile: vista.isMobile, hasTouch: vista.isMobile, colorScheme: tema })
+    const nombre = `ficha-${a3}-${vista.nombre}-${tema}`
+
+    test(nombre, async ({ page }) => {
+      test.setTimeout(120_000)
+      await page.goto(`./?indicador=esperanza-vida&pais=${a3}`)
+      const ficha = page.getByRole('complementary')
+      await ficha.locator('.country__legend').waitFor({ timeout: 60_000 })
+      if (a3 === 'ESP') await expect(ficha.locator('.country__plot svg')).toHaveCount(3, { timeout: 30_000 })
+      await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
+      const foto = async (sufijo: string) => {
+        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+        await page.screenshot({ path: `capturas/${nombre}${sufijo}.png` })
+      }
+      await foto('')
+      if (vista.isMobile) {
+        await ficha.getByRole('button', { name: es.country.sheet.full }).click()
+        await foto('-completa')
+        await ficha.getByRole('button', { name: es.country.sheet.peek }).click()
+        await foto('-asomada')
+        await ficha.getByRole('button', { name: es.country.sheet.half }).click()
+        await ficha.getByRole('button', { name: es.country.sheet.full }).click()
+      }
+      await ficha.getByRole('heading', { name: es.country.charts.title }).evaluate((el) => el.scrollIntoView())
+      await foto('-graficas')
+      await ficha.locator('summary').click()
+      await ficha.locator('.country__body').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+      await foto('-final')
+    })
+  })
+}

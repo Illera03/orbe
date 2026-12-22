@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { IndicatorMeta } from '../state/data'
 import { useAppStore, type Language } from '../state/store'
@@ -11,6 +11,27 @@ export function SourceCard() {
   return meta ? <SourceCardView meta={meta} year={year} language={language} /> : null
 }
 
+export function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+      <span className="visually-hidden"> {t('source.newTab')}</span>
+    </a>
+  )
+}
+
+/** Enlace a la licencia, con «Uso no comercial» si lo es. También en las fuentes de la ficha de país. */
+export function LicenseLink({ license }: { license: IndicatorMeta['license'] }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <ExternalLink href={license.url}>{license.id}</ExternalLink>
+      {!license.commercial && <strong className="source__nc">{t('source.nonCommercial')}</strong>}
+    </>
+  )
+}
+
 /**
  * Nombre, fuente, año, unidad y licencia con su atribución. Nombre, unidad y textos de la fuente salen del catálogo.
  * Escritorio: la ficha va entera y no se pliega. Móvil (app.css): una fila de 44 px con nombre, año y licencia
@@ -21,15 +42,7 @@ export function SourceCardView({ meta, year, language }: { meta: IndicatorMeta; 
   const { t } = useTranslation()
   const clearIndicator = useAppStore((s) => s.clearIndicator)
   const [expanded, setExpanded] = useState(false)
-  const license = (
-    <>
-      <a href={meta.license.url} target="_blank" rel="noreferrer">
-        {meta.license.id}
-        <span className="visually-hidden"> {t('source.newTab')}</span>
-      </a>
-      {!meta.license.commercial && <strong className="source__nc">{t('source.nonCommercial')}</strong>}
-    </>
-  )
+  const license = <LicenseLink license={meta.license} />
 
   return (
     <section className="source panel" aria-labelledby="source-title" data-expanded={expanded || undefined}>
@@ -64,10 +77,7 @@ export function SourceCardView({ meta, year, language }: { meta: IndicatorMeta; 
           <div>
             <dt>{t('source.source')}</dt>
             <dd>
-              <a href={meta.source.url} target="_blank" rel="noreferrer">
-                {meta.source.name}
-                <span className="visually-hidden"> {t('source.newTab')}</span>
-              </a>
+              <ExternalLink href={meta.source.url}>{meta.source.name}</ExternalLink>
             </dd>
           </div>
           <div>

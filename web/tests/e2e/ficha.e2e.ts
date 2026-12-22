@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from './mapa'
 
@@ -260,3 +260,150 @@ test.describe('ficha de país en móvil', () => {
     await expect(panel).toHaveAttribute('data-snap', 'full')
   })
 })
+
+// Lo que la ficha debe decir se calcula aquí desde los ficheros de datos, sin pasar por el código de la app.
+type Serie = (number | null)[]
+const catalogo: { id: string; decimals: number; unit: { es: string; en: string }; name: { es: string; en: string }; license: { attribution: string } }[] =
+  json('../../../data/catalog.json').indicators
+const meta = (id: string) => catalogo.find((i) => i.id === id)!
+const hechos = json('../../../data/countries/facts.json')
+const paises: string[] = json('../../../data/geo/countries.json').map((c: { a3: string }) => c.a3)
+const leer = (id: string): { years: number[]; values: Record<string, Serie> } => json(`../../../data/indicators/${id}.json`)
+const numero = (v: number, id: string, idioma = 'es') =>
+  new Intl.NumberFormat(idioma, { minimumFractionDigits: meta(id).decimals, maximumFractionDigits: meta(id).decimals }).format(v)
+
+function comparacion(id: string, a3: string, year: number, grupo: string[]) {
+  const { years, values } = leer(id)
+  const i = years.indexOf(year)
+  const valor = values[a3][i]!
+  const otros = grupo.map((c) => values[c]?.[i]).filter((v): v is number => v != null).sort((a, b) => a - b)
+  const m = otros.length / 2
+  return {
+    valor,
+    puesto: 1 + otros.filter((v) => v > valor).length,
+    total: otros.length,
+    mediana: otros.length % 2 ? otros[Math.floor(m)] : (otros[m - 1] + otros[m]) / 2,
+  }
+}
+
+async function comprobarActivo(panel: Locator, year: number) {
+  const activo = panel.locator('.country__active')
+  const region = hechos.countries.ESP.region as keyof typeof es.regions
+  const mundo = comparacion('esperanza-vida', 'ESP', year, paises)
+  const cerca = comparacion('esperanza-vida', 'ESP', year, paises.filter((c) => hechos.countries[c]?.region === region))
+  await expect(activo).toContainText(`${numero(mundo.valor, 'esperanza-vida')} años en ${year}`)
+  await expect(activo).toContainText(`${mundo.puesto}.º de ${mundo.total} en el mundo`)
+  await expect(activo).toContainText(`Mediana de los países: ${numero(mundo.mediana, 'esperanza-vida')} años`)
+  await expect(activo).toContainText(`${cerca.puesto}.º de ${cerca.total} en ${es.regions[region]}`)
+  await expect(activo).toContainText(`Mediana de los países: ${numero(cerca.mediana, 'esperanza-vida')} años`)
+}
+
+test.describe('contenido de la ficha', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, locale: 'es-ES' })
+  test.beforeEach(() => test.setTimeout(90_000))
+  const LENTO = { timeout: 30_000 }
+
+  test('España: indicador activo, datos clave, gráficas y fuentes salen de los datos; siguen al año y al idioma', async ({ page }) => {
+    await page.goto('./?pais=ESP&idioma=es&indicador=esperanza-vida')
+    const panel = page.getByRole('complementary')
+    const { years } = leer('esperanza-vida')
+    await expect(panel.locator('.country__plot svg')).toHaveCount(3, LENTO)
+    await comprobarActivo(panel, years[years.length - 1])
+
+    for (const id of ['superficie', 'pib-per-capita-ppa', 'esperanza-vida']) {
+      const { years, values } = leer(id)
+      const i = values.ESP.map((v) => v !== null).lastIndexOf(true)
+      const dato = panel.locator(`.country__facts [data-indicator="${id}"] dd`)
+      await expect(dato).toHaveText(`${numero(values.ESP[i]!, id)} ${meta(id).unit.es}, ${years[i]}`)
+    }
+    await expect(panel.locator('.country__facts')).toContainText('CapitalMadrid')
+
+    // Texto alternativo con las cifras completas del primer y el último año con dato.
+    const pob = leer('poblacion')
+    const [a, b] = [pob.values.ESP.findIndex((v) => v !== null), pob.values.ESP.map((v) => v !== null).lastIndexOf(true)]
+    const habitantes = (i: number) => `${numero(pob.values.ESP[i]!, 'poblacion')} habitantes en ${pob.years[i]}`
+    await expect(panel.getByRole('img', { name: `Población: ${habitantes(a)} y ${habitantes(b)}.` })).toBeVisible()
+    // El activo ya es una de las gráficas fijas: no se repite.
+    await expect(panel.locator('.country__chart')).toHaveCount(3)
+
+    await panel.locator('summary').click()
+    for (const { license } of [...hechos.sources, meta('poblacion'), meta('superficie')])
+      await expect(panel.locator('.country__sources')).toContainText(license.attribution)
+    await sinErroresAxe(page)
+
+    // Otro año: cambian el activo y la marca, y Plot no vuelve a dibujar.
+    await panel.locator('.country__plot svg').first().evaluate((svg) => svg.setAttribute('data-original', ''))
+    await page.getByRole('slider', { name: es.dock.year }).press('Home')
+    await comprobarActivo(panel, years[0])
+    await expect(panel.locator('[data-indicator="esperanza-vida"] .country__year-mark')).toHaveAttribute('data-year', `${years[0]}`)
+    await expect(panel.locator('.country__plot svg').first()).toHaveAttribute('data-original', '')
+
+    await page.getByRole('button', { name: es.topbar.languageCodes.en, exact: true }).click()
+    const { puesto, total } = comparacion('esperanza-vida', 'ESP', years[0], paises)
+    const sufijo = { one: 'st', two: 'nd', few: 'rd', other: 'th' }[new Intl.PluralRules('en', { type: 'ordinal' }).select(puesto) as 'one']
+    await expect(panel.locator('.country__active')).toContainText(`${puesto}${sufijo} of ${total} worldwide`)
+    await expect(panel.locator('.country__facts')).toContainText(meta('superficie').name.en)
+    await expect(panel.getByRole('heading', { name: en.country.charts.title })).toBeVisible()
+  })
+
+  test('Sudáfrica con tres capitales; sin indicador activo no hay comparación', async ({ page }) => {
+    await page.goto('./?pais=ZAF&idioma=es')
+    const datos = page.getByRole('complementary').locator('.country__facts')
+    const capitales = hechos.countries.ZAF.capitals.map((c: { es: string }) => c.es)
+    expect(capitales).toHaveLength(3)
+    await expect(datos).toContainText(`Capitales${new Intl.ListFormat('es').format(capitales)}`, LENTO)
+    await expect(page.locator('.country__active')).toHaveCount(0)
+  })
+
+  test('territorio sin datos ni región: «Sin dato», nunca vacío', async ({ page }) => {
+    await page.goto('./?pais=ATF&idioma=es&indicador=esperanza-vida')
+    const panel = page.getByRole('complementary')
+    const { years } = leer('esperanza-vida')
+    await expect(panel.locator('.country__active')).toContainText(`Sin dato en ${years[years.length - 1]}`, LENTO)
+    await expect(panel.locator('.country__active')).toContainText(es.country.active.noRegion)
+    // Cuatro indicadores e idiomas; capital y moneda sí las tiene.
+    await expect(panel.locator('.country__facts dd').filter({ hasText: es.values.noData })).toHaveCount(5)
+    await expect(panel.locator('.country__chart').filter({ hasText: es.values.noData })).toHaveCount(3)
+    await expect(panel.locator('dd:empty')).toHaveCount(0)
+  })
+
+  test('si no se descarga Plot, avisa y el resto de la ficha sigue', async ({ page }) => {
+    await page.route('**/assets/plot-*.js', (r) => r.fulfill({ status: 404 }))
+    await page.goto('./?pais=ESP&idioma=es&indicador=esperanza-vida')
+    const panel = page.getByRole('complementary')
+    await expect(page.getByRole('alert').filter({ hasText: es.loadError.message })).toBeVisible(LENTO)
+    await expect(panel.locator('.country__facts')).toContainText('Madrid')
+    await expect(panel.getByRole('img', { name: /^Población: / })).toBeVisible()
+    await expect(panel.locator('.country__plot svg')).toHaveCount(0)
+  })
+})
+
+for (const [nombre, viewport] of [
+  ['vertical', { width: 375, height: 812 }],
+  ['apaisado', { width: 812, height: 375 }],
+] as const) {
+  test.describe(`contenido de la ficha en móvil ${nombre}`, () => {
+    test.use({ viewport, isMobile: true, hasTouch: true, locale: 'es-ES', colorScheme: 'light' })
+
+    test('asomada se ven el nombre y el valor; a media altura queda cuerpo que leer', async ({ page, browserName }) => {
+      test.skip(browserName === 'webkit', 'Playwright no emula isMobile (pointer: coarse) en WebKit de escritorio')
+      test.setTimeout(90_000)
+      await page.goto('./?pais=ESP&idioma=es&indicador=esperanza-vida')
+      const panel = page.getByRole('complementary')
+      await expect(panel.locator('.country__plot svg')).toHaveCount(3, { timeout: 30_000 })
+      await sinErroresAxe(page)
+      expect((await panel.locator('.country__body').boundingBox())!.height).toBeGreaterThan(100)
+
+      const asa = panel.locator('.country__handle')
+      await asa.press('ArrowDown')
+      await expect(panel).toHaveAttribute('data-snap', 'peek')
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+      for (const parte of [panel.getByRole('heading', { level: 2 }), panel.locator('.country__active-value strong')])
+        await expect(parte).toBeInViewport({ ratio: 1 })
+      // Dentro del hueco visible de la hoja, no solo del lienzo.
+      const hoja = (await panel.boundingBox())!
+      const valor = (await panel.locator('.country__active-value').boundingBox())!
+      expect(valor.y + valor.height).toBeLessThanOrEqual(hoja.y + hoja.height)
+    })
+  })
+}

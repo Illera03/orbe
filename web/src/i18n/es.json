@@ -93,7 +93,9 @@
   "values": {
     "noData": "Sin dato",
     "withUnit": "{{value}} {{unit}}",
-    "inYear": "en {{year}}"
+    "inYear": "en {{year}}",
+    "pending": "Cargando…",
+    "failed": "No se ha podido cargar"
   },
   "ranking": {
     "title": "Clasificación",
@@ -129,10 +131,50 @@
       "peek": "Reducir la ficha",
       "half": "Ampliar la ficha a media pantalla",
       "full": "Ampliar la ficha a casi toda la pantalla"
-    }
+    },
+    "details": "Datos del país",
+    "active": {
+      "noDataIn": "Sin dato en {{year}}",
+      "world": "{{ordinal}} de {{total}} en el mundo",
+      "region": "{{ordinal}} de {{total}} en {{region}}",
+      "noRegion": "Sin región asignada: no hay comparación regional.",
+      "ordinal_ordinal_one": "{{count}}.º",
+      "ordinal_ordinal_two": "{{count}}.º",
+      "ordinal_ordinal_few": "{{count}}.º",
+      "ordinal_ordinal_other": "{{count}}.º",
+      "median": "Mediana de los países: {{value}}"
+    },
+    "facts": {
+      "title": "Datos clave",
+      "capital_one": "Capital",
+      "capital_other": "Capitales",
+      "language_one": "Idioma",
+      "language_other": "Idiomas",
+      "currency_one": "Moneda",
+      "currency_other": "Monedas"
+    },
+    "charts": {
+      "title": "Evolución",
+      "median": "Mediana de los países ({{group}})",
+      "world": "mundo",
+      "year": "Año elegido",
+      "countryOnly": "solo el país",
+      "alt": "{{name}}: {{first}} en {{firstYear}} y {{last}} en {{lastYear}}.",
+      "altSingle": "{{name}}: {{first}} en {{firstYear}}, único año con dato."
+    },
+    "sources": "Fuentes y licencias"
   },
   "loadError": {
     "message": "No se han podido cargar algunos datos.",
     "retry": "Reintentar"
+  },
+  "regions": {
+    "EAS": "Asia Oriental y el Pacífico",
+    "ECS": "Europa y Asia Central",
+    "LCN": "América Latina y el Caribe",
+    "MEA": "Oriente Medio, Norte de África, Afganistán y Pakistán",
+    "NAC": "Norteamérica",
+    "SAS": "Asia Meridional",
+    "SSF": "África Subsahariana"
   }
 }
