@@ -41,6 +41,27 @@ test.describe('selección de país en escritorio', () => {
   })
 })
 
+test.describe('fuera del globo', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
+
+  test('el espacio junto al horizonte no selecciona, no pone el cursor de enlace ni abre el tooltip', async ({ page }) => {
+    // Con esta cámara, (1260, 400) queda fuera del disco, en la línea de Indonesia: MapLibre devolvía IDN.
+    await page.goto('./?cam=20.39,19.926,2.22,0,0&indicador=esperanza-vida')
+    await page.locator('#map[data-choropleth][data-idle]').waitFor({ timeout: 30_000 })
+    // La clasificación tapa ese borde del lienzo: se pliega.
+    await page.getByRole('button', { name: 'Clasificación' }).click()
+    await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
+    await page.mouse.move(1250, 400)
+    await page.mouse.move(1260, 400)
+    await page.waitForTimeout(300)
+    expect(await page.locator('#map canvas').evaluate((c) => getComputedStyle(c).cursor)).not.toBe('pointer')
+    await expect(page.locator('.tooltip')).toHaveCount(0)
+    await page.mouse.click(1260, 400)
+    await page.waitForTimeout(300)
+    await expect(page.locator('#map')).not.toHaveAttribute('data-selected')
+  })
+})
+
 test.describe('selección de país en táctil', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 

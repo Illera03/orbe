@@ -66,9 +66,10 @@ export function Ranking() {
   // En móvil la hoja se cierra para ver el vuelo; en escritorio el panel sigue abierto.
   const choose = (row: RankedCountry) => {
     markInteraction()
-    // También con el país ya elegido: recentra (el mapa solo vuela solo si cambia la selección; no repite el vuelo).
-    flyToBounds(row.bbox)
+    // Primero la selección (entrada nueva del historial): sin animación, el vuelo publica la cámara al instante.
+    // Vuela también con el país ya elegido: recentra (el mapa solo vuela solo si cambia la selección; no repite el vuelo).
     setSelectedCountry(row.a3)
+    flyToBounds(row.bbox)
     if (globalThis.matchMedia?.(MOBILE).matches) collapse()
   }
 

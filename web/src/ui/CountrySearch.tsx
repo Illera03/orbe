@@ -108,9 +108,10 @@ export function CountrySearch() {
       setQuery('')
     } else {
       markInteraction()
-      // También con el país ya elegido: recentra (el mapa solo vuela solo si cambia la selección; no repite el vuelo).
-      flyToBounds(result.entry.bbox)
+      // Primero la selección (entrada nueva del historial): sin animación, el vuelo publica la cámara al instante.
+      // Vuela también con el país ya elegido: recentra (el mapa solo vuela solo si cambia la selección; no repite el vuelo).
       setSelectedCountry(result.entry.a3)
+      flyToBounds(result.entry.bbox)
       setChosen(result.entry.a3)
       setQuery(result.entry.name)
     }
