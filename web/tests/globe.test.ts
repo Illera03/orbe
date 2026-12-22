@@ -4,6 +4,7 @@ import type { StyleSpecification } from 'maplibre-gl'
 import {
   animateProjection,
   boundsFor,
+  countryPadding,
   fitGlobeZoom,
   FLATTEN_ZOOM,
   flyToBounds,
@@ -14,7 +15,7 @@ import {
   projectionSpec,
   setActiveMap,
 } from '../src/map/globe'
-import { reducedMotion, shared } from '../src/theme/tokens'
+import { shared } from '../src/theme/tokens'
 import { mapColors } from '../src/theme/map'
 
 const reduce = { value: false }
@@ -42,8 +43,9 @@ describe('globeStyle', () => {
   const style = globeStyle(base, 'dark', 'pmtiles://x', 'globe', 'es')
 
   it('añade los países bajo las etiquetas, con el borde del tema', () => {
-    expect(style.layers.map((l) => l.id)).toEqual(['bg', 'countries-nodata', 'countries-fill', 'countries-line', 'place', 'shield'])
+    expect(style.layers.map((l) => l.id)).toEqual(['bg', 'countries-nodata', 'countries-fill', 'countries-line', 'countries-selected', 'place', 'shield'])
     expect(style.layers[3]).toMatchObject({ paint: { 'line-color': mapColors('dark').countryBorder } })
+    expect(style.layers[4]).toMatchObject({ paint: { 'line-color': mapColors('dark').countrySelected } })
     expect(style.sources.countries).toMatchObject({ type: 'vector', url: 'pmtiles://x', promoteId: 'ISO_A3' })
   })
 
@@ -51,7 +53,7 @@ describe('globeStyle', () => {
     const line = (id: string, src: string) => ({ id, type: 'line', source: 'openmaptiles', 'source-layer': src }) as const
     const dark = { ...base, layers: [base.layers[0], base.layers[2], line('road', 'transportation'), line('border', 'boundary'), base.layers[1]] }
     const ids = globeStyle(dark, 'dark', 'pmtiles://x', 'globe', 'es').layers.map((l) => l.id)
-    expect(ids).toEqual(['bg', 'shield', 'road', 'countries-nodata', 'countries-fill', 'countries-line', 'border', 'place'])
+    expect(ids).toEqual(['bg', 'shield', 'road', 'countries-nodata', 'countries-fill', 'countries-line', 'countries-selected', 'border', 'place'])
   })
 
   it('globo, atribución completa de OSM y sin cámara que mueva el mapa al cambiar de tema', () => {
@@ -68,7 +70,7 @@ describe('etiquetas', () => {
   it('los nombres van en el idioma del estado global, con la transliteración latina y el local de respaldo', () => {
     expect(style.state?.[LANGUAGE_STATE]).toEqual({ default: 'en' })
     expect(style.state?.[PROJECTION_STATE]).toEqual({ default: 'globe' })
-    expect(style.layers[4]).toMatchObject({
+    expect(style.layers[5]).toMatchObject({
       layout: {
         'text-field': [
           'coalesce',
@@ -89,7 +91,7 @@ describe('etiquetas', () => {
   })
 
   it('las referencias de carretera no cambian', () => {
-    expect(style.layers[5]).toEqual(base.layers[2])
+    expect(style.layers[6]).toEqual(base.layers[2])
   })
 })
 
@@ -217,16 +219,43 @@ describe('boundsFor', () => {
 
 describe('flyToBounds', () => {
   const fitBounds = vi.fn()
-  setActiveMap({ fitBounds } as unknown as maplibregl.Map)
+  const easing = { value: false }
+  setActiveMap({ fitBounds, isMoving: () => easing.value, getContainer: () => ({ clientWidth: 1280, clientHeight: 800 }) } as unknown as maplibregl.Map)
 
-  it('limita el zoom a z6 y usa la duración de cámara del tema', () => {
+  it('limita el zoom a z6, usa la duración de cámara del tema y deja libres los paneles', () => {
     flyToBounds([179.08, -9.0, 179.24, -8.47])
-    expect(fitBounds.mock.lastCall![1]).toMatchObject({ maxZoom: 6, duration: parseInt(shared.motion.camera) })
+    expect(fitBounds.mock.lastCall![1]).toMatchObject({
+      maxZoom: 6,
+      duration: parseInt(shared.motion.camera),
+      padding: { top: 88, bottom: 32, left: 416, right: 416 },
+    })
   })
 
-  it('con prefers-reduced-motion, transición corta', () => {
+  it('no repite el vuelo al mismo encuadre mientras dura; a otro sí', () => {
+    fitBounds.mockClear()
+    easing.value = true
+    flyToBounds([1, 2, 3, 4])
+    flyToBounds([1, 2, 3, 4])
+    flyToBounds([5, 6, 7, 8])
+    easing.value = false
+    flyToBounds([5, 6, 7, 8])
+    expect(fitBounds).toHaveBeenCalledTimes(3)
+  })
+
+  it('con prefers-reduced-motion, sin animación', () => {
     reduce.value = true
     flyToBounds([72.68, -0.7, 73.76, 7.11])
-    expect(fitBounds.mock.lastCall![1]).toMatchObject({ duration: parseInt(reducedMotion.camera) })
+    expect(fitBounds.mock.lastCall![1]).toMatchObject({ duration: 0 })
+  })
+})
+
+describe('countryPadding', () => {
+  it('en móvil deja libre media altura para la hoja', () => {
+    expect(countryPadding(390, 844, true)).toEqual({ top: 88, bottom: 438, left: 16, right: 16 })
+  })
+
+  it('en un lienzo pequeño reduce el relleno para que quepa el país', () => {
+    const { left, right } = countryPadding(600, 800, false)
+    expect(left! + right!).toBeCloseTo(400)
   })
 })

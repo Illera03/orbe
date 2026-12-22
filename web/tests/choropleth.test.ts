@@ -12,7 +12,7 @@ vi.mock('../src/map/fps', () => ({ countFeatureStateUpdate: () => updates.n++ })
 
 // Mapa mínimo: guarda feature-state, visibilidad y manejadores.
 function fakeMap() {
-  const states = new Map<string, { color?: string }>()
+  const states = new Map<string, { color?: string; selected?: boolean }>()
   const handlers: Record<string, ((...a: unknown[]) => void)[]> = {}
   let visibility = 'none'
   // Imágenes registradas y visibilidad del rayado en el momento de registrarlas.
@@ -23,8 +23,14 @@ function fakeMap() {
     getPaintProperty: () => 'orbe-nodata-dark',
     style: { _loaded: true },
     getLayer: () => ({}),
-    removeFeatureState: ({ id }: { id?: string }) => (id ? states.delete(id) : states.clear()),
-    setFeatureState: ({ id }: { id: string }, s: { color: string }) => states.set(id, s),
+    // Como MapLibre: con `key` solo se borra esa clave (y el país, si se queda vacío); `setFeatureState` fusiona claves.
+    removeFeatureState: ({ id }: { id?: string }, key?: string) => {
+      if (!id) return states.clear()
+      if (!key) return states.delete(id)
+      delete (states.get(id) as Record<string, unknown> | undefined)?.[key]
+      if (states.has(id) && !Object.keys(states.get(id)!).length) states.delete(id)
+    },
+    setFeatureState: ({ id }: { id: string }, s: { color: string }) => states.set(id, { ...states.get(id), ...s }),
     getFeatureState: ({ id }: { id: string }) => states.get(id) ?? {},
     setLayoutProperty: (_l: string, _p: string, v: string) => (visibility = v),
     getLayoutProperty: () => visibility,
@@ -73,6 +79,34 @@ describe('attachChoropleth', () => {
     expect(visibility()).toBe('none')
     expect(el.dataset.choropleth).toBeUndefined()
     detach()
+  })
+
+  it('la transición de año quita el color de un país sin dato pero no su selección', async () => {
+    const { map, states, fire } = fakeMap()
+    const el = { dataset: {} } as HTMLElement
+    useAppStore.setState({
+      catalog: { generated: '', indicators: [meta as unknown as IndicatorMeta] },
+      indicatorId: null,
+      year: null,
+      selectedCountry: 'BBB',
+    })
+    const detach = attachChoropleth(map, el)
+    useAppStore.setState({ indicatorId: 'x', year: 2000 })
+    await vi.waitFor(() => expect(states.get('BBB')).toMatchObject({ selected: true, color: expect.any(String) }))
+    fire('idle')
+
+    const frames: FrameRequestCallback[] = []
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
+    vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => frames.push(fn))
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    // BBB no tiene dato en 2001: a mitad de la transición pierde el color.
+    useAppStore.getState().setYear(2001)
+    await flush()
+    for (let f = 0; f <= 40; f++) frames.splice(0).forEach((fn) => fn(performance.now() + f * 1000))
+    expect(states.get('BBB')).toEqual({ selected: true })
+    detach()
+    useAppStore.setState({ selectedCountry: null })
+    vi.unstubAllGlobals()
   })
 
   it('al cambiar solo el año interpola a ≤ 30 tandas por segundo y marca el año entero al terminar', async () => {
