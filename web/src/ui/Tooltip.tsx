@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../state/store'
 import { numberFormat } from './rankingOrder'
@@ -11,7 +11,7 @@ const GAP = 16
  * Tooltip del país bajo el puntero (`hoveredCountry`, que publica la coropleta) con el indicador activo: nombre,
  * valor con unidad y año, o «Sin dato». Sigue al puntero sin salirse de la ventana y no captura eventos.
  * Es solo visual (`aria-hidden`): la clasificación da lo mismo a teclado y lector de pantalla.
- * shortcut: sin táctil, porque la coropleta solo publica el país con `mousemove`; llega en M3 con un toque en el mapa.
+ * En táctil no aparece (el toque emula un `mousemove`): el toque selecciona el país y la ficha muestra el valor.
  */
 export function Tooltip() {
   const { t } = useTranslation()
@@ -19,6 +19,7 @@ export function Tooltip() {
   const { meta, year, language, values, countries } = useIndicatorValues()
   const box = useRef<HTMLDivElement>(null)
   const pointer = useRef({ x: 0, y: 0 })
+  const [touch, setTouch] = useState(false)
 
   // Abajo a la derecha del puntero; si no cabe, al otro lado.
   const place = useCallback(() => {
@@ -34,16 +35,22 @@ export function Tooltip() {
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       pointer.current = { x: e.clientX, y: e.clientY }
+      setTouch(e.pointerType === 'touch')
       place()
     }
+    // Un toque rápido puede no dar `pointermove`; `pointerdown` llega siempre antes del `mousemove` emulado.
     addEventListener('pointermove', onMove, { passive: true })
-    return () => removeEventListener('pointermove', onMove)
+    addEventListener('pointerdown', onMove, { passive: true })
+    return () => {
+      removeEventListener('pointermove', onMove)
+      removeEventListener('pointerdown', onMove)
+    }
   }, [place])
   // Al cambiar el contenido cambia el tamaño: se vuelve a colocar antes de pintar.
   useLayoutEffect(place)
 
   const country = hovered ? countries?.find((c) => c.a3 === hovered) : undefined
-  if (!meta || !country || !values || year == null) return null
+  if (!meta || !country || !values || year == null || touch) return null
   const value = values.get(country.a3)
 
   return (
