@@ -100,6 +100,7 @@ describe('valueAxis', () => {
 
 it('displayNames omite los idiomas que el navegador no sabe nombrar, salvo que sea el único', () => {
   expect(displayNames('language', ['ar', 'zdj', 'fr'], 'es')).toEqual(['árabe', 'francés'])
+  expect(displayNames('language', ['zh-Hant', 'zdj-Latn'], 'es')).toEqual(['chino tradicional'])
   expect(displayNames('language', ['zdj'], 'es')).toEqual(['zdj'])
   expect(displayNames('currency', ['EUR'], 'en')).toEqual(['Euro'])
 })

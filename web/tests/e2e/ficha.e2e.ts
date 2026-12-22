@@ -383,6 +383,9 @@ test.describe('contenido de la ficha', () => {
     const [a, b] = [pob.values.ESP.findIndex((v) => v !== null), pob.values.ESP.map((v) => v !== null).lastIndexOf(true)]
     const habitantes = (i: number) => `${numero(pob.values.ESP[i]!, 'poblacion')} habitantes en ${pob.years[i]}`
     await expect(panel.getByRole('img', { name: `Población: ${habitantes(a)} y ${habitantes(b)}.` })).toBeVisible()
+    // Cada eje Y con sus cifras, también en escala log.
+    for (const grafica of await panel.locator('.country__plot').all())
+      expect(await grafica.locator('[aria-label="y-axis tick label"] text').count()).toBeGreaterThanOrEqual(2)
     // El activo ya es una de las gráficas fijas: no se repite.
     await expect(panel.locator('.country__chart')).toHaveCount(3)
 

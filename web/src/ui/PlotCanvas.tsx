@@ -31,7 +31,8 @@ export default function PlotCanvas({ series, log, language }: { series: Record<S
           y: { type: log ? 'log' : 'linear', domain },
           marks: [
             gridY(ticks, { stroke: 'var(--color-panel-border)', strokeOpacity: 1 }),
-            axisY(ticks, { label: null, tickSize: 0, tickFormat: (v: number) => compact.format(v) }),
+            // `text` y no `tickFormat`: en escala log, Plot quita con este las marcas que no son potencias.
+            axisY(ticks, { label: null, tickSize: 0, text: (v: number) => compact.format(v) }),
             axisX([...new Set(years)], { label: null, tickSize: 0, tickFormat: String }),
             ...(Object.keys(STYLES) as SeriesKey[]).flatMap((key) => {
               const { symbol, ...style } = STYLES[key]

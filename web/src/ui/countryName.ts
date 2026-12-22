@@ -27,10 +27,13 @@ export function countryNames(a2: string, facts: CountryFacts | undefined, langua
 
 /**
  * Nombres de idiomas o monedas. Los que el navegador no sabe nombrar (devuelve el propio código, como `zdj` en
- * español) se omiten, salvo que no quede ninguno.
+ * español, o «nan (tradicional)» con `nan-Hant`) se omiten, salvo que no quede ninguno.
  */
 export function displayNames(type: 'language' | 'currency', codes: string[], language: Language): string[] {
   const names = new Intl.DisplayNames([language], { type })
-  const known = codes.map((c) => names.of(c) ?? c).filter((name, i) => name !== codes[i])
+  const known = codes.flatMap((code) => {
+    const [base] = code.split('-')
+    return names.of(base) === base ? [] : (names.of(code) ?? [])
+  })
   return known.length ? known : codes
 }
