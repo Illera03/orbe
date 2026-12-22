@@ -41,3 +41,17 @@ test.describe('cámara', () => {
     await expect.poll(async () => (await camara(page))[0], { timeout: 30_000 }).toBeCloseTo(0, 1)
   })
 })
+
+test.describe('cámara en móvil', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('un enlace a Rusia la encuadra sobre la hoja, sin el zoom de globo recortado al ecuador', async ({ page }) => {
+    await page.goto('./?pais=RUS')
+    // Antes de MAPA-11 quedaba en 104.94,0,0.72: el vuelo salía con la proyección aún en Mercator.
+    await expect.poll(() => new URL(page.url()).searchParams.get('cam'), { timeout: 30_000 }).toBeTruthy()
+    const [lon, lat, zoom] = await camara(page)
+    expect(lon).toBeCloseTo(104.94, 0)
+    expect(lat).toBeGreaterThan(5)
+    expect(zoom).toBeGreaterThan(1)
+  })
+})

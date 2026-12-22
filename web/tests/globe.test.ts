@@ -8,7 +8,9 @@ import {
   fitGlobeZoom,
   FLATTEN_ZOOM,
   flyToBounds,
+  globeFit,
   globeness,
+  MAX_FIT_ZOOM,
   globeStyle,
   LANGUAGE_STATE,
   PROJECTION_STATE,
@@ -219,8 +221,17 @@ describe('boundsFor', () => {
 
 describe('flyToBounds', () => {
   const fitBounds = vi.fn()
+  const flyTo = vi.fn()
   const easing = { value: false }
-  setActiveMap({ fitBounds, isMoving: () => easing.value, getContainer: () => ({ clientWidth: 1280, clientHeight: 800 }) } as unknown as maplibregl.Map)
+  const projection = { value: 'mercator' as unknown }
+  setActiveMap({
+    fitBounds,
+    flyTo,
+    isMoving: () => easing.value,
+    getContainer: () => ({ clientWidth: 1280, clientHeight: 800 }),
+    getProjection: () => ({ type: projection.value }),
+    getVerticalFieldOfView: () => 36.87,
+  } as unknown as maplibregl.Map)
 
   it('limita el zoom a z6, usa la duración de cámara del tema y deja libres los paneles', () => {
     flyToBounds([179.08, -9.0, 179.24, -8.47])
@@ -246,6 +257,64 @@ describe('flyToBounds', () => {
     reduce.value = true
     flyToBounds([72.68, -0.7, 73.76, 7.11])
     expect(fitBounds.mock.lastCall![1]).toMatchObject({ duration: 0 })
+  })
+
+  it('en globo, un país grande vuela al encuadre de globeFit; uno pequeño (ya casi plano) sigue con fitBounds', () => {
+    projection.value = projectionSpec('globe').type
+    fitBounds.mockClear()
+    flyToBounds([19.6, 41.19, -169.72, 81.86])
+    expect(flyTo.mock.lastCall![0]).toMatchObject(
+      globeFit([19.6, 41.19, -169.72, 81.86], 1280, 800, countryPadding(1280, 800, false), 36.87),
+    )
+    expect(fitBounds).not.toHaveBeenCalled()
+    flyToBounds([179.08, -9.0, 179.24, -8.47])
+    expect(fitBounds).toHaveBeenCalledOnce()
+    projection.value = 'mercator'
+  })
+})
+
+describe('globeFit', () => {
+  const FOV = 36.87
+  const fit = (bbox: [number, number, number, number], w: number, h: number, mobile: boolean) =>
+    globeFit(bbox, w, h, countryPadding(w, h, mobile), FOV)
+  const RUS: [number, number, number, number] = [19.6, 41.19, -169.72, 81.86]
+  const FJI: [number, number, number, number] = [174.58, -21.71, -178.25, -12.47]
+  const NZL: [number, number, number, number] = [165.88, -52.58, -176.12, -34.42]
+
+  it('cerca del ecuador y sin relleno coincide con el centro del encuadre y casi con el zoom Mercator', () => {
+    const { center, zoom } = globeFit([-5, -5, 5, 5], 448, 448, { top: 0, bottom: 0, left: 0, right: 0 }, FOV)
+    expect(center[0]).toBeCloseTo(0)
+    expect(center[1]).toBeCloseTo(0)
+    expect(zoom).toBeCloseTo(Math.log2((448 * 36) / 512), 1)
+  })
+
+  it('Rusia en escritorio: centro sobre el país (no recortado hacia el ecuador) y zoom de país', () => {
+    const { center, zoom } = fit(RUS, 1280, 800, false)
+    expect(center[0]).toBeCloseTo(104.94)
+    expect(center[1]).toBeGreaterThan(61)
+    expect(center[1]).toBeLessThan(80)
+    expect(zoom).toBeGreaterThan(0)
+    expect(zoom).toBeLessThan(2)
+  })
+
+  it('Rusia en móvil: el centro baja para que el país quede sobre la hoja, y más cerca que el zoom recortado de antes', () => {
+    const { center, zoom } = fit(RUS, 390, 844, true)
+    expect(center[1]).toBeLessThan(41.19)
+    expect(zoom).toBeGreaterThan(1)
+  })
+
+  it.each([
+    ['FJI', FJI, 1280, 800, false],
+    ['FJI', FJI, 390, 844, true],
+    ['NZL', NZL, 1280, 800, false],
+    ['NZL', NZL, 390, 844, true],
+  ] as const)('%s (cruza el antimeridiano) en %i px: centro junto a 180° y zoom de país', (_, bbox, w, h, mobile) => {
+    const { center, zoom } = fit([...bbox], w, h, mobile)
+    expect(Math.abs(center[0])).toBeGreaterThan(170)
+    expect(Math.abs(center[0])).toBeLessThanOrEqual(180)
+    expect(center[1]).toBeLessThan(bbox[3])
+    expect(zoom).toBeGreaterThan(2.5)
+    expect(zoom).toBeLessThanOrEqual(MAX_FIT_ZOOM)
   })
 })
 

@@ -54,8 +54,9 @@ export function GlobeMap() {
         : null
     if (stopSpin) el.dataset.spinning = ''
     const detachCamera = attachCamera(map, () => 'spinning' in el.dataset, () => stopSpin?.())
-    // Un enlace con país y sin cámara lo encuadra al entrar.
-    if (selectedCountry && !camera) void flyToCountry(selectedCountry)
+    // Un enlace con país y sin cámara lo encuadra al entrar, ya con el estilo: antes la proyección aún es Mercator y
+    // MapLibre recortaría la latitud del centro (RUS quedaba en el ecuador en móvil).
+    if (selectedCountry && !camera) map.once('load', () => void flyToCountry(selectedCountry))
     const unsubscribe = useAppStore.subscribe((s, prev) => {
       if (s.theme !== prev.theme) apply(s.theme)
       // Sin estilo cargado (aún no ha llegado el primero) no hay estado que cambiar: transformStyle leerá el idioma nuevo.

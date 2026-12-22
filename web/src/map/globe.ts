@@ -142,13 +142,14 @@ function cssPx(value: string, fallback: number): number {
 }
 
 const GAP = 16
+type Padding = Required<maplibregl.PaddingOptions>
 
 /**
  * Relleno del encuadre de un país: libre la barra superior y, en escritorio, los paneles laterales (la ficha a la
  * derecha y el catálogo a la izquierda, del mismo ancho); en móvil, la hoja inferior a media altura. Nunca más que el
  * lienzo, o `fitBounds` no encuadra.
  */
-export function countryPadding(width: number, height: number, mobile: boolean): maplibregl.PaddingOptions {
+export function countryPadding(width: number, height: number, mobile: boolean): Padding {
   const top = 88
   const pad = mobile
     ? { top, bottom: cssPx(shared.layout.sheetHalf, height / 2) + GAP, left: GAP, right: GAP }
@@ -174,7 +175,53 @@ export function flyToBounds(bbox: Bbox): void {
   flying = key
   const { clientWidth: w, clientHeight: h } = active.getContainer()
   const padding = countryPadding(w, h, !!globalThis.matchMedia?.(MOBILE).matches)
-  active.fitBounds(boundsFor(bbox), { padding, maxZoom: MAX_FIT_ZOOM, duration: prefersReducedMotion() ? 0 : cameraMs() })
+  const duration = prefersReducedMotion() ? 0 : cameraMs()
+  const globe = active.getProjection()?.type !== 'mercator' && globeFit(bbox, w, h, padding, active.getVerticalFieldOfView())
+  // En plano, y en un globo ya casi plano por zoom, el encuadre de MapLibre (Mercator) es el bueno.
+  if (globe && globe.zoom < FLATTEN_ZOOM[0]) active.flyTo({ ...globe, duration })
+  else active.fitBounds(boundsFor(bbox), { padding, maxZoom: MAX_FIT_ZOOM, duration })
+}
+
+/**
+ * Cámara que encuadra `bbox` en el globo dentro del lienzo menos `padding`. `fitBounds` parte del centro Mercator,
+ * que en un país grande y al norte (RUS) cae cerca del polo, y MapLibre lo recorta a la latitud que deja a ese zoom:
+ * el país queda pegado al borde del disco. Aquí se proyecta el contorno como lo pinta MapLibre (esfera de radio R a
+ * distancia D del centro, como `fitGlobeZoom`) y se ajustan a la vez el centro, hasta que el contorno quede centrado
+ * en el hueco libre, y R, hasta que lo llene. Sin `offset`: el tamaño del globo depende de la latitud del centro.
+ */
+export function globeFit(bbox: Bbox, width: number, height: number, padding: Padding, fovDeg: number): { center: [number, number]; zoom: number } {
+  const [[w, s], [e, n]] = boundsFor(bbox) as [[number, number], [number, number]]
+  const rad = Math.PI / 180
+  const d = height / 2 / Math.tan((fovDeg * rad) / 2)
+  const free = { w: Math.max(1, width - padding.left - padding.right), h: Math.max(1, height - padding.top - padding.bottom) }
+  // Centro del hueco libre respecto al del lienzo, en px (y hacia abajo).
+  const target = { x: (padding.left - padding.right) / 2, y: (padding.top - padding.bottom) / 2 }
+  // Los cuatro lados y no solo las esquinas: los paralelos se curvan en el globo.
+  const STEPS = 16
+  const outline = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS).flatMap((t) => [
+    [w + (e - w) * t, s], [w + (e - w) * t, n], [w, s + (n - s) * t], [e, s + (n - s) * t],
+  ])
+  const zoomOf = (r: number, lat: number) => Math.log2((r * 2 * Math.PI * Math.cos(lat * rad)) / 512)
+  let [lng0, lat0] = [(w + e) / 2, (s + n) / 2]
+  let radius = Math.min(free.w, free.h) / 2
+  // Converge en pocas vueltas: cada una corrige el error que deja la perspectiva en la anterior.
+  for (let i = 0; i < 20; i++) {
+    const [p0, cos0, sin0] = [lat0 * rad, Math.cos(lat0 * rad), Math.sin(lat0 * rad)]
+    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity]
+    for (const [lng, lat] of outline) {
+      const [dl, p] = [(lng - lng0) * rad, lat * rad]
+      const z = sin0 * Math.sin(p) + cos0 * Math.cos(p) * Math.cos(dl)
+      const k = (d * radius) / (d + radius * (1 - z))
+      const x = k * Math.cos(p) * Math.sin(dl)
+      const y = -k * (cos0 * Math.sin(p) - sin0 * Math.cos(p) * Math.cos(dl))
+      ;[x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)]
+    }
+    // Contorno a la derecha (abajo) del hueco: el centro va al este (al sur). Cerca del centro, 1 px ≈ 1/R rad.
+    lng0 += ((x0 + x1) / 2 - target.x) / radius / Math.max(0.1, Math.cos(p0)) / rad
+    lat0 = Math.max(-80, Math.min(80, lat0 - ((y0 + y1) / 2 - target.y) / radius / rad))
+    radius = Math.min(radius * Math.min(free.w / (x1 - x0), free.h / (y1 - y0)), 512 * 2 ** MAX_FIT_ZOOM / (2 * Math.PI * Math.cos(lat0 * rad)))
+  }
+  return { center: [((lng0 % 360) + 540) % 360 - 180, lat0], zoom: zoomOf(radius, lat0) }
 }
 
 /** Duración de las transiciones de cámara del tema; corta con `prefers-reduced-motion`. */
