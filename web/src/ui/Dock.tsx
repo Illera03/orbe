@@ -37,12 +37,18 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
   // Solo se rellena al pausar: el aria-live no anuncia cada paso.
   const [announced, setAnnounced] = useState('')
 
-  const pause = useCallback(() => {
+  // Para sin tocar el historial: lo usan «atrás»/«adelante» (el historial ya se movió) y el deslizador (su gesto
+  // hace su propio commitYear).
+  const halt = useCallback(() => {
     setPlaying(false)
-    // Una sola entrada en el historial por reproducción; durante ella el año fue por replaceState.
-    commitYear()
     setAnnounced(t('dock.pausedAt', { year: useAppStore.getState().year }))
   }, [t])
+
+  const pause = useCallback(() => {
+    halt()
+    // Una sola entrada en el historial por reproducción; durante ella el año fue por replaceState.
+    commitYear()
+  }, [halt])
 
   const start = () => {
     setMode('tiempo')
@@ -64,13 +70,21 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
       onEnd: pause,
     })
     const onVisibility = () => document.hidden && pause()
+    // Cualquier navegación por el historial, aunque vuelva a otra entrada en modo tiempo. urlSync ya aplicó la
+    // entrada (escucha antes) y stop() limpia el intervalo en este mismo evento: ningún paso la reescribe.
+    const onPopState = () => {
+      stop()
+      halt()
+    }
     document.addEventListener('visibilitychange', onVisibility)
+    addEventListener('popstate', onPopState)
     return () => {
       stop()
       setYearTransitionMs(TRANSITION_MS)
       document.removeEventListener('visibilitychange', onVisibility)
+      removeEventListener('popstate', onPopState)
     }
-  }, [playing, speed, meta, pause])
+  }, [playing, speed, meta, pause, halt])
 
   // Espacio pausa y reanuda desde cualquier control del tiempo (en el botón evita además su clic nativo).
   const onTimeKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -106,7 +120,15 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     if (e.key !== 'PageUp' && e.key !== 'PageDown') return
     e.preventDefault()
     setYear(year + (e.key === 'PageUp' ? PAGE : -PAGE))
+    if (playing) halt()
     commitYear()
+  }
+
+  // Solo el usuario dispara `input`: los pasos de la reproducción cambian `value` sin evento. El `change` nativo
+  // del mismo gesto (al soltar o con la tecla) hace el único commitYear.
+  const onSlide = (value: number) => {
+    setYear(value)
+    if (playing) halt()
   }
 
   return (
@@ -163,7 +185,7 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
           max={meta.years[1]}
           step={1}
           value={year}
-          onChange={(e) => setYear(Number(e.target.value))}
+          onChange={(e) => onSlide(Number(e.target.value))}
           onKeyDown={onKeyDown}
         />
         <span className="visually-hidden" role="status">
