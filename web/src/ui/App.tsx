@@ -1,17 +1,17 @@
-import { lazy, useEffect } from 'react'
+import { useEffect } from 'react'
 import { GlobeMap } from '../map/GlobeMap'
 import { useAppStore } from '../state/store'
 import { startUrlSync } from '../state/urlSync'
 import { CatalogPanel } from './CatalogPanel'
 import { Dock } from './Dock'
-import { LazyBoundary, LoadError } from './LoadError'
+import { lazyChunk, LazyBoundary, LoadError } from './LoadError'
 import { Ranking } from './Ranking'
 import { SourceCard } from './SourceCard'
 import { TopBar } from './TopBar'
 import { Tooltip } from './Tooltip'
 import './app.css'
 
-const CountrySheet = lazy(() => import('./CountrySheet'))
+const CountrySheet = lazyChunk(() => import('./CountrySheet'))
 
 // Disposición (app.css): columna izquierda con catálogo y ficha de fuente; leyenda y año abajo en el centro (Dock).
 // Clasificación a la derecha (Ranking) y botón de tabla en la barra superior. Ficha de país (CountrySheet) a la
@@ -19,6 +19,20 @@ const CountrySheet = lazy(() => import('./CountrySheet'))
 export function App() {
   useEffect(startUrlSync, [])
   const selected = useAppStore((s) => s.selectedCountry)
+  const open = !!selected
+
+  // Esc cierra la ficha esté donde esté el foco (mapa, <body>), y aquí, fuera de ella, aunque falle al pintarse.
+  // Quien ya usó ese Esc llama a preventDefault (React delega en #root, antes que document); el <dialog> modal de la
+  // tabla se cierra con el suyo.
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return
+      useAppStore.getState().setSelectedCountry(null)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open])
   return (
     <>
       <TopBar />
@@ -34,7 +48,7 @@ export function App() {
         <LoadError />
       </main>
       {selected && (
-        <LazyBoundary>
+        <LazyBoundary resetKey={selected}>
           <CountrySheet a3={selected} />
         </LazyBoundary>
       )}

@@ -42,7 +42,8 @@ export interface AppState {
   setMode: (mode: Mode) => void
   setCamera: (camera: Camera | null) => void
   /**
-   * Descargas que han fallado (`indicator`, `facts` o `chunk`, un módulo de `lazy()`): si hay alguna, el aviso global
+   * Descargas que han fallado (`indicator` del Dock, `values` de tooltip y clasificación, que incluye
+   * `countries.json`, `facts` de la ficha o `chunk`, un módulo de `lazy()`): si hay alguna, el aviso global
    * (LoadError) ofrece reintentar. Cada una se quita cuando su descarga vuelve a ir bien.
    */
   loadErrors: LoadErrorKind[]
@@ -53,7 +54,7 @@ export interface AppState {
   retryLoad: () => void
 }
 
-export type LoadErrorKind = 'indicator' | 'facts' | 'chunk'
+export type LoadErrorKind = 'indicator' | 'values' | 'facts' | 'chunk'
 
 export const THEME_KEY = 'orbe.theme'
 export const LANGUAGE_KEY = 'orbe.language'

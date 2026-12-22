@@ -1,10 +1,10 @@
-import { lazy, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../state/store'
 import { CountrySearch } from './CountrySearch'
-import { LazyBoundary } from './LoadError'
+import { lazyChunk, LazyBoundary } from './LoadError'
 
-const DataTable = lazy(() => import('./DataTable'))
+const DataTable = lazyChunk(() => import('./DataTable'))
 
 interface Option<T extends string> {
   value: T

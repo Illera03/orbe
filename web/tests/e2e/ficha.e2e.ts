@@ -115,6 +115,54 @@ test.describe('ficha de país en escritorio', () => {
     await expect(panel).toBeVisible()
   })
 
+  test('Esc desde el deslizador o el buscador cierra la ficha sin quitarles el foco', async ({ page }) => {
+    await page.goto('./?pais=ESP&idioma=es&indicador=esperanza-vida')
+    const panel = page.getByRole('complementary')
+    await expect(panel).toBeVisible()
+    const año = page.getByRole('slider', { name: es.dock.year })
+    await año.focus()
+    await page.keyboard.press('Escape')
+    await expect(panel).toHaveCount(0)
+    // El foco se mueve (si se mueve) en el fotograma siguiente: se espera uno antes de comprobarlo.
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+    await expect(año).toBeFocused()
+
+    await buscar(page, 'japon', 'Japón')
+    await expect(panel).toBeVisible()
+    const caja = page.getByRole('combobox', { name: es.search.label })
+    await caja.focus()
+    await page.keyboard.press('Escape') // vacía el campo
+    await page.keyboard.press('Escape') // cierra la ficha
+    await expect(panel).toHaveCount(0)
+    await page.evaluate(() => new Promise(requestAnimationFrame))
+    await expect(caja).toBeFocused()
+  })
+
+  test('un fallo al pintar la ficha no es un error de carga y no bloquea otra ficha ni Esc', async ({ page }) => {
+    // Dato mal formado: un objeto donde va un texto hace fallar el render de la ficha de España.
+    await page.route('**/data/countries/facts.json', async (r) => {
+      const json = await (await r.fetch()).json()
+      json.countries.ESP.officialName = { es: { roto: true }, en: { roto: true } }
+      await r.fulfill({ json })
+    })
+    await page.goto('./?pais=ESP&idioma=es&indicador=esperanza-vida')
+    await expect(page.getByRole('slider', { name: es.dock.year })).toBeVisible()
+    await expect(page.getByRole('complementary')).toHaveCount(0)
+    await expect(page.getByText(es.loadError.message)).toHaveCount(0)
+    await page.locator('#map canvas').focus()
+    await page.keyboard.press('Escape')
+    await expect(page).not.toHaveURL(/pais=/)
+    await buscar(page, 'francia', 'Francia')
+    await expect(page.getByRole('complementary')).toBeVisible()
+  })
+
+  test('si falla countries.json, el aviso no lo borra el indicador que sí carga', async ({ page }) => {
+    await page.route('**/data/geo/countries.json', (r) => r.fulfill({ status: 500 }))
+    await page.goto('./?indicador=esperanza-vida&idioma=es')
+    await expect(page.locator('.legend__bar')).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: es.loadError.message })).toBeVisible()
+  })
+
   test('`?pais=XXX` se limpia sin dejar una entrada que atrape «atrás»', async ({ page }) => {
     await page.goto('./?idioma=en')
     await expect(page.getByRole('button', { name: en.catalog.title })).toBeVisible()
@@ -226,6 +274,18 @@ test.describe('ficha de país en móvil', () => {
     await page.goto('./?idioma=es')
     // Hueco libre: entre la barra (88 px) y la hoja a media altura más su margen (406 + 16 px).
     await elegirEnMapa(page, (x, y) => page.touchscreen.tap(x, y), { x: 375 / 2, y: (88 + 812 - 406 - 16) / 2 })
+  })
+
+  test('abrir la ficha durante la reproducción la pausa (el dock queda oculto)', async ({ page }) => {
+    await page.goto('./?indicador=esperanza-vida&anio=1960&idioma=es')
+    const play = page.getByRole('button', { name: es.dock.play })
+    await play.click()
+    await expect(play).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: es.search.open }).click()
+    await buscar(page, 'japon', 'Japón')
+    await expect(page.getByRole('complementary')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(play).toHaveAttribute('aria-pressed', 'false')
   })
 
   test('hoja inferior con asa de tres posiciones por botón y teclado', async ({ page }) => {

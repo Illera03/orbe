@@ -72,7 +72,8 @@ export default function CountrySheet({ a3 }: { a3: string }) {
       // Ya fuera del DOM la ficha, la clasificación vuelve a verse y a admitir el foco. (En el doble montaje de
       // StrictMode el encabezado sigue conectado y el foco se queda en él.)
       requestAnimationFrame(() => {
-        if (title?.isConnected) return
+        // Solo si el foco estaba en la ficha (al quitarla cae en <body>): Esc desde el buscador o el dock no se lo quita.
+        if (title?.isConnected || (document.activeElement && document.activeElement !== document.body)) return
         // Abierta por enlace (sin origen) o con el origen ya fuera: al mapa, no a <body>.
         if (opener?.isConnected && opener !== document.body) opener.focus({ preventScroll: true })
         else focusFallback()
@@ -96,16 +97,6 @@ export default function CountrySheet({ a3 }: { a3: string }) {
     }
   }, [loadAttempt, reportLoadError, resolveLoadError])
 
-  // Esc en document: el foco puede estar en el mapa o en <body>. Quien ya usó ese Esc llama a preventDefault (React
-  // delega en #root, antes que document); el <dialog> modal de la tabla se cierra solo con el suyo.
-  useEffect(() => {
-    const onKeyDown = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return
-      useAppStore.getState().setSelectedCountry(null)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [])
 
   const country = data?.countries.find((c) => c.a3 === a3)
   // Un alfa-3 bien formado que no es un país del mapa (p. ej. `?pais=XXX`): no hay ficha que mostrar.

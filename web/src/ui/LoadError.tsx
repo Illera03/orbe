@@ -1,4 +1,4 @@
-import { Component, Suspense, type ReactNode } from 'react'
+import { Component, lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../state/store'
 
@@ -35,19 +35,38 @@ export function LoadError() {
   )
 }
 
+class ChunkLoadError extends Error {}
+
+/** `lazy()` cuyo fallo de descarga se distingue de un fallo al pintar: solo el primero es un error de carga. */
+export function lazyChunk<P extends object>(load: () => Promise<{ default: ComponentType<P> }>) {
+  return lazy(() =>
+    load().catch((cause: unknown) => {
+      throw new ChunkLoadError('chunk', { cause })
+    }),
+  )
+}
+
 /**
- * Límite de error y Suspense para los componentes de `lazy()`: si su módulo no se descarga (despliegue con hashes
- * nuevos, sin red), no se pinta nada, avisa LoadError y el resto de la app sigue viva.
+ * Límite de error y Suspense para los componentes de `lazyChunk()`: si algo falla no se pinta nada y el resto de la
+ * app sigue viva. Si fue la descarga del módulo (despliegue con hashes nuevos, sin red), avisa LoadError. Vuelve a
+ * intentarlo al cambiar `resetKey` (otro país).
  */
-export class LazyBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
+export class LazyBoundary extends Component<
+  { children: ReactNode; resetKey?: string | null },
+  { failed: boolean; key?: string | null }
+> {
+  state = { failed: false, key: this.props.resetKey }
+
+  static getDerivedStateFromProps(props: { resetKey?: string | null }, state: { key?: string | null }) {
+    return props.resetKey === state.key ? null : { failed: false, key: props.resetKey }
+  }
 
   static getDerivedStateFromError() {
     return { failed: true }
   }
 
-  componentDidCatch() {
-    useAppStore.getState().reportLoadError('chunk')
+  componentDidCatch(error: unknown) {
+    if (error instanceof ChunkLoadError) useAppStore.getState().reportLoadError('chunk')
   }
 
   render() {

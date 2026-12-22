@@ -5,6 +5,7 @@ import type { ColorScale } from '../map/colorScale'
 import { loadIndicator, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import { commitYear } from '../state/urlSync'
+import { MOBILE } from './catalog'
 import { legendGradient, legendLabels } from './legend'
 import { nextSpeed, play, startYear, stepMs, type Speed } from './playback'
 
@@ -88,6 +89,15 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
       removeEventListener('popstate', onPopState)
     }
   }, [playing, speed, meta, pause, halt])
+
+  // En móvil la ficha oculta el dock: si se abre durante la reproducción, se pausa (si no, no habría cómo pararla,
+  // WCAG 2.2.2). En escritorio el dock sigue a la vista y la reproducción continúa.
+  useEffect(() => {
+    if (!playing) return
+    return useAppStore.subscribe((s, prev) => {
+      if (s.selectedCountry && s.selectedCountry !== prev.selectedCountry && globalThis.matchMedia?.(MOBILE).matches) pause()
+    })
+  }, [playing, pause])
 
   // Espacio pausa y reanuda desde cualquier control del tiempo (en el botón evita además su clic nativo).
   const onTimeKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
