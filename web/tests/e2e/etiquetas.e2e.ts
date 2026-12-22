@@ -6,6 +6,20 @@ const es = JSON.parse(readFileSync(new URL('../../src/i18n/es.json', import.meta
 
 test.use({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' })
 
+// Las etiquetas salen de las teselas de OpenFreeMap; si el servidor falla, MapLibre da la tesela por cargada y llega a
+// `idle` sin nombres. Un test en rojo añade entonces la causa externa. Las canceladas al acercarse no cuentan.
+const teselasFallidas: string[] = []
+test.beforeEach(({ page }) => {
+  teselasFallidas.length = 0
+  page.on('requestfailed', (r) => {
+    const error = r.failure()?.errorText ?? ''
+    if (r.url().startsWith('https://tiles.openfreemap.org/') && !/abort|cancel/i.test(error)) teselasFallidas.push(`${r.url()} ${error}`)
+  })
+})
+test.afterEach(() => {
+  if (test.info().errors.length) expect(teselasFallidas, 'OpenFreeMap no ha servido estas teselas (fallo externo, no de la web)').toEqual([])
+})
+
 const idle = (page: Page) => page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
 // data-labels: nombres de lugares colocados por MapLibre, ya evaluados (incluye alguno que no llega a dibujar).
 const nombres = async (page: Page) => (await page.locator('#map').getAttribute('data-labels'))!.split('|').filter(Boolean)

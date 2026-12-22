@@ -4,7 +4,9 @@ import { expect, test } from './mapa'
 const mapa = async (page: Page) => (await page.locator('#map').boundingBox())!
 
 test.describe('selección de país en escritorio', () => {
-  test.use({ viewport: { width: 1280, height: 800 } })
+  // MapLibre no aplica inercia con movimiento reducido: sin esto, según el ritmo de los eventos, el globo seguía girando
+  // al soltar (hasta 50° de longitud) y el centro acababa en el mar.
+  test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 
   test('arrastrar o pulsar fuera de un país no selecciona; un clic en un país sí', async ({ page }) => {
     await page.goto('./')
@@ -25,7 +27,7 @@ test.describe('selección de país en escritorio', () => {
     await page.mouse.click(m.x + m.width - 20, centro.y)
     await expect(page.locator('#map')).not.toHaveAttribute('data-selected')
 
-    // MapLibre decide el `mouseenter` con cada `mousemove`; en WebKit el primero a veces llega con el mapa aún moviéndose.
+    // MapLibre decide el `mouseenter` con cada `mousemove`: se insiste por si el primero llega con el mapa aún pintando.
     let paso = 0
     await expect
       .poll(async () => {
