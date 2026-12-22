@@ -25,6 +25,8 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
   const language = useAppStore((s) => s.language)
   const year = useAppStore((s) => s.year) ?? meta.latestYear
   const setYear = useAppStore((s) => s.setYear)
+  const loadAttempt = useAppStore((s) => s.loadAttempt)
+  const reportLoadError = useAppStore((s) => s.reportLoadError)
   const [scale, setScale] = useState<ColorScale | null>(null)
   const slider = useRef<HTMLInputElement>(null)
 
@@ -40,13 +42,13 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     // Los mismos módulos y datos que la coropleta: llegan de la caché, sin otra descarga.
     Promise.all([loadIndicator(meta), import('../map/colorScale')]).then(
       ([data, lib]) => live && setScale(lib.colorScaleFor(meta, data)),
-      // shortcut: sin datos no hay leyenda; el aviso de error de carga, cuando la interfaz tenga uno global.
-      (error: unknown) => console.error(error),
+      // Sin datos no hay leyenda: lo dice el aviso global, con su «Reintentar» (loadAttempt).
+      () => live && reportLoadError(),
     )
     return () => {
       live = false
     }
-  }, [meta])
+  }, [meta, loadAttempt, reportLoadError])
 
   const labels = scale ? legendLabels(scale, language, meta.decimals) : []
 

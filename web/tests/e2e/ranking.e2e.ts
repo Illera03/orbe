@@ -39,6 +39,12 @@ test.describe('clasificación en escritorio', () => {
     const antes = (await camara(page)).join()
     await filas.first().click()
     await expect.poll(async () => (await camara(page)).join(), { timeout: 30_000 }).not.toBe(antes)
+    // Elegir un país abre su ficha, que sustituye a la clasificación hasta cerrarla.
+    const ficha = page.getByRole('complementary')
+    await expect(ficha).toBeVisible()
+    await expect(panel).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeVisible()
 
     // Una sola parada de Tab; las flechas y Fin mueven el foco; Intro vuela.
     await filas.first().focus()
@@ -52,6 +58,10 @@ test.describe('clasificación en escritorio', () => {
     await fila.focus()
     await page.keyboard.press('Enter')
     await expect.poll(async () => (await camara(page))[0], { timeout: 30_000 }).toBeLessThan(-40)
+    // Al cerrar la ficha el foco vuelve a la fila.
+    await expect(ficha).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(fila).toBeFocused()
 
     // Con Brasil en el centro, el puntero encima muestra el tooltip y resalta su fila.
     const mapa = (await page.locator('#map').boundingBox())!
@@ -104,9 +114,12 @@ test.describe('clasificación en móvil', () => {
 
     const antes = (await camara(page)).join()
     await filas.first().click()
+    await expect.poll(async () => (await camara(page)).join(), { timeout: 30_000 }).not.toBe(antes)
+    // Se abre la hoja de la ficha del país; al cerrarla, la clasificación está plegada y su botón tiene el foco.
+    await expect(page.getByRole('complementary')).toBeVisible()
+    await page.keyboard.press('Escape')
     await expect(boton).toHaveAttribute('aria-expanded', 'false')
     await expect(boton).toBeFocused()
-    await expect.poll(async () => (await camara(page)).join(), { timeout: 30_000 }).not.toBe(antes)
   })
 })
 

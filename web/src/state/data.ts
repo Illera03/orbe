@@ -77,3 +77,24 @@ export function loadData<T>(path: string): Promise<T> {
 export const loadCatalog = () => loadData<Catalog>('catalog.json')
 
 export const loadIndicator = (meta: Pick<IndicatorMeta, 'file'>) => loadData<IndicatorData>(meta.file)
+
+/** Contrato de `data/countries/facts.json` (DAT-7): datos de cada país por alfa-3. */
+export interface CountryFacts {
+  capitals?: Localized[]
+  /** Parcial u omitido: entonces, el nombre corto de `Intl.DisplayNames`. */
+  officialName?: Partial<Localized>
+  /** BCP 47 ordenados por población; el primero es el principal. Puede faltar (ATF, HMD). */
+  languages?: string[]
+  /** ISO 4217. */
+  currencies?: string[]
+  /** Id de región del Banco Mundial; puede faltar. */
+  region?: string
+}
+
+export interface Facts {
+  /** Fuente y licencia de cada campo (la sección de fuentes llega en INT-11). */
+  sources: { id: string; fields: string[]; source: IndicatorMeta['source']; license: IndicatorMeta['license'] }[]
+  countries: Record<string, CountryFacts>
+}
+
+export const loadFacts = () => loadData<Facts>('countries/facts.json')

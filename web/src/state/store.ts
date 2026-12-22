@@ -18,7 +18,7 @@ export interface AppState {
   year: number | null
   /** País bajo el puntero (ISO alfa-3). */
   hoveredCountry: string | null
-  /** País elegido (ISO alfa-3) en el buscador, la clasificación o la URL; la ficha lo mostrará (INT-10). */
+  /** País elegido (ISO alfa-3) en el buscador, la clasificación o la URL; lo muestra la ficha (CountrySheet). */
   selectedCountry: string | null
   mode: Mode
   /**
@@ -41,6 +41,12 @@ export interface AppState {
   setSelectedCountry: (a3: string | null) => void
   setMode: (mode: Mode) => void
   setCamera: (camera: Camera | null) => void
+  /** Falló la descarga de un indicador o de `facts.json`: el aviso global (LoadError) ofrece reintentar. */
+  loadFailed: boolean
+  /** Sube con cada «Reintentar»: quien descarga datos lo pone en las dependencias de su efecto. */
+  loadAttempt: number
+  reportLoadError: () => void
+  retryLoad: () => void
 }
 
 export const THEME_KEY = 'orbe.theme'
@@ -120,6 +126,10 @@ export const useAppStore = create<AppState>()((set, get) => ({
   setSelectedCountry: (selectedCountry) => set({ selectedCountry }),
   setMode: (mode) => set({ mode }),
   setCamera: (camera) => set({ camera }),
+  loadFailed: false,
+  loadAttempt: 0,
+  reportLoadError: () => set({ loadFailed: true }),
+  retryLoad: () => set((s) => ({ loadFailed: false, loadAttempt: s.loadAttempt + 1 })),
 }))
 
 /** Indicador y año de la URL según el catálogo: desconocido, sin indicador; sin año, el `latestYear`. */

@@ -118,5 +118,18 @@
     "noData": "Sin dato",
     "loading": "Cargando la tabla…",
     "error": "No se ha podido cargar la tabla. Ciérrala y vuelve a abrirla."
+  },
+  "country": {
+    "loading": "Cargando país…",
+    "close": "Cerrar la ficha",
+    "sheet": {
+      "peek": "Reducir la ficha",
+      "half": "Ampliar la ficha a media pantalla",
+      "full": "Ampliar la ficha a casi toda la pantalla"
+    }
+  },
+  "loadError": {
+    "message": "No se han podido cargar algunos datos.",
+    "retry": "Reintentar"
   }
 }
