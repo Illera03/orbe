@@ -1359,7 +1359,7 @@
     palette: viridis
   source:
     module: owid
-    name: Our World in Data, a partir de Global Carbon Project (Global Carbon Budget)
+    name: Our World in Data · Global Carbon Project (Global Carbon Budget)
     url: https://ourworldindata.org/grapher/annual-co2-emissions-per-country
   license:
     id: CC-BY-4.0
@@ -1389,7 +1389,7 @@
     palette: viridis
   source:
     module: owid
-    name: Our World in Data, a partir de Global Carbon Project (Global Carbon Budget)
+    name: Our World in Data · Global Carbon Project (Global Carbon Budget)
     url: https://ourworldindata.org/grapher/co2-emissions-per-capita
   license:
     id: CC-BY-4.0
@@ -1420,7 +1420,7 @@
     domain: [0, 100]
   source:
     module: owid
-    name: Our World in Data, a partir de Ember (Yearly Electricity Data)
+    name: Our World in Data · Ember (Yearly Electricity Data)
     url: https://ourworldindata.org/grapher/share-electricity-fossil-fuels
   license:
     id: CC-BY-4.0
@@ -1452,7 +1452,7 @@
     domain: [0, 100]
   source:
     module: owid
-    name: Our World in Data, a partir de Ember (Yearly Electricity Data)
+    name: Our World in Data · Ember (Yearly Electricity Data)
     url: https://ourworldindata.org/grapher/share-electricity-nuclear
   license:
     id: CC-BY-4.0
@@ -1484,7 +1484,7 @@
     domain: [0, 100]
   source:
     module: owid
-    name: Our World in Data, a partir de Ember (Yearly Electricity Data)
+    name: Our World in Data · Ember (Yearly Electricity Data)
     url: https://ourworldindata.org/grapher/share-electricity-renewables
   license:
     id: CC-BY-4.0
@@ -1517,7 +1517,7 @@
     domain: [-2, 2]
   source:
     module: owid
-    name: Our World in Data, a partir de Copernicus Climate Change Service (ERA5)
+    name: Our World in Data · Copernicus Climate Change Service (ERA5)
     url: https://ourworldindata.org/grapher/annual-temperature-anomalies
   license:
     id: CC-BY-4.0
@@ -1547,7 +1547,7 @@
     palette: viridis
   source:
     module: owid
-    name: Our World in Data, a partir de Ember (Yearly Electricity Data)
+    name: Our World in Data · Ember (Yearly Electricity Data)
     url: https://ourworldindata.org/grapher/share-electricity-solar
   license:
     id: CC-BY-4.0
@@ -1578,7 +1578,7 @@
     palette: viridis
   source:
     module: owid
-    name: Our World in Data, a partir de Ember (Yearly Electricity Data)
+    name: Our World in Data · Ember (Yearly Electricity Data)
     url: https://ourworldindata.org/grapher/share-electricity-wind
   license:
     id: CC-BY-4.0
@@ -1609,7 +1609,7 @@
     palette: viridis
   source:
     module: owid
-    name: Our World in Data, a partir de Ember (Yearly Electricity Data)
+    name: Our World in Data · Ember (Yearly Electricity Data)
     url: https://ourworldindata.org/grapher/per-capita-electricity-generation
   license:
     id: CC-BY-4.0
@@ -1640,7 +1640,7 @@
     palette: viridis
   source:
     module: owid
-    name: Our World in Data, a partir de Jones et al. (National contributions to climate change)
+    name: Our World in Data · Jones et al. (National contributions to climate change)
     url: https://ourworldindata.org/grapher/per-capita-ghg-emissions
   license:
     id: CC-BY-4.0
@@ -1670,7 +1670,7 @@
     palette: viridis
   source:
     module: owid
-    name: Our World in Data, a partir de Jones et al. (National contributions to climate change)
+    name: Our World in Data · Jones et al. (National contributions to climate change)
     url: https://ourworldindata.org/grapher/per-capita-methane-emissions
   license:
     id: CC-BY-4.0
