@@ -108,6 +108,7 @@ export function CountrySearch() {
       setQuery('')
     } else {
       markInteraction()
+      // También con el país ya elegido: recentra (el mapa solo vuela solo si cambia la selección; no repite el vuelo).
       flyToBounds(result.entry.bbox)
       setSelectedCountry(result.entry.a3)
       setChosen(result.entry.a3)
@@ -138,6 +139,8 @@ export function CountrySearch() {
         }
         break
       case 'Escape':
+        // preventDefault: este Esc ya hizo algo y no cierra además la ficha de país.
+        if (showList || value || expanded) e.preventDefault()
         if (showList) close()
         else if (value) {
           setChosen(null)

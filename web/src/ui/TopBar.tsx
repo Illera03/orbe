@@ -1,9 +1,10 @@
-import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../state/store'
 import { CountrySearch } from './CountrySearch'
+import { lazyChunk, LazyBoundary } from './LoadError'
 
-const DataTable = lazy(() => import('./DataTable'))
+const DataTable = lazyChunk(() => import('./DataTable'))
 
 interface Option<T extends string> {
   value: T
@@ -100,9 +101,9 @@ export function TopBar() {
         </svg>
       </button>
       {tableOpen && meta && (
-        <Suspense>
+        <LazyBoundary>
           <DataTable meta={meta} onClose={closeTable} />
-        </Suspense>
+        </LazyBoundary>
       )}
       <Toggle
         label={t('topbar.language')}

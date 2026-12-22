@@ -121,5 +121,18 @@
     "noData": "No data",
     "loading": "Loading the table…",
     "error": "The table could not be loaded. Close it and open it again."
+  },
+  "country": {
+    "loading": "Loading country…",
+    "close": "Close the country panel",
+    "sheet": {
+      "peek": "Shrink the country panel",
+      "half": "Expand the country panel to half the screen",
+      "full": "Expand the country panel to almost full screen"
+    }
+  },
+  "loadError": {
+    "message": "Some data could not be loaded.",
+    "retry": "Retry"
   }
 }

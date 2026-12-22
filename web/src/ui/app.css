@@ -1206,3 +1206,211 @@ body {
     bottom: calc(var(--space-12) + var(--dock, 0px) + var(--size-control-touch) + var(--space-2));
   }
 }
+
+/*
+ * Ficha de país (INT-10). Escritorio: panel derecho de --layout-side-panel bajo la barra y sobre la atribución, que
+ * sustituye a la clasificación mientras está abierto (D53); la leyenda se estrecha para no meterse debajo.
+ */
+.country {
+  position: fixed;
+  z-index: 6;
+  top: calc(var(--space-12) + var(--space-4));
+  right: var(--space-3);
+  bottom: var(--space-8);
+  box-sizing: border-box;
+  width: var(--layout-side-panel);
+  display: flex;
+  flex-direction: column;
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--font-size-sm) / var(--font-line-base) var(--font-sans);
+}
+
+.stage:has(~ .country) .ranking {
+  display: none;
+}
+
+.stage:has(~ .country) .dock {
+  --dock-right: calc(var(--layout-side-panel) + var(--space-3) * 2);
+}
+
+.country__handle {
+  display: none;
+}
+
+.country__header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-3) var(--space-3) var(--space-4);
+}
+
+.country__flag {
+  flex: none;
+  width: var(--space-12);
+  height: auto;
+  border: var(--border-width) solid var(--color-panel-border);
+  border-radius: var(--radius-sm);
+}
+
+.country__names {
+  flex: 1;
+  min-width: 0;
+}
+
+.country__name {
+  margin: 0;
+  font: var(--font-weight-strong) var(--font-size-lg) / var(--font-line-tight) var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+.country__local {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+}
+
+.country__close,
+.country__handle {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.country__close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--size-control);
+  height: var(--size-control);
+  border-radius: var(--radius-pill);
+}
+
+@media (hover: hover) {
+  .country__close:hover,
+  .country__handle:hover {
+    background: var(--color-panel-border);
+  }
+}
+
+/* El encabezado recibe el foco al abrir (tabindex -1) pero no es un control: sin contorno, como un salto de página. */
+.country__name:focus {
+  outline: none;
+}
+
+.country__close:focus-visible,
+.country__handle:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
+.country__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+/*
+ * Móvil o táctil: hoja inferior sobre la atribución (D31), con tres altos (--layout-sheet-*) y nunca por encima de
+ * la barra (lo enfocable de esta no queda tapado, WCAG 2.4.11). Oculta catálogo, ficha de fuente, leyenda y clasificación.
+ */
+@media (max-width: 640px), (pointer: coarse) {
+  .country {
+    top: auto;
+    left: var(--space-2);
+    right: var(--space-2);
+    bottom: var(--space-12);
+    width: auto;
+    height: var(--layout-sheet-half);
+    max-height: calc(100dvh - var(--space-12) * 2 - var(--space-4));
+    transition: height var(--motion-base) var(--motion-easing);
+  }
+
+  .country[data-snap='peek'] {
+    height: var(--layout-sheet-peek);
+  }
+
+  .country[data-snap='full'] {
+    height: var(--layout-sheet-full);
+  }
+
+  .country[data-dragging] {
+    transition: none;
+  }
+
+  .stage:has(~ .country) .sidebar,
+  .stage:has(~ .country) .dock {
+    display: none;
+  }
+
+  .country__handle {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: var(--size-control-touch);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    cursor: grab;
+    /* El arrastre vertical es de la hoja, no del desplazamiento de la página. */
+    touch-action: none;
+  }
+
+  .country__grip {
+    width: var(--space-12);
+    height: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--color-control-border);
+  }
+
+  .country__header {
+    padding-top: 0;
+  }
+
+  .country__close {
+    width: var(--size-control-touch);
+    height: var(--size-control-touch);
+  }
+}
+
+/* Aviso global de error de carga (LoadError): arriba en el centro, bajo la barra y sobre los paneles. */
+.load-error {
+  position: fixed;
+  z-index: 9;
+  top: calc(var(--space-12) + var(--space-4));
+  left: 50%;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: calc(100% - var(--space-4) * 2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--font-size-sm) / var(--font-line-base) var(--font-sans);
+}
+
+.load-error__retry {
+  flex: none;
+  min-height: var(--size-control);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-control-active-text);
+  font: inherit;
+  font-weight: var(--font-weight-strong);
+  cursor: pointer;
+}
+
+.load-error__retry:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  .load-error__retry {
+    min-height: var(--size-control-touch);
+  }
+}

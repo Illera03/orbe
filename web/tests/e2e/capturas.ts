@@ -59,6 +59,9 @@ for (const { vista, tema, plano } of casos) {
         await page.getByRole('region', { name: es.ranking.title }).getByRole('button', { name: new RegExp(`: ${brasil} ?, `) }).click()
         const longitud = async () => Number((await page.locator('#map[data-idle]').getAttribute('data-camera'))!.split(',')[0])
         await expect.poll(longitud, { timeout: 30_000 }).toBeLessThan(-40)
+        // Elegir el país abre su ficha en lugar de la clasificación: se cierra para volver a esta.
+        await page.getByRole('complementary').waitFor()
+        await page.keyboard.press('Escape')
         const mapa = (await page.locator('#map').boundingBox())!
         await page.mouse.move(mapa.x + mapa.width / 2, mapa.y + mapa.height / 2)
         await page.locator('.tooltip').waitFor()
@@ -81,14 +84,21 @@ for (const { vista, tema, plano } of casos) {
       await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
       await quieta()
       await page.screenshot({ path: `capturas/${nombre}-corte.png`, fullPage: true })
-      if (!vista.isMobile) return
-      // Móvil: ficha desplegada con «Fuente» y, aparte, la hoja del catálogo abierta (que oculta la ficha).
-      await page.getByRole('button', { name: es.source.source, exact: true }).click()
+      if (vista.isMobile) {
+        // Móvil: ficha desplegada con «Fuente» y, aparte, la hoja del catálogo abierta (que oculta la ficha).
+        await page.getByRole('button', { name: es.source.source, exact: true }).click()
+        await quieta()
+        await page.screenshot({ path: `capturas/${nombre}-fuente.png`, fullPage: true })
+        await page.getByRole('button', { name: es.catalog.title }).click()
+        await quieta()
+        await page.screenshot({ path: `capturas/${nombre}-hoja.png`, fullPage: true })
+      }
+      // Ficha de país (INT-10): panel a la derecha en escritorio; hoja inferior a media altura en móvil.
+      await page.goto('./?indicador=esperanza-vida&pais=ESP')
+      await page.getByRole('complementary').locator('img').waitFor()
+      await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
       await quieta()
-      await page.screenshot({ path: `capturas/${nombre}-fuente.png`, fullPage: true })
-      await page.getByRole('button', { name: es.catalog.title }).click()
-      await quieta()
-      await page.screenshot({ path: `capturas/${nombre}-hoja.png`, fullPage: true })
+      await page.screenshot({ path: `capturas/${nombre}-ficha.png`, fullPage: true })
     })
   })
 }

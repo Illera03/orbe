@@ -50,7 +50,7 @@ async function load() {
   const { useAppStore } = await import('../src/state/store')
   const sync = await import('../src/state/urlSync')
   const stop = sync.startUrlSync()
-  return { store: useAppStore, commitYear: sync.commitYear, stop }
+  return { store: useAppStore, commitYear: sync.commitYear, withoutHistory: sync.withoutHistory, stop }
 }
 
 let stop = () => {}
@@ -96,6 +96,21 @@ describe('urlSync', () => {
     b.back()
     expect(app.store.getState().selectedCountry).toBeNull()
     expect(b.entries).toHaveLength(4)
+  })
+
+  it('withoutHistory: quitar un país inexistente reescribe la entrada y «atrás» sale de verdad', async () => {
+    const b = fakeBrowser('/orbe/?idioma=es')
+    const app = await load()
+    stop = app.stop
+    const { initIndicator } = await import('../src/state/store')
+    await initIndicator()
+    b.push('/orbe/?pais=XXX&idioma=es')
+    expect(app.store.getState().selectedCountry).toBe('XXX')
+    app.withoutHistory(() => app.store.getState().setSelectedCountry(null))
+    expect(b.entries).toEqual(['/orbe/?idioma=es', '/orbe/?idioma=es'])
+    // Lo siguiente vuelve a crear entradas.
+    app.store.getState().setSelectedCountry('ESP')
+    expect(b.entries).toHaveLength(3)
   })
 
   it('arrastrar el año deja una sola entrada; la cámara solo reescribe la actual', async () => {

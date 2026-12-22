@@ -5,6 +5,7 @@ import type { ColorScale } from '../map/colorScale'
 import { loadIndicator, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import { commitYear } from '../state/urlSync'
+import { MOBILE } from './catalog'
 import { legendGradient, legendLabels } from './legend'
 import { nextSpeed, play, startYear, stepMs, type Speed } from './playback'
 
@@ -29,6 +30,9 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
   const language = useAppStore((s) => s.language)
   const year = useAppStore((s) => s.year) ?? meta.latestYear
   const setYear = useAppStore((s) => s.setYear)
+  const loadAttempt = useAppStore((s) => s.loadAttempt)
+  const reportLoadError = useAppStore((s) => s.reportLoadError)
+  const resolveLoadError = useAppStore((s) => s.resolveLoadError)
   const [scale, setScale] = useState<ColorScale | null>(null)
   const slider = useRef<HTMLInputElement>(null)
   const setMode = useAppStore((s) => s.setMode)
@@ -86,6 +90,15 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     }
   }, [playing, speed, meta, pause, halt])
 
+  // En móvil la ficha oculta el dock: si se abre durante la reproducción, se pausa (si no, no habría cómo pararla,
+  // WCAG 2.2.2). En escritorio el dock sigue a la vista y la reproducción continúa.
+  useEffect(() => {
+    if (!playing) return
+    return useAppStore.subscribe((s, prev) => {
+      if (s.selectedCountry && s.selectedCountry !== prev.selectedCountry && globalThis.matchMedia?.(MOBILE).matches) pause()
+    })
+  }, [playing, pause])
+
   // Espacio pausa y reanuda desde cualquier control del tiempo (en el botón evita además su clic nativo).
   const onTimeKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== ' ') return
@@ -105,14 +118,18 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     let live = true
     // Los mismos módulos y datos que la coropleta: llegan de la caché, sin otra descarga.
     Promise.all([loadIndicator(meta), import('../map/colorScale')]).then(
-      ([data, lib]) => live && setScale(lib.colorScaleFor(meta, data)),
-      // shortcut: sin datos no hay leyenda; el aviso de error de carga, cuando la interfaz tenga uno global.
-      (error: unknown) => console.error(error),
+      ([data, lib]) => {
+        if (!live) return
+        setScale(lib.colorScaleFor(meta, data))
+        resolveLoadError('indicator')
+      },
+      // Sin datos no hay leyenda: lo dice el aviso global, con su «Reintentar» (loadAttempt).
+      () => live && reportLoadError('indicator'),
     )
     return () => {
       live = false
     }
-  }, [meta])
+  }, [meta, loadAttempt, reportLoadError, resolveLoadError])
 
   const labels = scale ? legendLabels(scale, language, meta.decimals) : []
 
