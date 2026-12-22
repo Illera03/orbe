@@ -3,7 +3,7 @@ import type { StyleSpecification } from 'maplibre-gl'
 import * as chromatic from 'd3-scale-chromatic'
 import { cssVars, DATA_SCALES, mapType, shared, themeCss, themes, type ThemeName } from '../src/theme/tokens'
 import { expression, latest, type StylePropertySpecification } from '@maplibre/maplibre-gl-style-spec'
-import { countrySelectedLineWidth, GLOBENESS_STATE, SUBNATIONAL_MIN_ZOOM, themeMapStyle, themeSky } from '../src/theme/map'
+import { countrySelectedHaloLineWidth, countrySelectedLineWidth, GLOBENESS_STATE, SUBNATIONAL_MIN_ZOOM, themeMapStyle, themeSky } from '../src/theme/map'
 
 const names: ThemeName[] = ['dark', 'light']
 
@@ -61,7 +61,6 @@ describe('tokens de tema', () => {
     const land = rgb(m.land)
     expect(contrast(rgb(m.label), land)).toBeGreaterThanOrEqual(4.5)
     expect(contrast(rgb(m.labelWater), rgb(m.ocean))).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(rgb(m.countrySelected), land)).toBeGreaterThanOrEqual(3)
     // El contorno de país distingue los colores de datos que no llegan a 3:1 con la tierra (WCAG 1.4.11).
     expect(contrast(rgb(m.countryBorder, land), land)).toBeGreaterThanOrEqual(3)
   })
@@ -227,9 +226,25 @@ describe('tokens de tema', () => {
     expect(s.worldMedianDash).not.toBe(s.regionMedianDash)
   })
 
-  it.each(names)('línea de selección de país ≥ 3:1 con tierra y océano y distinta del contorno y del hover en %s', (n) => {
+  // DIS-8: la selección es una línea sobre un halo. Contra cada fondo (tierra, océano y 11 puntos de cada escala de datos)
+  // la línea o el halo dan ≥ 3:1, y la línea se separa del halo ≥ 3:1, así que el par se ve sobre cualquier relleno.
+  it.each(names)('selección de país (línea + halo) ≥ 3:1 con tierra, océano y todo el recorrido de las escalas en %s', (n) => {
     const m = themes[n].map
-    for (const bg of [m.land, m.ocean]) expect(contrast(rgb(m.countrySelected), rgb(bg))).toBeGreaterThanOrEqual(3)
+    const sel = rgb(m.countrySelected)
+    const halo = rgb(m.countrySelectedHalo)
+    expect(contrast(sel, halo)).toBeGreaterThanOrEqual(3)
+    const scale = (s: { scheme: string; range: readonly number[] }) => Array.from({ length: 11 }, (_, i) =>
+      (chromatic as unknown as Record<string, (t: number) => string>)[`interpolate${s.scheme}`](s.range[0] + ((s.range[1] - s.range[0]) * i) / 10))
+    const fondos = [m.land, m.ocean, ...scale(DATA_SCALES.sequential), ...scale(DATA_SCALES.diverging)]
+    for (const bg of fondos) expect(Math.max(contrast(sel, rgb(bg)), contrast(halo, rgb(bg))), bg).toBeGreaterThanOrEqual(3)
+    // El halo asoma 1,5 px por lado en cada zoom.
+    expect(countrySelectedHaloLineWidth).toEqual(['interpolate', ['linear'], ['zoom'],
+      ...mapType.countrySelectedWidth.flatMap(([z, px]) => [z, px + 2 * mapType.countrySelectedHaloWidth])])
+    expect(mapType.countrySelectedHaloWidth).toBeGreaterThanOrEqual(1)
+  })
+
+  it.each(names)('línea de selección de país distinta del contorno y del hover y más gruesa en %s', (n) => {
+    const m = themes[n].map
     expect(m.countrySelected).not.toBe(m.countryHover)
     expect(m.countrySelected).not.toBe(m.countryBorder)
     // Al menos el doble de grosor que la línea de países en cada parada de zoom.

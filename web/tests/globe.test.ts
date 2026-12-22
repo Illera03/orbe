@@ -43,9 +43,10 @@ describe('globeStyle', () => {
   const style = globeStyle(base, 'dark', 'pmtiles://x', 'globe', 'es')
 
   it('añade los países bajo las etiquetas, con el borde del tema', () => {
-    expect(style.layers.map((l) => l.id)).toEqual(['bg', 'countries-nodata', 'countries-fill', 'countries-line', 'countries-selected', 'place', 'shield'])
+    expect(style.layers.map((l) => l.id)).toEqual(['bg', 'countries-nodata', 'countries-fill', 'countries-line', 'countries-selected-halo', 'countries-selected', 'place', 'shield'])
     expect(style.layers[3]).toMatchObject({ paint: { 'line-color': mapColors('dark').countryBorder } })
-    expect(style.layers[4]).toMatchObject({ paint: { 'line-color': mapColors('dark').countrySelected } })
+    expect(style.layers[4]).toMatchObject({ layout: { 'line-join': 'round' }, paint: { 'line-color': mapColors('dark').countrySelectedHalo } })
+    expect(style.layers[5]).toMatchObject({ layout: { 'line-join': 'round' }, paint: { 'line-color': mapColors('dark').countrySelected } })
     expect(style.sources.countries).toMatchObject({ type: 'vector', url: 'pmtiles://x', promoteId: 'ISO_A3' })
   })
 
@@ -53,7 +54,7 @@ describe('globeStyle', () => {
     const line = (id: string, src: string) => ({ id, type: 'line', source: 'openmaptiles', 'source-layer': src }) as const
     const dark = { ...base, layers: [base.layers[0], base.layers[2], line('road', 'transportation'), line('border', 'boundary'), base.layers[1]] }
     const ids = globeStyle(dark, 'dark', 'pmtiles://x', 'globe', 'es').layers.map((l) => l.id)
-    expect(ids).toEqual(['bg', 'shield', 'road', 'countries-nodata', 'countries-fill', 'countries-line', 'countries-selected', 'border', 'place'])
+    expect(ids).toEqual(['bg', 'shield', 'road', 'countries-nodata', 'countries-fill', 'countries-line', 'countries-selected-halo', 'countries-selected', 'border', 'place'])
   })
 
   it('globo, atribución completa de OSM y sin cámara que mueva el mapa al cambiar de tema', () => {
@@ -70,7 +71,7 @@ describe('etiquetas', () => {
   it('los nombres van en el idioma del estado global, con la transliteración latina y el local de respaldo', () => {
     expect(style.state?.[LANGUAGE_STATE]).toEqual({ default: 'en' })
     expect(style.state?.[PROJECTION_STATE]).toEqual({ default: 'globe' })
-    expect(style.layers[5]).toMatchObject({
+    expect(style.layers[6]).toMatchObject({
       layout: {
         'text-field': [
           'coalesce',
@@ -91,7 +92,7 @@ describe('etiquetas', () => {
   })
 
   it('las referencias de carretera no cambian', () => {
-    expect(style.layers[6]).toEqual(base.layers[2])
+    expect(style.layers[7]).toEqual(base.layers[2])
   })
 })
 
