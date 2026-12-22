@@ -96,7 +96,8 @@ test.describe('buscador en móvil (320 px)', () => {
     await page.keyboard.press('Enter')
 
     await expect(caja).toBeHidden()
-    await expect(boton).toBeFocused()
+    // Elegir un país abre su ficha, que se lleva el foco a su encabezado.
+    await expect(page.getByRole('complementary').getByRole('heading', { level: 2 })).toBeFocused()
     await expect.poll(() => longitud(page), { timeout: 30_000 }).toBeLessThan(-80)
     expect(await longitud(page)).toBeGreaterThan(-140)
   })

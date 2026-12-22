@@ -13,6 +13,9 @@ export function useIndicatorValues() {
   const language = useAppStore((s) => s.language)
   const year = useAppStore((s) => s.year)
   const meta = useAppStore((s) => s.catalog?.indicators.find((i) => i.id === s.indicatorId))
+  const loadAttempt = useAppStore((s) => s.loadAttempt)
+  const reportLoadError = useAppStore((s) => s.reportLoadError)
+  const resolveLoadError = useAppStore((s) => s.resolveLoadError)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
 
@@ -21,13 +24,21 @@ export function useIndicatorValues() {
     let live = true
     // valuesForYear vive con d3-scale (≈ 17 KB): se importa bajo demanda, fuera del JS inicial.
     Promise.all([loadIndicator(meta), import('../map/colorScale'), loadCountries()]).then(
-      ([data, lib, countries]) => live && setLoaded({ id: meta.id, data, lib, countries }),
-      () => live && setFailed(meta.id),
+      ([data, lib, countries]) => {
+        if (!live) return
+        setLoaded({ id: meta.id, data, lib, countries })
+        resolveLoadError('values')
+      },
+      () => {
+        if (!live) return
+        setFailed(meta.id)
+        reportLoadError('values')
+      },
     )
     return () => {
       live = false
     }
-  }, [meta])
+  }, [meta, loadAttempt, reportLoadError, resolveLoadError])
 
   const ready = meta && loaded?.id === meta.id ? loaded : null
   const values = useMemo(() => (ready && year != null ? ready.lib.valuesForYear(ready.data, year) : null), [ready, year])

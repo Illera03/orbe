@@ -18,7 +18,7 @@ export interface AppState {
   year: number | null
   /** País bajo el puntero (ISO alfa-3). */
   hoveredCountry: string | null
-  /** País elegido (ISO alfa-3) en el buscador, la clasificación o la URL; la ficha lo mostrará (INT-10). */
+  /** País elegido (ISO alfa-3) en el buscador, la clasificación o la URL; lo muestra la ficha (CountrySheet). */
   selectedCountry: string | null
   mode: Mode
   /**
@@ -41,7 +41,20 @@ export interface AppState {
   setSelectedCountry: (a3: string | null) => void
   setMode: (mode: Mode) => void
   setCamera: (camera: Camera | null) => void
+  /**
+   * Descargas que han fallado (`indicator` del Dock, `values` de tooltip y clasificación, que incluye
+   * `countries.json`, `facts` de la ficha o `chunk`, un módulo de `lazy()`): si hay alguna, el aviso global
+   * (LoadError) ofrece reintentar. Cada una se quita cuando su descarga vuelve a ir bien.
+   */
+  loadErrors: LoadErrorKind[]
+  /** Sube con cada «Reintentar»: quien descarga datos lo pone en las dependencias de su efecto. */
+  loadAttempt: number
+  reportLoadError: (kind: LoadErrorKind) => void
+  resolveLoadError: (kind: LoadErrorKind) => void
+  retryLoad: () => void
 }
+
+export type LoadErrorKind = 'indicator' | 'values' | 'facts' | 'chunk'
 
 export const THEME_KEY = 'orbe.theme'
 export const LANGUAGE_KEY = 'orbe.language'
@@ -120,6 +133,12 @@ export const useAppStore = create<AppState>()((set, get) => ({
   setSelectedCountry: (selectedCountry) => set({ selectedCountry }),
   setMode: (mode) => set({ mode }),
   setCamera: (camera) => set({ camera }),
+  loadErrors: [],
+  loadAttempt: 0,
+  reportLoadError: (kind) => set((s) => (s.loadErrors.includes(kind) ? s : { loadErrors: [...s.loadErrors, kind] })),
+  resolveLoadError: (kind) =>
+    set((s) => (s.loadErrors.includes(kind) ? { loadErrors: s.loadErrors.filter((k) => k !== kind) } : s)),
+  retryLoad: () => set((s) => ({ loadErrors: [], loadAttempt: s.loadAttempt + 1 })),
 }))
 
 /** Indicador y año de la URL según el catálogo: desconocido, sin indicador; sin año, el `latestYear`. */

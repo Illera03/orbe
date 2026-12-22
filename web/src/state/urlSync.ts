@@ -9,6 +9,20 @@ const here = () => `${location.pathname}${location.search}${location.hash}`
 /** URL de la entrada actual sin los años provisionales del deslizador; `commitYear` la usa para dejar una sola entrada. */
 let committed = ''
 let applying = false
+let replacing = false
+
+/**
+ * Aplica `change` reescribiendo la entrada actual en vez de crear otra: para correcciones que no son una navegación,
+ * como quitar un `pais` que no existe (si no, «atrás» volvería a él y se apilaría otra vez).
+ */
+export function withoutHistory(change: () => void): void {
+  replacing = true
+  try {
+    change()
+  } finally {
+    replacing = false
+  }
+}
 
 function urlOf(s: AppState): string {
   const meta = s.catalog?.indicators.find((i) => i.id === s.indicatorId)
@@ -49,7 +63,7 @@ export function startUrlSync(): () => void {
   const unsubscribe = useAppStore.subscribe((s, prev) => {
     if (!s.catalog || applying) return
     const url = urlOf(s)
-    if (prev.catalog && DISCRETE.some((k) => s[k] !== prev[k])) {
+    if (prev.catalog && !replacing && DISCRETE.some((k) => s[k] !== prev[k])) {
       if (url !== here()) history.pushState(null, '', url)
       committed = url
       return

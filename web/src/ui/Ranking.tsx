@@ -21,7 +21,7 @@ const NEXT: Record<string, (i: number, n: number) => number> = {
  * y se cuentan al pie. Nada sin indicador.
  * Escritorio: panel derecho plegable, abierto al empezar desde 1024 px. Móvil: botón de 44 px al final de la fila inferior que abre
  * una hoja. Las filas son botones con tabulación itinerante (una sola parada de Tab; flechas, Inicio y Fin) y al
- * pulsarlas la cámara vuela al país. Se resalta la fila del país bajo el puntero.
+ * pulsarlas la cámara vuela al país y se abre su ficha. Se resalta la fila del país bajo el puntero.
  */
 export function Ranking() {
   const { t } = useTranslation()
@@ -67,6 +67,7 @@ export function Ranking() {
   const choose = (row: RankedCountry) => {
     markInteraction()
     // Primero la selección (entrada nueva del historial): sin animación, el vuelo publica la cámara al instante.
+    // Vuela también con el país ya elegido: recentra (el mapa solo vuela solo si cambia la selección; no repite el vuelo).
     setSelectedCountry(row.a3)
     flyToBounds(row.bbox)
     if (globalThis.matchMedia?.(MOBILE).matches) collapse()
@@ -88,7 +89,11 @@ export function Ranking() {
       className="ranking panel"
       aria-labelledby="ranking-title"
       data-open={open || undefined}
-      onKeyDown={(e) => e.key === 'Escape' && open && collapse()}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !open) return
+        e.preventDefault() // un Esc cierra una sola cosa (la ficha de país escucha en document)
+        collapse()
+      }}
     >
       <h2 id="ranking-title" className="ranking__heading">
         <button

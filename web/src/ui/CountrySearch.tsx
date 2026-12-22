@@ -109,6 +109,7 @@ export function CountrySearch() {
     } else {
       markInteraction()
       // Primero la selección (entrada nueva del historial): sin animación, el vuelo publica la cámara al instante.
+      // Vuela también con el país ya elegido: recentra (el mapa solo vuela solo si cambia la selección; no repite el vuelo).
       setSelectedCountry(result.entry.a3)
       flyToBounds(result.entry.bbox)
       setChosen(result.entry.a3)
@@ -139,6 +140,8 @@ export function CountrySearch() {
         }
         break
       case 'Escape':
+        // preventDefault: este Esc ya hizo algo y no cierra además la ficha de país.
+        if (showList || value || expanded) e.preventDefault()
         if (showList) close()
         else if (value) {
           setChosen(null)
