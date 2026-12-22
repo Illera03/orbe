@@ -78,8 +78,7 @@
   "catalog": {
     "title": "Indicadores",
     "loading": "Cargando indicadores…",
-    "error": "No se ha podido cargar el catálogo de indicadores.",
-    "retry": "Reintentar"
+    "error": "No se ha podido cargar el catálogo de indicadores."
   },
   "source": {
     "source": "Fuente",
@@ -109,7 +108,6 @@
   "dock": {
     "title": "Leyenda y año",
     "year": "Año",
-    "noData": "Sin dato",
     "play": "Reproducir",
     "speed": "Velocidad {{speed}}",
     "pausedAt": "En pausa: {{year}}"
@@ -120,7 +118,6 @@
     "caption": "{{name}}, {{year}} ({{unit}})",
     "country": "País",
     "value": "Valor",
-    "noData": "Sin dato",
     "loading": "Cargando la tabla…",
     "error": "No se ha podido cargar la tabla. Ciérrala y vuelve a abrirla."
   },

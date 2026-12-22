@@ -52,7 +52,7 @@
   },
   "search": {
     "label": "Search for a country or an indicator",
-    "placeholder": "Search country or indicator…",
+    "placeholder": "Find a country or indicator…",
     "open": "Search for a country or an indicator",
     "close": "Close search",
     "results_one": "{{count}} result; use the arrow keys to choose",
@@ -78,8 +78,7 @@
   "catalog": {
     "title": "Indicators",
     "loading": "Loading indicators…",
-    "error": "The indicator catalogue could not be loaded.",
-    "retry": "Try again"
+    "error": "The indicator catalogue could not be loaded."
   },
   "source": {
     "source": "Source",
@@ -101,15 +100,14 @@
     "title": "Ranking",
     "caption": "{{year}} · {{unit}}",
     "rank": "Rank",
-    "missing_one": "{{count}} country without data this year",
-    "missing_other": "{{count}} countries without data this year",
+    "missing_one": "{{count}} country with no data for this year",
+    "missing_other": "{{count}} countries with no data for this year",
     "loading": "Loading ranking…",
     "error": "The ranking could not be loaded."
   },
   "dock": {
     "title": "Legend and year",
     "year": "Year",
-    "noData": "No data",
     "play": "Play",
     "speed": "Speed {{speed}}",
     "pausedAt": "Paused at {{year}}"
@@ -120,7 +118,6 @@
     "caption": "{{name}}, {{year}} ({{unit}})",
     "country": "Country",
     "value": "Value",
-    "noData": "No data",
     "loading": "Loading the table…",
     "error": "The table could not be loaded. Close it and open it again."
   },
@@ -137,7 +134,7 @@
       "noDataIn": "No data in {{year}}",
       "world": "{{ordinal}} of {{total}} worldwide",
       "region": "{{ordinal}} of {{total}} in {{region}}",
-      "noRegion": "No region assigned: no regional comparison.",
+      "noRegion": "No region assigned, so there is no regional comparison.",
       "ordinal_ordinal_one": "{{count}}st",
       "ordinal_ordinal_two": "{{count}}nd",
       "ordinal_ordinal_few": "{{count}}rd",
@@ -166,12 +163,12 @@
   },
   "loadError": {
     "message": "Some data could not be loaded.",
-    "retry": "Retry"
+    "retry": "Try again"
   },
   "regions": {
-    "EAS": "East Asia & Pacific",
+    "EAS": "East Asia & the Pacific",
     "ECS": "Europe & Central Asia",
-    "LCN": "Latin America & Caribbean",
+    "LCN": "Latin America & the Caribbean",
     "MEA": "Middle East, North Africa, Afghanistan & Pakistan",
     "NAC": "North America",
     "SAS": "South Asia",

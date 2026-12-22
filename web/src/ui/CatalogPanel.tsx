@@ -81,7 +81,7 @@ export function CatalogPanel() {
           <p className="catalog__status" role="alert">
             {t('catalog.error')}{' '}
             <button type="button" className="catalog__retry" onClick={load}>
-              {t('catalog.retry')}
+              {t('loadError.retry')}
             </button>
           </p>
         ) : !catalog ? (

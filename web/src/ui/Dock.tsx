@@ -167,7 +167,7 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
         )}
         <span className="legend__nodata">
           <span className="legend__swatch" aria-hidden="true" />
-          {t('dock.noData')}
+          {t('values.noData')}
         </span>
       </div>
       <div className="year" onKeyDown={onTimeKeyDown}>
