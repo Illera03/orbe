@@ -700,6 +700,44 @@ body {
   height: var(--size-control);
 }
 
+/* Reproducir/pausar y velocidad (INT-14): pastilla con el contorno de los controles; 44 px en táctil. */
+.year__button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-control);
+  height: var(--size-control);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--font-size-sm) / var(--font-line-tight) var(--font-sans);
+  font-variant-numeric: var(--font-numeric-table);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.year__button svg {
+  fill: currentcolor;
+}
+
+.year__button[aria-pressed='true'] {
+  background: var(--color-control-active-bg);
+  color: var(--color-control-active-text);
+}
+
+.year__button:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
+/* Ancho fijo: no salta al pasar de «1×» a «0,5×». */
+.year__speed {
+  min-width: calc(var(--size-control) + var(--space-3));
+}
+
 .year__value {
   font: var(--font-weight-strong) var(--font-size-md) / var(--font-line-tight) var(--font-display);
   font-variant-numeric: var(--font-numeric-table);
@@ -750,7 +788,17 @@ body {
   }
 
   .year {
+    gap: var(--space-2);
     height: var(--size-control-touch);
+  }
+
+  .year__button {
+    min-width: var(--size-control-touch);
+    height: var(--size-control-touch);
+  }
+
+  .year__speed {
+    min-width: calc(var(--size-control-touch) + var(--space-2));
   }
 }
 
