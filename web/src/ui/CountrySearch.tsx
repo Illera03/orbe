@@ -1,7 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { flyToBounds } from '../map/globe'
 import { useAppStore } from '../state/store'
 import {
   buildIndex,
@@ -108,7 +107,6 @@ export function CountrySearch() {
       setQuery('')
     } else {
       markInteraction()
-      flyToBounds(result.entry.bbox)
       setSelectedCountry(result.entry.a3)
       setChosen(result.entry.a3)
       setQuery(result.entry.name)

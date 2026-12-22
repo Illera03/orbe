@@ -1246,7 +1246,11 @@ body {
   }
 }
 
-.country__name:focus-visible,
+/* El encabezado recibe el foco al abrir (tabindex -1) pero no es un control: sin contorno, como un salto de página. */
+.country__name:focus {
+  outline: none;
+}
+
 .country__close:focus-visible,
 .country__handle:focus-visible {
   outline: var(--focus-width) solid var(--color-focus);

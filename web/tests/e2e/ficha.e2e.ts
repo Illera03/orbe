@@ -14,6 +14,26 @@ async function sinErroresAxe(page: Page) {
 
 const ficha = (page: Page, nombre: RegExp) => page.getByRole('complementary', { name: nombre })
 
+/**
+ * Pulsa el mapa en `punto` hasta que haya país y, tras el vuelo, pulsa el centro del hueco libre (`libre`): si el país
+ * quedó encuadrado fuera del panel o por encima de la hoja, ahí sigue estando el mismo país.
+ */
+async function elegirEnMapa(page: Page, pulsar: (x: number, y: number) => Promise<void>, libre: { x: number; y: number }) {
+  await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
+  const m = (await page.locator('#map').boundingBox())!
+  await pulsar(m.x + m.width / 2, m.y + m.height / 2)
+  await expect(page.locator('#map')).toHaveAttribute('data-selected', /^[A-Z]{3}$/)
+  const a3 = (await page.locator('#map').getAttribute('data-selected'))!
+  await expect(page.getByRole('complementary')).toBeVisible()
+  await expect(page).toHaveURL(new RegExp(`pais=${a3}`))
+  await expect.poll(async () => Number((await page.locator('#map[data-idle]').getAttribute('data-camera'))!.split(',')[2]), {
+    timeout: 30_000,
+  }).toBeGreaterThan(2.5)
+  await pulsar(libre.x, libre.y)
+  await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
+  await expect(page.locator('#map')).toHaveAttribute('data-selected', a3)
+}
+
 test.describe('ficha de país en escritorio', () => {
   test.use({ viewport: { width: 1280, height: 800 }, locale: 'es-ES' })
 
@@ -32,6 +52,12 @@ test.describe('ficha de país en escritorio', () => {
     await expect(panel).toHaveCount(0)
     await expect(page).not.toHaveURL(/pais=/)
     await expect(page.getByRole('region', { name: es.ranking.title })).toBeVisible()
+  })
+
+  test('un clic en el mapa la abre y el país queda encuadrado fuera del panel', async ({ page }) => {
+    await page.goto('./?idioma=es')
+    // Relleno simétrico del encuadre (countryPadding): el centro libre es el del lienzo en x; en y, entre barra y pie.
+    await elegirEnMapa(page, (x, y) => page.mouse.click(x, y), { x: 640, y: (88 + 800 - 32) / 2 })
   })
 
   test('el buscador la abre y el botón de cerrar devuelve el foco', async ({ page }) => {
@@ -64,6 +90,13 @@ test.describe('ficha de país en escritorio', () => {
 
 test.describe('ficha de país en móvil', () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'es-ES' })
+
+  test('un toque en el mapa la abre y el país queda por encima de la hoja', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'Playwright no emula isMobile en WebKit de escritorio')
+    await page.goto('./?idioma=es')
+    // Hueco libre: entre la barra (88 px) y la hoja a media altura más su margen (406 + 16 px).
+    await elegirEnMapa(page, (x, y) => page.touchscreen.tap(x, y), { x: 375 / 2, y: (88 + 812 - 406 - 16) / 2 })
+  })
 
   test('hoja inferior con asa de tres posiciones por botón y teclado', async ({ page }) => {
     await page.goto('./?pais=ESP&idioma=es&indicador=esperanza-vida')

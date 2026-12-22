@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { flyToBounds } from '../map/globe'
 import { useAppStore } from '../state/store'
 import { MOBILE } from './catalog'
 import { numberFormat, rankCountries, type RankedCountry } from './rankingOrder'
@@ -21,7 +20,7 @@ const NEXT: Record<string, (i: number, n: number) => number> = {
  * y se cuentan al pie. Nada sin indicador.
  * Escritorio: panel derecho plegable, abierto al empezar desde 1024 px. Móvil: botón de 44 px al final de la fila inferior que abre
  * una hoja. Las filas son botones con tabulación itinerante (una sola parada de Tab; flechas, Inicio y Fin) y al
- * pulsarlas la cámara vuela al país. Se resalta la fila del país bajo el puntero.
+ * pulsarlas se selecciona el país (el mapa vuela a él y se abre su ficha). Se resalta la fila del país bajo el puntero.
  */
 export function Ranking() {
   const { t } = useTranslation()
@@ -66,7 +65,6 @@ export function Ranking() {
   // En móvil la hoja se cierra para ver el vuelo; en escritorio el panel sigue abierto.
   const choose = (row: RankedCountry) => {
     markInteraction()
-    flyToBounds(row.bbox)
     setSelectedCountry(row.a3)
     if (globalThis.matchMedia?.(MOBILE).matches) collapse()
   }
