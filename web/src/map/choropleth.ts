@@ -222,7 +222,9 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   const onMissing = (e: { id: string }) => addPattern(e.id)
   map.on('styleimagemissing', onMissing)
   const unsubscribe = useAppStore.subscribe((s, prev) => {
-    if (s.indicatorId !== prev.indicatorId || s.year !== prev.year || s.catalog !== prev.catalog) void update()
+    // «Reintentar» (`loadAttempt`) vuelve a pedir los datos si fallaron; si ya están pintados, `update` no hace nada.
+    const changed = s.indicatorId !== prev.indicatorId || s.year !== prev.year || s.catalog !== prev.catalog
+    if (changed || s.loadAttempt !== prev.loadAttempt) void update()
   })
   void update()
   return () => {
