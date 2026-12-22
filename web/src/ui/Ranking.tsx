@@ -66,8 +66,9 @@ export function Ranking() {
   // En móvil la hoja se cierra para ver el vuelo; en escritorio el panel sigue abierto.
   const choose = (row: RankedCountry) => {
     markInteraction()
-    flyToBounds(row.bbox)
+    // Primero la selección (entrada nueva del historial): sin animación, el vuelo publica la cámara al instante.
     setSelectedCountry(row.a3)
+    flyToBounds(row.bbox)
     if (globalThis.matchMedia?.(MOBILE).matches) collapse()
   }
 

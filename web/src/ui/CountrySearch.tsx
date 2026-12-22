@@ -108,8 +108,9 @@ export function CountrySearch() {
       setQuery('')
     } else {
       markInteraction()
-      flyToBounds(result.entry.bbox)
+      // Primero la selección (entrada nueva del historial): sin animación, el vuelo publica la cámara al instante.
       setSelectedCountry(result.entry.a3)
+      flyToBounds(result.entry.bbox)
       setChosen(result.entry.a3)
       setQuery(result.entry.name)
     }
