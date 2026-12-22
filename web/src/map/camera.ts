@@ -15,12 +15,15 @@ export function cameraOf(map: maplibregl.Map): Camera | null {
 export const jumpTo = (map: maplibregl.Map, c: Camera) =>
   map.jumpTo({ center: [c.lon, c.lat], zoom: c.zoom, bearing: c.bearing, pitch: c.pitch })
 
-/** Vuela al encuadre del país de `countries.json` (la misma descarga del buscador); sin el país, no hace nada. */
-export async function flyToCountry(a3: string): Promise<void> {
+/**
+ * Vuela al encuadre del país de `countries.json` (la misma descarga del buscador); sin el país, o si `wanted` dice que
+ * ya no (el usuario movió el mapa mientras se descargaba), no hace nada.
+ */
+export async function flyToCountry(a3: string, wanted = () => true): Promise<void> {
   try {
     const bbox = (await loadCountries()).find((c) => c.a3 === a3)?.bbox
     // Mientras se descargaba pudo cambiar la selección.
-    if (bbox && useAppStore.getState().selectedCountry === a3) flyToBounds(bbox)
+    if (bbox && useAppStore.getState().selectedCountry === a3 && wanted()) flyToBounds(bbox)
   } catch (error) {
     // Sin encuadre el mapa se queda donde está; la selección sigue valiendo.
     console.error(error)

@@ -1,19 +1,24 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as maplibregl from 'maplibre-gl'
 import type { StyleSpecification } from 'maplibre-gl'
 import {
   animateProjection,
+  bboxOutline,
   boundsFor,
+  type Bbox,
   countryPadding,
   fitGlobeZoom,
   FLATTEN_ZOOM,
   flyToBounds,
   globeFit,
   globeness,
+  horizonSlack,
   MAX_FIT_ZOOM,
   globeStyle,
   LANGUAGE_STATE,
   PROJECTION_STATE,
+  projectOnGlobe,
   projectionSpec,
   setActiveMap,
 } from '../src/map/globe'
@@ -304,6 +309,20 @@ describe('globeFit', () => {
     expect(zoom).toBeGreaterThan(1)
   })
 
+  it('EE. UU. en móvil: Alaska no queda tras el horizonte aunque el país no se centre del todo en el hueco', () => {
+    const USA: Bbox = [-172.0, 24.54, -66.98, 71.41]
+    for (const [w, h] of [[390, 844], [375, 812]]) {
+      const { center, zoom } = fit(USA, w, h, true)
+      const d = h / 2 / Math.tan((FOV * Math.PI) / 360)
+      const radius = (512 * 2 ** zoom) / (2 * Math.PI * Math.cos((center[1] * Math.PI) / 180))
+      // Utqiagvik, el punto más al norte, y Nome, al oeste.
+      for (const city of [[-156.79, 71.29], [-165.41, 64.5]]) {
+        expect(horizonSlack(projectOnGlobe(city, center, radius, d).z, radius, d)).toBeGreaterThanOrEqual(-1e-6)
+      }
+      expect(center[1]).toBeGreaterThan(0)
+    }
+  })
+
   it.each([
     ['FJI', FJI, 1280, 800, false],
     ['FJI', FJI, 390, 844, true],
@@ -316,6 +335,41 @@ describe('globeFit', () => {
     expect(center[1]).toBeLessThan(bbox[3])
     expect(zoom).toBeGreaterThan(2.5)
     expect(zoom).toBeLessThanOrEqual(MAX_FIT_ZOOM)
+  })
+})
+
+describe('globeFit con todos los países de countries.json', () => {
+  const countries: { a3: string; bbox: Bbox }[] = JSON.parse(
+    readFileSync(new URL('../../data/geo/countries.json', import.meta.url), 'utf8'),
+  )
+  // Imposibles de meter en el hueco: ATA rodea el polo y su encuadre abarca todas las longitudes; con el tope de ±80°
+  // del centro, en móvil la mitad sur queda bajo la hoja (se ve entera en el lienzo, que también se comprueba).
+  const FUERA_DEL_HUECO = new Set(['ATA'])
+  const TOLERANCIA = 8
+
+  it.each([
+    [1280, 800, false],
+    [390, 844, true],
+    [375, 812, true],
+  ])('a %i×%i ningún contorno queda tras el horizonte ni fuera de la ventana', (w, h, mobile) => {
+    const pad = countryPadding(w, h, mobile)
+    const d = h / 2 / Math.tan((36.87 * Math.PI) / 360)
+    const fallos: string[] = []
+    for (const { a3, bbox } of countries) {
+      const { center, zoom } = globeFit(bbox, w, h, pad, 36.87)
+      expect(Number.isFinite(zoom), a3).toBe(true)
+      // Por encima de FLATTEN_ZOOM[0] vuela fitBounds y no este encuadre.
+      if (zoom >= FLATTEN_ZOOM[0]) continue
+      const radius = (512 * 2 ** zoom) / (2 * Math.PI * Math.cos((center[1] * Math.PI) / 180))
+      const pts = bboxOutline(bbox).map((p) => projectOnGlobe(p, center, radius, d))
+      const out = (l: number, r: number, t: number, b: number) => Math.max(0, ...pts.map((p) => Math.max(l - p.x, p.x - r, t - p.y, p.y - b)))
+      if (Math.min(...pts.map((p) => horizonSlack(p.z, radius, d))) < -1e-6) fallos.push(`${a3} tras el horizonte`)
+      if (out(-w / 2, w / 2, -h / 2, h / 2) > TOLERANCIA) fallos.push(`${a3} fuera del lienzo`)
+      if (!FUERA_DEL_HUECO.has(a3) && out(-w / 2 + pad.left, w / 2 - pad.right, -h / 2 + pad.top, h / 2 - pad.bottom) > TOLERANCIA) {
+        fallos.push(`${a3} fuera del hueco`)
+      }
+    }
+    expect(fallos).toEqual([])
   })
 })
 

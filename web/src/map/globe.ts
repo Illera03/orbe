@@ -195,46 +195,90 @@ export function flyToBounds(bbox: Bbox): void {
   else active.fitBounds(boundsFor(bbox), { padding, maxZoom: MAX_FIT_ZOOM, duration })
 }
 
+/** Margen sobre el horizonte: fracción del radio angular de la parte visible del globo que se deja libre. */
+export const HORIZON_MARGIN = 0.15
+
+/**
+ * Holgura, en radianes, de un punto con `z` (coseno de su distancia al centro, de `projectOnGlobe`) frente al horizonte
+ * menos `HORIZON_MARGIN`: negativa si queda tras él o demasiado cerca para leerse.
+ */
+export function horizonSlack(z: number, radius: number, d: number): number {
+  return (1 - HORIZON_MARGIN) * Math.acos(radius / (d + radius)) - Math.acos(Math.min(1, z))
+}
+
+/**
+ * Punto [lng, lat] del globo mirado desde encima de `center`, como lo pinta MapLibre: esfera de radio `radius` px con
+ * la cámara a `d` px de su superficie (como `fitGlobeZoom`). Devuelve px desde el centro del lienzo (y hacia abajo) y
+ * `z`, el coseno de la distancia angular al centro: se ve si `z` > radius / (d + radius).
+ */
+export function projectOnGlobe([lng, lat]: number[], [lng0, lat0]: number[], radius: number, d: number) {
+  const rad = Math.PI / 180
+  const [dl, p, p0] = [(lng - lng0) * rad, lat * rad, lat0 * rad]
+  const z = Math.sin(p0) * Math.sin(p) + Math.cos(p0) * Math.cos(p) * Math.cos(dl)
+  const k = (d * radius) / (d + radius * (1 - z))
+  return {
+    x: k * Math.cos(p) * Math.sin(dl),
+    y: -k * (Math.cos(p0) * Math.sin(p) - Math.sin(p0) * Math.cos(p) * Math.cos(dl)),
+    z,
+  }
+}
+
+/** Contorno del encuadre: los cuatro lados y no solo las esquinas, porque los paralelos se curvan en el globo. */
+export function bboxOutline(bbox: Bbox, steps = 16): number[][] {
+  const [[w, s], [e, n]] = boundsFor(bbox) as [[number, number], [number, number]]
+  return Array.from({ length: steps + 1 }, (_, i) => i / steps).flatMap((t) => [
+    [w + (e - w) * t, s], [w + (e - w) * t, n], [w, s + (n - s) * t], [e, s + (n - s) * t],
+  ])
+}
+
 /**
  * Cámara que encuadra `bbox` en el globo dentro del lienzo menos `padding`. `fitBounds` parte del centro Mercator,
  * que en un país grande y al norte (RUS) cae cerca del polo, y MapLibre lo recorta a la latitud que deja a ese zoom:
- * el país queda pegado al borde del disco. Aquí se proyecta el contorno como lo pinta MapLibre (esfera de radio R a
- * distancia D del centro, como `fitGlobeZoom`) y se ajustan a la vez el centro, hasta que el contorno quede centrado
- * en el hueco libre, y R, hasta que lo llene. Sin `offset`: el tamaño del globo depende de la latitud del centro.
+ * el país queda pegado al borde del disco. Aquí se proyecta el contorno (`projectOnGlobe`) y se ajustan a la vez el
+ * centro, hasta que el contorno quede centrado en el hueco libre, y el radio, hasta que lo llene. Sin `offset`: el
+ * tamaño del globo depende de la latitud del centro. Si centrarlo en el hueco deja parte del contorno tras el horizonte
+ * (USA en móvil: Alaska), el hueco se acerca al centro del lienzo, con el mismo tamaño, lo justo para que se vea entero.
  */
 export function globeFit(bbox: Bbox, width: number, height: number, padding: Padding, fovDeg: number): { center: [number, number]; zoom: number } {
   const [[w, s], [e, n]] = boundsFor(bbox) as [[number, number], [number, number]]
   const rad = Math.PI / 180
   const d = height / 2 / Math.tan((fovDeg * rad) / 2)
   const free = { w: Math.max(1, width - padding.left - padding.right), h: Math.max(1, height - padding.top - padding.bottom) }
-  // Centro del hueco libre respecto al del lienzo, en px (y hacia abajo).
-  const target = { x: (padding.left - padding.right) / 2, y: (padding.top - padding.bottom) / 2 }
-  // Los cuatro lados y no solo las esquinas: los paralelos se curvan en el globo.
-  const STEPS = 16
-  const outline = Array.from({ length: STEPS + 1 }, (_, i) => i / STEPS).flatMap((t) => [
-    [w + (e - w) * t, s], [w + (e - w) * t, n], [w, s + (n - s) * t], [e, s + (n - s) * t],
-  ])
-  const zoomOf = (r: number, lat: number) => Math.log2((r * 2 * Math.PI * Math.cos(lat * rad)) / 512)
-  let [lng0, lat0] = [(w + e) / 2, (s + n) / 2]
-  let radius = Math.min(free.w, free.h) / 2
-  // Converge en pocas vueltas: cada una corrige el error que deja la perspectiva en la anterior.
-  for (let i = 0; i < 20; i++) {
-    const [p0, cos0, sin0] = [lat0 * rad, Math.cos(lat0 * rad), Math.sin(lat0 * rad)]
-    let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity]
-    for (const [lng, lat] of outline) {
-      const [dl, p] = [(lng - lng0) * rad, lat * rad]
-      const z = sin0 * Math.sin(p) + cos0 * Math.cos(p) * Math.cos(dl)
-      const k = (d * radius) / (d + radius * (1 - z))
-      const x = k * Math.cos(p) * Math.sin(dl)
-      const y = -k * (cos0 * Math.sin(p) - sin0 * Math.cos(p) * Math.cos(dl))
-      ;[x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)]
+  const outline = bboxOutline(bbox)
+  const maxRadius = (lat: number) => (512 * 2 ** MAX_FIT_ZOOM) / (2 * Math.PI * Math.cos(lat * rad))
+  // `t` = 1: centrado en el hueco; 0: en el centro del lienzo.
+  const solve = (t: number) => {
+    const target = { x: (t * (padding.left - padding.right)) / 2, y: (t * (padding.top - padding.bottom)) / 2 }
+    let [lng0, lat0] = [(w + e) / 2, (s + n) / 2]
+    let radius = Math.min(free.w, free.h) / 2
+    let clearance = Infinity
+    // Converge en pocas vueltas: cada una corrige el error que deja la perspectiva en la anterior.
+    for (let i = 0; i < 20; i++) {
+      const pts = outline.map((p) => projectOnGlobe(p, [lng0, lat0], radius, d))
+      const [x0, x1] = [Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x))]
+      const [y0, y1] = [Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y))]
+      clearance = Math.min(...pts.map((p) => horizonSlack(p.z, radius, d)))
+      // Contorno a la derecha (abajo) del hueco: el centro va al este (al sur). Cerca del centro, 1 px ≈ 1/R rad.
+      lng0 += ((x0 + x1) / 2 - target.x) / radius / Math.max(0.1, Math.cos(lat0 * rad)) / rad
+      lat0 = Math.max(-80, Math.min(80, lat0 - ((y0 + y1) / 2 - target.y) / radius / rad))
+      radius = Math.min(radius * Math.min(free.w / (x1 - x0), free.h / (y1 - y0)), maxRadius(lat0))
     }
-    // Contorno a la derecha (abajo) del hueco: el centro va al este (al sur). Cerca del centro, 1 px ≈ 1/R rad.
-    lng0 += ((x0 + x1) / 2 - target.x) / radius / Math.max(0.1, Math.cos(p0)) / rad
-    lat0 = Math.max(-80, Math.min(80, lat0 - ((y0 + y1) / 2 - target.y) / radius / rad))
-    radius = Math.min(radius * Math.min(free.w / (x1 - x0), free.h / (y1 - y0)), 512 * 2 ** MAX_FIT_ZOOM / (2 * Math.PI * Math.cos(lat0 * rad)))
+    return { lng0, lat0, radius, clearance }
   }
-  return { center: [((lng0 % 360) + 540) % 360 - 180, lat0], zoom: zoomOf(radius, lat0) }
+  let best = solve(1)
+  if (best.clearance < 0) {
+    // El mayor `t` que deja todo el contorno a la vista, por bisección (10 pasos: < 0,1 % del desplazamiento).
+    let [lo, hi] = [0, 1]
+    best = solve(0)
+    for (let i = 0; i < 10; i++) {
+      const mid = (lo + hi) / 2
+      const r = solve(mid)
+      if (r.clearance >= 0) [lo, best] = [mid, r]
+      else hi = mid
+    }
+  }
+  const { lng0, lat0, radius } = best
+  return { center: [((lng0 % 360) + 540) % 360 - 180, lat0], zoom: Math.log2((radius * 2 * Math.PI * Math.cos(lat0 * rad)) / 512) }
 }
 
 /** Duración de las transiciones de cámara del tema; corta con `prefers-reduced-motion`. */

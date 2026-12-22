@@ -40,6 +40,34 @@ test.describe('cámara', () => {
     await expect(page.locator('#map')).not.toHaveAttribute('data-selected')
     await expect.poll(async () => (await camara(page))[0], { timeout: 30_000 }).toBeCloseTo(0, 1)
   })
+
+  test('si el usuario arrastra el mapa antes de que llegue el encuadre del enlace, se queda con su cámara', async ({ page }) => {
+    // Retrasa countries.json: el vuelo de ?pais= llega después del arrastre.
+    let soltar = () => {}
+    const pendiente = new Promise<void>((r) => (soltar = r))
+    await page.route(/geo\/countries\.json/, async (route) => {
+      await pendiente
+      await route.continue()
+    })
+    // El mapa pide countries.json para volar en cuanto tiene el estilo: a partir de ahí ya responde al arrastre.
+    const pedido = page.waitForRequest(/geo\/countries\.json/)
+    await page.goto('./?pais=RUS')
+    await pedido
+    const m = (await page.locator('#map canvas').boundingBox())!
+    await page.mouse.move(m.x + m.width / 2, m.y + m.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(m.x + m.width / 2 + 200, m.y + m.height / 2, { steps: 8 })
+    await page.mouse.up()
+    const respuesta = page.waitForResponse(/geo\/countries\.json/)
+    soltar()
+    await respuesta
+    // Más que la duración del vuelo (1,2 s): si hubiera volado, ya estaría sobre Rusia.
+    await page.waitForTimeout(2500)
+    const [lon] = await camara(page)
+    // Arrastrar a la derecha lleva la vista al oeste del meridiano 0, lejos de Rusia.
+    expect(lon).toBeLessThan(0)
+    await expect(page.locator('#map')).toHaveAttribute('data-selected', 'RUS')
+  })
 })
 
 test.describe('cámara en móvil', () => {
