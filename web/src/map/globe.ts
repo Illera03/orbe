@@ -8,7 +8,7 @@ import type {
 } from 'maplibre-gl'
 // Sin pasar por theme/index, que inyecta CSS y fuentes: así se puede probar sin DOM.
 import { reducedMotion, shared, type ThemeName } from '../theme/tokens'
-import { GLOBENESS_STATE as MORPH_STATE, countryLineWidth, countrySelectedLineWidth, mapColors, themeMapStyle } from '../theme/map'
+import { GLOBENESS_STATE as MORPH_STATE, countryLineWidth, countrySelectedHaloLineWidth, countrySelectedLineWidth, mapColors, themeMapStyle } from '../theme/map'
 import { prefersReducedMotion, type ProjectionType } from './createMap'
 import type { Language } from '../state/store'
 import { MOBILE } from '../ui/catalog'
@@ -90,11 +90,24 @@ export function globeStyle(
     'source-layer': 'countries',
     paint: { 'line-color': mapColors(theme).countryBorder, 'line-width': countryLineWidth },
   }, {
+    // Halo oscuro bajo el contorno: con él la línea da ≥ 3:1 sobre cualquier color de la coropleta (#128).
+    id: 'countries-selected-halo',
+    type: 'line',
+    source: 'countries',
+    'source-layer': 'countries',
+    layout: { 'line-join': 'round' },
+    paint: {
+      'line-color': mapColors(theme).countrySelectedHalo,
+      'line-width': countrySelectedHaloLineWidth,
+      'line-opacity': ['case', ['boolean', ['feature-state', SELECTED_STATE], false], 1, 0],
+    },
+  }, {
     // Capa propia encima de los límites: así ninguna frontera vecina tapa el contorno del país seleccionado.
     id: 'countries-selected',
     type: 'line',
     source: 'countries',
     'source-layer': 'countries',
+    layout: { 'line-join': 'round' },
     paint: {
       'line-color': mapColors(theme).countrySelected,
       'line-width': countrySelectedLineWidth,
