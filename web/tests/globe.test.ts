@@ -1,17 +1,24 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as maplibregl from 'maplibre-gl'
 import type { StyleSpecification } from 'maplibre-gl'
 import {
   animateProjection,
+  bboxOutline,
   boundsFor,
+  type Bbox,
   countryPadding,
   fitGlobeZoom,
   FLATTEN_ZOOM,
   flyToBounds,
+  globeFit,
   globeness,
+  horizonSlack,
+  MAX_FIT_ZOOM,
   globeStyle,
   LANGUAGE_STATE,
   PROJECTION_STATE,
+  projectOnGlobe,
   projectionSpec,
   setActiveMap,
 } from '../src/map/globe'
@@ -220,8 +227,17 @@ describe('boundsFor', () => {
 
 describe('flyToBounds', () => {
   const fitBounds = vi.fn()
+  const flyTo = vi.fn()
   const easing = { value: false }
-  setActiveMap({ fitBounds, isMoving: () => easing.value, getContainer: () => ({ clientWidth: 1280, clientHeight: 800 }) } as unknown as maplibregl.Map)
+  const projection = { value: 'mercator' as unknown }
+  setActiveMap({
+    fitBounds,
+    flyTo,
+    isMoving: () => easing.value,
+    getContainer: () => ({ clientWidth: 1280, clientHeight: 800 }),
+    getProjection: () => ({ type: projection.value }),
+    getVerticalFieldOfView: () => 36.87,
+  } as unknown as maplibregl.Map)
 
   it('limita el zoom a z6, usa la duración de cámara del tema y deja libres los paneles', () => {
     flyToBounds([179.08, -9.0, 179.24, -8.47])
@@ -247,6 +263,113 @@ describe('flyToBounds', () => {
     reduce.value = true
     flyToBounds([72.68, -0.7, 73.76, 7.11])
     expect(fitBounds.mock.lastCall![1]).toMatchObject({ duration: 0 })
+  })
+
+  it('en globo, un país grande vuela al encuadre de globeFit; uno pequeño (ya casi plano) sigue con fitBounds', () => {
+    projection.value = projectionSpec('globe').type
+    fitBounds.mockClear()
+    flyToBounds([19.6, 41.19, -169.72, 81.86])
+    expect(flyTo.mock.lastCall![0]).toMatchObject(
+      globeFit([19.6, 41.19, -169.72, 81.86], 1280, 800, countryPadding(1280, 800, false), 36.87),
+    )
+    expect(fitBounds).not.toHaveBeenCalled()
+    flyToBounds([179.08, -9.0, 179.24, -8.47])
+    expect(fitBounds).toHaveBeenCalledOnce()
+    projection.value = 'mercator'
+  })
+})
+
+describe('globeFit', () => {
+  const FOV = 36.87
+  const fit = (bbox: [number, number, number, number], w: number, h: number, mobile: boolean) =>
+    globeFit(bbox, w, h, countryPadding(w, h, mobile), FOV)
+  const RUS: [number, number, number, number] = [19.6, 41.19, -169.72, 81.86]
+  const FJI: [number, number, number, number] = [174.58, -21.71, -178.25, -12.47]
+  const NZL: [number, number, number, number] = [165.88, -52.58, -176.12, -34.42]
+
+  it('cerca del ecuador y sin relleno coincide con el centro del encuadre y casi con el zoom Mercator', () => {
+    const { center, zoom } = globeFit([-5, -5, 5, 5], 448, 448, { top: 0, bottom: 0, left: 0, right: 0 }, FOV)
+    expect(center[0]).toBeCloseTo(0)
+    expect(center[1]).toBeCloseTo(0)
+    expect(zoom).toBeCloseTo(Math.log2((448 * 36) / 512), 1)
+  })
+
+  it('Rusia en escritorio: centro sobre el país (no recortado hacia el ecuador) y zoom de país', () => {
+    const { center, zoom } = fit(RUS, 1280, 800, false)
+    expect(center[0]).toBeCloseTo(104.94)
+    expect(center[1]).toBeGreaterThan(61)
+    expect(center[1]).toBeLessThan(80)
+    expect(zoom).toBeGreaterThan(0)
+    expect(zoom).toBeLessThan(2)
+  })
+
+  it('Rusia en móvil: el centro baja para que el país quede sobre la hoja, y más cerca que el zoom recortado de antes', () => {
+    const { center, zoom } = fit(RUS, 390, 844, true)
+    expect(center[1]).toBeLessThan(41.19)
+    expect(zoom).toBeGreaterThan(1)
+  })
+
+  it('EE. UU. en móvil: Alaska no queda tras el horizonte aunque el país no se centre del todo en el hueco', () => {
+    const USA: Bbox = [-172.0, 24.54, -66.98, 71.41]
+    for (const [w, h] of [[390, 844], [375, 812]]) {
+      const { center, zoom } = fit(USA, w, h, true)
+      const d = h / 2 / Math.tan((FOV * Math.PI) / 360)
+      const radius = (512 * 2 ** zoom) / (2 * Math.PI * Math.cos((center[1] * Math.PI) / 180))
+      // Utqiagvik, el punto más al norte, y Nome, al oeste.
+      for (const city of [[-156.79, 71.29], [-165.41, 64.5]]) {
+        expect(horizonSlack(projectOnGlobe(city, center, radius, d).z, radius, d)).toBeGreaterThanOrEqual(-1e-6)
+      }
+      expect(center[1]).toBeGreaterThan(0)
+    }
+  })
+
+  it.each([
+    ['FJI', FJI, 1280, 800, false],
+    ['FJI', FJI, 390, 844, true],
+    ['NZL', NZL, 1280, 800, false],
+    ['NZL', NZL, 390, 844, true],
+  ] as const)('%s (cruza el antimeridiano) en %i px: centro junto a 180° y zoom de país', (_, bbox, w, h, mobile) => {
+    const { center, zoom } = fit([...bbox], w, h, mobile)
+    expect(Math.abs(center[0])).toBeGreaterThan(170)
+    expect(Math.abs(center[0])).toBeLessThanOrEqual(180)
+    expect(center[1]).toBeLessThan(bbox[3])
+    expect(zoom).toBeGreaterThan(2.5)
+    expect(zoom).toBeLessThanOrEqual(MAX_FIT_ZOOM)
+  })
+})
+
+describe('globeFit con todos los países de countries.json', () => {
+  const countries: { a3: string; bbox: Bbox }[] = JSON.parse(
+    readFileSync(new URL('../../data/geo/countries.json', import.meta.url), 'utf8'),
+  )
+  // Imposibles de meter en el hueco: ATA rodea el polo y su encuadre abarca todas las longitudes; con el tope de ±80°
+  // del centro, en móvil la mitad sur queda bajo la hoja (se ve entera en el lienzo, que también se comprueba).
+  const FUERA_DEL_HUECO = new Set(['ATA'])
+  const TOLERANCIA = 8
+
+  it.each([
+    [1280, 800, false],
+    [390, 844, true],
+    [375, 812, true],
+  ])('a %i×%i ningún contorno queda tras el horizonte ni fuera de la ventana', (w, h, mobile) => {
+    const pad = countryPadding(w, h, mobile)
+    const d = h / 2 / Math.tan((36.87 * Math.PI) / 360)
+    const fallos: string[] = []
+    for (const { a3, bbox } of countries) {
+      const { center, zoom } = globeFit(bbox, w, h, pad, 36.87)
+      expect(Number.isFinite(zoom), a3).toBe(true)
+      // Por encima de FLATTEN_ZOOM[0] vuela fitBounds y no este encuadre.
+      if (zoom >= FLATTEN_ZOOM[0]) continue
+      const radius = (512 * 2 ** zoom) / (2 * Math.PI * Math.cos((center[1] * Math.PI) / 180))
+      const pts = bboxOutline(bbox).map((p) => projectOnGlobe(p, center, radius, d))
+      const out = (l: number, r: number, t: number, b: number) => Math.max(0, ...pts.map((p) => Math.max(l - p.x, p.x - r, t - p.y, p.y - b)))
+      if (Math.min(...pts.map((p) => horizonSlack(p.z, radius, d))) < -1e-6) fallos.push(`${a3} tras el horizonte`)
+      if (out(-w / 2, w / 2, -h / 2, h / 2) > TOLERANCIA) fallos.push(`${a3} fuera del lienzo`)
+      if (!FUERA_DEL_HUECO.has(a3) && out(-w / 2 + pad.left, w / 2 - pad.right, -h / 2 + pad.top, h / 2 - pad.bottom) > TOLERANCIA) {
+        fallos.push(`${a3} fuera del hueco`)
+      }
+    }
+    expect(fallos).toEqual([])
   })
 })
 
