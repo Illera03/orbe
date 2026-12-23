@@ -75,13 +75,13 @@ describe('series', () => {
     expect(dataSpan(data, 'XXX')).toBeNull()
   })
 
-  it('recorta los ceros iniciales solo si duran 50 años o más', () => {
+  it('recorta los ceros iniciales solo si duran 60 años o más', () => {
     const span = (years: number[], values: (number | null)[]) => {
       const s = dataSpan({ id: 'x', years, values: { ESP: values } }, 'ESP')!
       return [s.first.year, s.last.year]
     }
-    expect(span([1750, 1799, 1800, 1801, 1802], [0, 0, 3, 0, 5])).toEqual([1800, 1802])
-    expect(span([1751, 1799, 1800, 1801, 1802], [0, 0, 3, 0, 5])).toEqual([1751, 1802])
+    expect(span([1740, 1799, 1800, 1801, 1802], [0, 0, 3, 0, 5])).toEqual([1800, 1802])
+    expect(span([1741, 1799, 1800, 1801, 1802], [0, 0, 3, 0, 5])).toEqual([1741, 1802])
     // Los del final se quedan; todo cero, o un solo año distinto de cero al final: entera.
     expect(span([1750, 1800, 1900], [2, 0, 0])).toEqual([1750, 1900])
     expect(span([1750, 1800, 1900], [0, 0, 0])).toEqual([1750, 1900])

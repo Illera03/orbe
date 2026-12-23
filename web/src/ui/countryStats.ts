@@ -50,7 +50,7 @@ export const countrySeries = (data: IndicatorData, a3: string): Point[] =>
   data.years.map((year, i) => ({ year, value: data.values[a3]?.[i] ?? null }))
 
 /** Años que debe durar un tramo inicial de ceros para recortarlo (CO₂ desde 1750): uno más corto se enseña, es un dato. */
-const LEADING_ZERO_YEARS = 50
+const LEADING_ZERO_YEARS = 60
 
 /**
  * Primer y último año con dato del país, sin un tramo inicial de ceros largo; `null` si no tiene ninguno.
