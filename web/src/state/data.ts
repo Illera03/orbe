@@ -21,6 +21,8 @@ export interface IndicatorMeta {
   description: Localized
   unit: Localized
   decimals: number
+  /** `total`: el tamaño del país (población, PIB); `rate`: comparable entre países. */
+  measure: 'total' | 'rate'
   category: Category
   layer: 'choropleth'
   scale: {

@@ -17,6 +17,7 @@ const base: IndicatorMeta = {
   description: { es: 'Años', en: 'Years' },
   unit: { es: 'años', en: 'years' },
   decimals: 1,
+  measure: 'rate',
   category: 'salud',
   layer: 'choropleth',
   scale: { kind: 'sequential', transform: 'linear', palette: 'viridis' },

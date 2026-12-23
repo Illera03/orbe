@@ -1,4 +1,7 @@
+import { createInstance } from 'i18next'
 import { describe, expect, it } from 'vitest'
+import en from '../src/i18n/en.json'
+import es from '../src/i18n/es.json'
 import type { IndicatorData } from '../src/state/data'
 import { buildIndex } from '../src/ui/countryIndex'
 import { countrySeries, dataSpan, groupStats, isolated, median, medianSeries, valueAxis } from '../src/ui/countryStats'
@@ -23,13 +26,27 @@ describe('groupStats', () => {
     expect(groupStats(values, group, 'ESP', 'desc', 'es').count).toBe(4)
   })
 
+  it('cuenta los otros países con el mismo puesto, solo dentro del grupo', () => {
+    const tied = (a3: string, g = group) => groupStats(values, g, a3, 'desc', 'es').tied
+    expect(['ITA', 'ESP', 'FRA', 'PRT', 'ATF'].map((a3) => tied(a3))).toEqual([0, 1, 1, 0, 0])
+    expect(tied('ESP', group.filter((c) => c.a3 !== 'FRA'))).toBe(0)
+  })
+
+  it('el texto del empate sigue el plural en es y en', async () => {
+    const i18n = createInstance()
+    await i18n.init({ resources: { es: { translation: es }, en: { translation: en } } })
+    const text = (lng: string, count: number) => i18n.t('country.active.tied', { lng, count })
+    expect([text('es', 1), text('es', 119)]).toEqual(['junto con otro país', 'junto con otros 119 países'])
+    expect([text('en', 1), text('en', 119)]).toEqual(['tied with 1 other country', 'tied with 119 other countries'])
+  })
+
   it('país sin dato: sin puesto, con la mediana de los demás', () => {
-    expect(groupStats(values, group, 'ATF', 'desc', 'es')).toEqual({ rank: null, count: 4, median: 80 })
+    expect(groupStats(values, group, 'ATF', 'desc', 'es')).toEqual({ rank: null, tied: 0, count: 4, median: 80 })
   })
 
   it('región de un solo país y región sin ningún dato', () => {
-    expect(groupStats(values, group.slice(0, 1), 'ESP', 'desc', 'es')).toEqual({ rank: 1, count: 1, median: 80 })
-    expect(groupStats(new Map(), group, 'ESP', 'desc', 'es')).toEqual({ rank: null, count: 0, median: null })
+    expect(groupStats(values, group.slice(0, 1), 'ESP', 'desc', 'es')).toEqual({ rank: 1, tied: 0, count: 1, median: 80 })
+    expect(groupStats(new Map(), group, 'ESP', 'desc', 'es')).toEqual({ rank: null, tied: 0, count: 0, median: null })
   })
 })
 
@@ -56,6 +73,19 @@ describe('series', () => {
     expect(dataSpan(data, 'ESP')).toEqual({ first: { year: 2001, value: 1 }, last: { year: 2004, value: 4 } })
     expect(dataSpan(data, 'ATF')).toBeNull()
     expect(dataSpan(data, 'XXX')).toBeNull()
+  })
+
+  it('sin los ceros iniciales, pero con los de en medio y los del final', () => {
+    const span = (...values: (number | null)[]) => {
+      const s = dataSpan({ ...data, values: { ESP: values } }, 'ESP')!
+      return [s.first.year, s.last.year]
+    }
+    expect(span(0, 0, 3, 0, 5)).toEqual([2002, 2004])
+    expect(span(null, 0, null, 3, 0)).toEqual([2003, 2004])
+    expect(span(2, 0, 0, 0, 0)).toEqual([2000, 2004])
+    // Todo cero, o un solo año distinto de cero al final: entera.
+    expect(span(0, 0, 0, 0, 0)).toEqual([2000, 2004])
+    expect(span(0, 0, 0, 0, 5)).toEqual([2000, 2004])
   })
 
   it('los huecos siguen como null y el año suelto lleva punto', () => {
