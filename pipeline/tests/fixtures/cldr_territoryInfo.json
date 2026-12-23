@@ -288,6 +288,110 @@
 "_officialStatus": "official"
 }
 }
+},
+"NO": {
+"_gdp": "499500000000",
+"_literacyPercent": "100",
+"_population": "5509730",
+"languagePopulation": {
+"nb": {
+"_populationPercent": "100",
+"_officialStatus": "official"
+},
+"nn": {
+"_populationPercent": "25",
+"_officialStatus": "official"
+},
+"no": {
+"_populationPercent": "100",
+"_officialStatus": "official"
+},
+"se": {
+"_populationPercent": "0.29",
+"_officialStatus": "official_regional"
+}
+}
+},
+"CH": {
+"_gdp": "733800000000",
+"_literacyPercent": "99",
+"_population": "8860570",
+"languagePopulation": {
+"de": {
+"_populationPercent": "76",
+"_officialStatus": "official"
+},
+"en": {
+"_populationPercent": "45"
+},
+"fr": {
+"_populationPercent": "39",
+"_officialStatus": "official"
+},
+"gsw": {
+"_writingPercent": "5",
+"_populationPercent": "66",
+"_officialStatus": "de_facto_official"
+},
+"it": {
+"_populationPercent": "15",
+"_officialStatus": "official"
+},
+"lmo": {
+"_writingPercent": "5",
+"_populationPercent": "4.1"
+},
+"pt": {
+"_populationPercent": "3.4"
+},
+"rm": {
+"_populationPercent": "0.5",
+"_officialStatus": "official_regional"
+},
+"rmo": {
+"_populationPercent": "0.29"
+},
+"wae": {
+"_populationPercent": "0.11"
+}
+}
+},
+"MK": {
+"_gdp": "42440000000",
+"_literacyPercent": "97.4",
+"_population": "2135620",
+"languagePopulation": {
+"mk": {
+"_populationPercent": "67",
+"_officialStatus": "official"
+},
+"sq": {
+"_populationPercent": "25",
+"_officialStatus": "official_regional"
+},
+"tr": {
+"_populationPercent": "3.5"
+}
+}
+},
+"LI": {
+"_gdp": "4978000000",
+"_literacyPercent": "100",
+"_population": "40272",
+"languagePopulation": {
+"de": {
+"_populationPercent": "100",
+"_officialStatus": "official"
+},
+"gsw": {
+"_writingPercent": "5",
+"_populationPercent": "85",
+"_officialStatus": "de_facto_official"
+},
+"wae": {
+"_populationPercent": "3.2"
+}
+}
 }
 }
 }

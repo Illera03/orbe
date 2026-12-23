@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-25",
+  "generated": "2026-12-23",
   "indicators": [
     {
       "id": "esperanza-vida",
@@ -18,6 +18,7 @@
         "en": "years"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "salud",
       "layer": "choropleth",
       "scale": {
@@ -64,6 +65,7 @@
         "en": "people"
       },
       "decimals": 0,
+      "measure": "total",
       "category": "demografia",
       "layer": "choropleth",
       "scale": {
@@ -106,6 +108,7 @@
         "en": "people/km²"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "demografia",
       "layer": "choropleth",
       "scale": {
@@ -148,6 +151,7 @@
         "en": "births per woman"
       },
       "decimals": 2,
+      "measure": "rate",
       "category": "demografia",
       "layer": "choropleth",
       "scale": {
@@ -190,6 +194,7 @@
         "en": "% of population"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "demografia",
       "layer": "choropleth",
       "scale": {
@@ -232,6 +237,7 @@
         "en": "annual %"
       },
       "decimals": 2,
+      "measure": "rate",
       "category": "demografia",
       "layer": "choropleth",
       "scale": {
@@ -275,6 +281,7 @@
         "en": "% of population"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "demografia",
       "layer": "choropleth",
       "scale": {
@@ -317,6 +324,7 @@
         "en": "% of population"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "demografia",
       "layer": "choropleth",
       "scale": {
@@ -359,6 +367,7 @@
         "en": "% of population"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "demografia",
       "layer": "choropleth",
       "scale": {
@@ -401,6 +410,7 @@
         "en": "current US$"
       },
       "decimals": 0,
+      "measure": "total",
       "category": "economia",
       "layer": "choropleth",
       "scale": {
@@ -443,6 +453,7 @@
         "en": "current international $"
       },
       "decimals": 0,
+      "measure": "rate",
       "category": "economia",
       "layer": "choropleth",
       "scale": {
@@ -485,6 +496,7 @@
         "en": "annual %"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "economia",
       "layer": "choropleth",
       "scale": {
@@ -528,6 +540,7 @@
         "en": "annual %"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "economia",
       "layer": "choropleth",
       "scale": {
@@ -570,6 +583,7 @@
         "en": "% of labour force"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "economia",
       "layer": "choropleth",
       "scale": {
@@ -612,6 +626,7 @@
         "en": "% of GDP"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "economia",
       "layer": "choropleth",
       "scale": {
@@ -654,6 +669,7 @@
         "en": "% of GDP"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "economia",
       "layer": "choropleth",
       "scale": {
@@ -696,6 +712,7 @@
         "en": "% of GDP"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "economia",
       "layer": "choropleth",
       "scale": {
@@ -738,6 +755,7 @@
         "en": "per 1,000 live births"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "salud",
       "layer": "choropleth",
       "scale": {
@@ -780,6 +798,7 @@
         "en": "per 1,000 live births"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "salud",
       "layer": "choropleth",
       "scale": {
@@ -822,6 +841,7 @@
         "en": "births per 1,000 women"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "salud",
       "layer": "choropleth",
       "scale": {
@@ -864,6 +884,7 @@
         "en": "% of population"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "salud",
       "layer": "choropleth",
       "scale": {
@@ -906,6 +927,7 @@
         "en": "% of ages 15-49"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "salud",
       "layer": "choropleth",
       "scale": {
@@ -948,6 +970,7 @@
         "en": "% gross"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "educacion",
       "layer": "choropleth",
       "scale": {
@@ -990,6 +1013,7 @@
         "en": "% gross"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "educacion",
       "layer": "choropleth",
       "scale": {
@@ -1032,6 +1056,7 @@
         "en": "% gross"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "educacion",
       "layer": "choropleth",
       "scale": {
@@ -1074,6 +1099,7 @@
         "en": "% of relevant age group"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "educacion",
       "layer": "choropleth",
       "scale": {
@@ -1116,6 +1142,7 @@
         "en": "% of GDP"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "educacion",
       "layer": "choropleth",
       "scale": {
@@ -1158,6 +1185,7 @@
         "en": "% of population"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "sociedad",
       "layer": "choropleth",
       "scale": {
@@ -1200,6 +1228,7 @@
         "en": "per 100 people"
       },
       "decimals": 0,
+      "measure": "rate",
       "category": "sociedad",
       "layer": "choropleth",
       "scale": {
@@ -1242,6 +1271,7 @@
         "en": "% of seats"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "sociedad",
       "layer": "choropleth",
       "scale": {
@@ -1284,6 +1314,7 @@
         "en": "% of ages 15+"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "sociedad",
       "layer": "choropleth",
       "scale": {
@@ -1326,6 +1357,7 @@
         "en": "per 100,000 people"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "sociedad",
       "layer": "choropleth",
       "scale": {
@@ -1368,6 +1400,7 @@
         "en": "% of labour force ages 15-24"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "sociedad",
       "layer": "choropleth",
       "scale": {
@@ -1410,6 +1443,7 @@
         "en": "% of women ages 15+"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "sociedad",
       "layer": "choropleth",
       "scale": {
@@ -1452,6 +1486,7 @@
         "en": "km²"
       },
       "decimals": 0,
+      "measure": "total",
       "category": "geografia",
       "layer": "choropleth",
       "scale": {
@@ -1494,6 +1529,7 @@
         "en": "% of land area"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "geografia",
       "layer": "choropleth",
       "scale": {
@@ -1536,6 +1572,7 @@
         "en": "% of land area"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "geografia",
       "layer": "choropleth",
       "scale": {
@@ -1578,6 +1615,7 @@
         "en": "mm per year"
       },
       "decimals": 0,
+      "measure": "rate",
       "category": "geografia",
       "layer": "choropleth",
       "scale": {
@@ -1620,6 +1658,7 @@
         "en": "m³ per person"
       },
       "decimals": 0,
+      "measure": "rate",
       "category": "geografia",
       "layer": "choropleth",
       "scale": {
@@ -1662,6 +1701,7 @@
         "en": "% of land area"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "geografia",
       "layer": "choropleth",
       "scale": {
@@ -1708,6 +1748,7 @@
         "en": "per 1,000 live births"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "salud",
       "layer": "choropleth",
       "scale": {
@@ -1750,6 +1791,7 @@
         "en": "% of relevant age group"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "educacion",
       "layer": "choropleth",
       "scale": {
@@ -1792,6 +1834,7 @@
         "en": "% of population"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "energia",
       "layer": "choropleth",
       "scale": {
@@ -1838,6 +1881,7 @@
         "en": "% of internal resources"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "medio-ambiente",
       "layer": "choropleth",
       "scale": {
@@ -1880,6 +1924,7 @@
         "en": "tonnes"
       },
       "decimals": 0,
+      "measure": "total",
       "category": "medio-ambiente",
       "layer": "choropleth",
       "scale": {
@@ -1922,6 +1967,7 @@
         "en": "t per person"
       },
       "decimals": 2,
+      "measure": "rate",
       "category": "medio-ambiente",
       "layer": "choropleth",
       "scale": {
@@ -1964,6 +2010,7 @@
         "en": "% of electricity"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "energia",
       "layer": "choropleth",
       "scale": {
@@ -2010,6 +2057,7 @@
         "en": "% of electricity"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "energia",
       "layer": "choropleth",
       "scale": {
@@ -2056,6 +2104,7 @@
         "en": "% of electricity"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "energia",
       "layer": "choropleth",
       "scale": {
@@ -2102,6 +2151,7 @@
         "en": "°C"
       },
       "decimals": 2,
+      "measure": "rate",
       "category": "medio-ambiente",
       "layer": "choropleth",
       "scale": {
@@ -2149,6 +2199,7 @@
         "en": "% of electricity"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "energia",
       "layer": "choropleth",
       "scale": {
@@ -2191,6 +2242,7 @@
         "en": "% of electricity"
       },
       "decimals": 1,
+      "measure": "rate",
       "category": "energia",
       "layer": "choropleth",
       "scale": {
@@ -2233,6 +2285,7 @@
         "en": "kWh per person"
       },
       "decimals": 0,
+      "measure": "rate",
       "category": "energia",
       "layer": "choropleth",
       "scale": {
@@ -2275,6 +2328,7 @@
         "en": "t CO₂e per person"
       },
       "decimals": 2,
+      "measure": "rate",
       "category": "medio-ambiente",
       "layer": "choropleth",
       "scale": {
@@ -2317,6 +2371,7 @@
         "en": "t CO₂e per person"
       },
       "decimals": 2,
+      "measure": "rate",
       "category": "medio-ambiente",
       "layer": "choropleth",
       "scale": {

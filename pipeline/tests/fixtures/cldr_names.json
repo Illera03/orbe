@@ -54,7 +54,12 @@
        "xh": "xhosa",
        "zh": "chino",
        "zh-Hant": "chino tradicional",
-       "zu": "zulú"
+       "zu": "zulú",
+       "nb": "noruego bokmal",
+       "nn": "noruego nynorsk",
+       "rm": "romanche",
+       "mk": "macedonio",
+       "sq": "albanés"
       }
      }
     }
@@ -82,6 +87,15 @@
        },
        "ZWG": {
         "displayName": "oro zimbabuense"
+       },
+       "NOK": {
+        "displayName": "corona noruega"
+       },
+       "CHF": {
+        "displayName": "franco suizo"
+       },
+       "MKD": {
+        "displayName": "dinar macedonio"
        }
       }
      }
@@ -150,7 +164,12 @@
        "xh": "Xhosa",
        "zh": "Chinese",
        "zh-Hant": "Traditional Chinese",
-       "zu": "Zulu"
+       "zu": "Zulu",
+       "nb": "Norwegian Bokmål",
+       "nn": "Norwegian Nynorsk",
+       "rm": "Romansh",
+       "mk": "Macedonian",
+       "sq": "Albanian"
       }
      }
     }
@@ -178,6 +197,15 @@
        },
        "ZWG": {
         "displayName": "Zimbabwean Gold"
+       },
+       "NOK": {
+        "displayName": "Norwegian Krone"
+       },
+       "CHF": {
+        "displayName": "Swiss Franc"
+       },
+       "MKD": {
+        "displayName": "Macedonian Denar"
        }
       }
      }

@@ -3,6 +3,7 @@
 # `scale.domain` [mín, máx] es opcional: fija el dominio de color (si falta, percentiles 2–98 de latestYear).
 # `range` es el rango plausible [mín, máx]: un valor fuera de él impide publicar el indicador.
 # `since` (opcional) es el primer año publicado: los anteriores se descartan antes de validar.
+# `measure`: `total` si es una magnitud absoluta que crece con el tamaño del país; `rate` si es tasa, porcentaje, media o per cápita.
 # Categorías: demografia, economia, salud, educacion, medio-ambiente, energia, geografia, sociedad.
 
 - id: esperanza-vida
@@ -18,6 +19,7 @@
     es: años
     en: years
   decimals: 1
+  measure: rate
   category: salud
   layer: choropleth
   scale:
@@ -50,6 +52,7 @@
     es: "habitantes"
     en: "people"
   decimals: 0
+  measure: total
   category: demografia
   layer: choropleth
   scale:
@@ -80,6 +83,7 @@
     es: "hab./km²"
     en: "people/km²"
   decimals: 1
+  measure: rate
   category: demografia
   layer: choropleth
   scale:
@@ -110,6 +114,7 @@
     es: "hijos por mujer"
     en: "births per woman"
   decimals: 2
+  measure: rate
   category: demografia
   layer: choropleth
   scale:
@@ -140,6 +145,7 @@
     es: "% de la población"
     en: "% of population"
   decimals: 1
+  measure: rate
   category: demografia
   layer: choropleth
   scale:
@@ -170,6 +176,7 @@
     es: "% anual"
     en: "annual %"
   decimals: 2
+  measure: rate
   category: demografia
   layer: choropleth
   scale:
@@ -201,6 +208,7 @@
     es: "% de la población"
     en: "% of population"
   decimals: 1
+  measure: rate
   category: demografia
   layer: choropleth
   scale:
@@ -231,6 +239,7 @@
     es: "% de la población"
     en: "% of population"
   decimals: 1
+  measure: rate
   category: demografia
   layer: choropleth
   scale:
@@ -261,6 +270,7 @@
     es: "% de la población"
     en: "% of population"
   decimals: 1
+  measure: rate
   category: demografia
   layer: choropleth
   scale:
@@ -292,6 +302,7 @@
     es: "US$ corrientes"
     en: "current US$"
   decimals: 0
+  measure: total
   category: economia
   layer: choropleth
   scale:
@@ -322,6 +333,7 @@
     es: "$ internacionales corrientes"
     en: "current international $"
   decimals: 0
+  measure: rate
   category: economia
   layer: choropleth
   scale:
@@ -352,6 +364,7 @@
     es: "% anual"
     en: "annual %"
   decimals: 1
+  measure: rate
   category: economia
   layer: choropleth
   scale:
@@ -383,6 +396,7 @@
     es: "% anual"
     en: "annual %"
   decimals: 1
+  measure: rate
   category: economia
   layer: choropleth
   scale:
@@ -413,6 +427,7 @@
     es: "% de la población activa"
     en: "% of labour force"
   decimals: 1
+  measure: rate
   category: economia
   layer: choropleth
   scale:
@@ -443,6 +458,7 @@
     es: "% del PIB"
     en: "% of GDP"
   decimals: 1
+  measure: rate
   category: economia
   layer: choropleth
   scale:
@@ -473,6 +489,7 @@
     es: "% del PIB"
     en: "% of GDP"
   decimals: 1
+  measure: rate
   category: economia
   layer: choropleth
   scale:
@@ -503,6 +520,7 @@
     es: "% del PIB"
     en: "% of GDP"
   decimals: 1
+  measure: rate
   category: economia
   layer: choropleth
   scale:
@@ -534,6 +552,7 @@
     es: "por 1.000 nacidos vivos"
     en: "per 1,000 live births"
   decimals: 1
+  measure: rate
   category: salud
   layer: choropleth
   scale:
@@ -564,6 +583,7 @@
     es: "por 1.000 nacidos vivos"
     en: "per 1,000 live births"
   decimals: 1
+  measure: rate
   category: salud
   layer: choropleth
   scale:
@@ -594,6 +614,7 @@
     es: "nacimientos por 1.000 mujeres"
     en: "births per 1,000 women"
   decimals: 1
+  measure: rate
   category: salud
   layer: choropleth
   scale:
@@ -624,6 +645,7 @@
     es: "% de la población"
     en: "% of population"
   decimals: 1
+  measure: rate
   category: salud
   layer: choropleth
   scale:
@@ -654,6 +676,7 @@
     es: "% de 15 a 49 años"
     en: "% of ages 15-49"
   decimals: 1
+  measure: rate
   category: salud
   layer: choropleth
   scale:
@@ -685,6 +708,7 @@
     es: "% bruto"
     en: "% gross"
   decimals: 1
+  measure: rate
   category: educacion
   layer: choropleth
   scale:
@@ -715,6 +739,7 @@
     es: "% bruto"
     en: "% gross"
   decimals: 1
+  measure: rate
   category: educacion
   layer: choropleth
   scale:
@@ -745,6 +770,7 @@
     es: "% bruto"
     en: "% gross"
   decimals: 1
+  measure: rate
   category: educacion
   layer: choropleth
   scale:
@@ -775,6 +801,7 @@
     es: "% del grupo de edad"
     en: "% of relevant age group"
   decimals: 1
+  measure: rate
   category: educacion
   layer: choropleth
   scale:
@@ -805,6 +832,7 @@
     es: "% del PIB"
     en: "% of GDP"
   decimals: 1
+  measure: rate
   category: educacion
   layer: choropleth
   scale:
@@ -836,6 +864,7 @@
     es: "% de la población"
     en: "% of population"
   decimals: 1
+  measure: rate
   category: sociedad
   layer: choropleth
   scale:
@@ -866,6 +895,7 @@
     es: "por 100 habitantes"
     en: "per 100 people"
   decimals: 0
+  measure: rate
   category: sociedad
   layer: choropleth
   scale:
@@ -896,6 +926,7 @@
     es: "% de los escaños"
     en: "% of seats"
   decimals: 1
+  measure: rate
   category: sociedad
   layer: choropleth
   scale:
@@ -926,6 +957,7 @@
     es: "% de mayores de 15 años"
     en: "% of ages 15+"
   decimals: 1
+  measure: rate
   category: sociedad
   layer: choropleth
   scale:
@@ -956,6 +988,7 @@
     es: "por 100.000 habitantes"
     en: "per 100,000 people"
   decimals: 1
+  measure: rate
   category: sociedad
   layer: choropleth
   scale:
@@ -986,6 +1019,7 @@
     es: "% de la población activa de 15 a 24 años"
     en: "% of labour force ages 15-24"
   decimals: 1
+  measure: rate
   category: sociedad
   layer: choropleth
   scale:
@@ -1016,6 +1050,7 @@
     es: "% de las mujeres de 15 años o más"
     en: "% of women ages 15+"
   decimals: 1
+  measure: rate
   category: sociedad
   layer: choropleth
   scale:
@@ -1047,6 +1082,7 @@
     es: "km²"
     en: "km²"
   decimals: 0
+  measure: total
   category: geografia
   layer: choropleth
   scale:
@@ -1077,6 +1113,7 @@
     es: "% de la superficie terrestre"
     en: "% of land area"
   decimals: 1
+  measure: rate
   category: geografia
   layer: choropleth
   scale:
@@ -1107,6 +1144,7 @@
     es: "% de la superficie terrestre"
     en: "% of land area"
   decimals: 1
+  measure: rate
   category: geografia
   layer: choropleth
   scale:
@@ -1137,6 +1175,7 @@
     es: "mm al año"
     en: "mm per year"
   decimals: 0
+  measure: rate
   category: geografia
   layer: choropleth
   scale:
@@ -1167,6 +1206,7 @@
     es: "m³ por habitante"
     en: "m³ per person"
   decimals: 0
+  measure: rate
   category: geografia
   layer: choropleth
   scale:
@@ -1198,6 +1238,7 @@
     es: "% de la superficie terrestre"
     en: "% of land area"
   decimals: 1
+  measure: rate
   category: geografia
   layer: choropleth
   scale:
@@ -1229,6 +1270,7 @@
     es: "por 1.000 nacidos vivos"
     en: "per 1,000 live births"
   decimals: 1
+  measure: rate
   category: salud
   layer: choropleth
   scale:
@@ -1259,6 +1301,7 @@
     es: "% del grupo de edad"
     en: "% of relevant age group"
   decimals: 1
+  measure: rate
   category: educacion
   layer: choropleth
   scale:
@@ -1289,6 +1332,7 @@
     es: "% de la población"
     en: "% of population"
   decimals: 1
+  measure: rate
   category: energia
   layer: choropleth
   scale:
@@ -1320,6 +1364,7 @@
     es: "% de los recursos internos"
     en: "% of internal resources"
   decimals: 1
+  measure: rate
   category: medio-ambiente
   layer: choropleth
   scale:
@@ -1351,6 +1396,7 @@
     es: toneladas
     en: tonnes
   decimals: 0
+  measure: total
   category: medio-ambiente
   layer: choropleth
   scale:
@@ -1381,6 +1427,7 @@
     es: t por persona
     en: t per person
   decimals: 2
+  measure: rate
   category: medio-ambiente
   layer: choropleth
   scale:
@@ -1411,6 +1458,7 @@
     es: "% de la electricidad"
     en: "% of electricity"
   decimals: 1
+  measure: rate
   category: energia
   layer: choropleth
   scale:
@@ -1443,6 +1491,7 @@
     es: "% de la electricidad"
     en: "% of electricity"
   decimals: 1
+  measure: rate
   category: energia
   layer: choropleth
   scale:
@@ -1475,6 +1524,7 @@
     es: "% de la electricidad"
     en: "% of electricity"
   decimals: 1
+  measure: rate
   category: energia
   layer: choropleth
   scale:
@@ -1507,6 +1557,7 @@
     es: °C
     en: °C
   decimals: 2
+  measure: rate
   category: medio-ambiente
   layer: choropleth
   scale:
@@ -1539,6 +1590,7 @@
     es: "% de la electricidad"
     en: "% of electricity"
   decimals: 1
+  measure: rate
   category: energia
   layer: choropleth
   scale:
@@ -1570,6 +1622,7 @@
     es: "% de la electricidad"
     en: "% of electricity"
   decimals: 1
+  measure: rate
   category: energia
   layer: choropleth
   scale:
@@ -1601,6 +1654,7 @@
     es: kWh por persona
     en: kWh per person
   decimals: 0
+  measure: rate
   category: energia
   layer: choropleth
   scale:
@@ -1632,6 +1686,7 @@
     es: t CO₂e por persona
     en: t CO₂e per person
   decimals: 2
+  measure: rate
   category: medio-ambiente
   layer: choropleth
   scale:
@@ -1662,6 +1717,7 @@
     es: t CO₂e por persona
     en: t CO₂e per person
   decimals: 2
+  measure: rate
   category: medio-ambiente
   layer: choropleth
   scale:
