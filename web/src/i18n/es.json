@@ -135,6 +135,7 @@
       "world": "{{ordinal}} de {{total}} en el mundo",
       "region": "{{ordinal}} de {{total}} en {{region}}",
       "noRegion": "Sin región asignada: no hay comparación regional.",
+      "ascending": "El puesto 1 es el valor más bajo.",
       "ordinal_ordinal_one": "{{count}}.º",
       "ordinal_ordinal_two": "{{count}}.º",
       "ordinal_ordinal_few": "{{count}}.º",
@@ -145,8 +146,8 @@
       "title": "Datos clave",
       "capital_one": "Capital",
       "capital_other": "Capitales",
-      "language_one": "Idioma",
-      "language_other": "Idiomas",
+      "language_one": "Idioma oficial",
+      "language_other": "Idiomas oficiales",
       "currency_one": "Moneda",
       "currency_other": "Monedas"
     },

@@ -52,6 +52,9 @@ function useIndicators(metas: IndicatorMeta[]): (id: string) => LoadedIndicator 
     }
   }, [metas, loadAttempt, reportLoadError, resolveLoadError])
 
+  // Sin ficha, sus datos no hacen falta: su aviso se va con ella.
+  useEffect(() => () => resolveLoadError('sheetIndicators'), [resolveLoadError])
+
   return (id) => loaded[id] ?? 'pending'
 }
 
@@ -92,7 +95,8 @@ export function CountryDetails({ a3, countries, facts }: { a3: string; countries
         <ul>
           {sources.map((s) => (
             <li key={s.id}>
-              {s.license.attribution}
+              {/* Texto literal que pide la licencia: en inglés en ambos idiomas. */}
+              <span lang="en">{s.license.attribution}</span>
               <br />
               <ExternalLink href={s.source.url}>{s.source.name}</ExternalLink> · <LicenseLink license={s.license} />
             </li>
@@ -167,6 +171,7 @@ function ActiveIndicator({ meta, data, a3, world, region, regional }: { meta: In
               </li>
             )
           })}
+          {meta.order === 'asc' && value !== undefined && <li className="country__muted">{t('country.active.ascending')}</li>}
           {!regional && <li className="country__muted">{t('country.active.noRegion')}</li>}
         </ul>
       )}
