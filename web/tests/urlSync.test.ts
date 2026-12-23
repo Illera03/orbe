@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Catalog, IndicatorMeta } from '../src/state/data'
+import type { Catalog, IndicatorMeta, Layer } from '../src/state/data'
 
 /** Historial de mentira: entradas, posición y `popstate` como en el navegador. */
 function fakeBrowser(start: string, languages = ['es-ES']) {
@@ -146,5 +146,128 @@ describe('urlSync', () => {
     // Enlace antiguo sin idioma, abierto por historial: no cambia el idioma.
     b.push('/orbe/?indicador=densidad')
     expect([app.store.getState().indicatorId, app.store.getState().language]).toEqual(['densidad', 'en'])
+  })
+})
+
+describe('capas y extrusión', () => {
+  const live = {
+    type: 'live',
+    refreshSeconds: 300,
+    defaultVariant: 'dia',
+    variants: [{ id: 'dia' }, { id: 'semana' }],
+  }
+  const layers = [{ id: 'terremotos', data: live }, { id: 'rios', data: { type: 'pmtiles' } }] as Layer[]
+  const bubbles = { ...meta('poblacion'), layer: 'bubbles' } as IndicatorMeta
+  const choropleth = { ...meta('densidad'), layer: 'choropleth' } as IndicatorMeta
+  let layersOk = true
+
+  beforeEach(() => {
+    layersOk = true
+    vi.stubGlobal('fetch', async (url: string) =>
+      url.endsWith('layers.json')
+        ? { ok: layersOk, status: 500, json: async () => ({ generated: '', layers }) }
+        : { ok: true, json: async () => ({ generated: '', indicators: [bubbles, choropleth] }) },
+    )
+  })
+
+  async function start(url: string) {
+    const b = fakeBrowser(url)
+    const app = await load()
+    stop = app.stop
+    const { initIndicator, initLayers } = await import('../src/state/store')
+    await initIndicator()
+    return { b, initLayers, get: app.store.getState }
+  }
+
+  it('un enlace reproduce la vista sin crear entradas', async () => {
+    const url = '/orbe/?indicador=densidad&idioma=es&capas=terremotos:semana,poblacion&extrusion=1'
+    const { b, get, initLayers } = await start(url)
+    await initLayers()
+    expect([get().overlays, get().overlayVariants, get().extrusion]).toEqual([
+      ['terremotos', 'poblacion'],
+      { terremotos: 'semana' },
+      true,
+    ])
+    expect(b.entries).toEqual([url])
+  })
+
+  it('ids y variantes desconocidos, coropletas y el principal se quitan sin tocar el resto ni el historial', async () => {
+    const { b, get, initLayers } = await start(
+      '/orbe/?indicador=poblacion&capas=nada:x,terremotos:siglo,densidad,poblacion,rios:dia',
+    )
+    // Sin capas todavía: solo cae lo que el catálogo ya descarta.
+    expect(get().overlays).toEqual(['nada', 'terremotos', 'rios'])
+    await initLayers()
+    expect([get().overlays, get().overlayVariants]).toEqual([['terremotos', 'rios'], {}])
+    expect(b.entries).toEqual(['/orbe/?indicador=poblacion&idioma=es&capas=terremotos,rios'])
+    get().toggleOverlay('nada')
+    get().toggleOverlay('densidad')
+    get().toggleOverlay('poblacion')
+    get().setOverlayVariant('terremotos', 'siglo')
+    get().setOverlayVariant('rios', 'dia')
+    expect([get().overlays, get().overlayVariants]).toEqual([['terremotos', 'rios'], {}])
+    expect(b.entries).toHaveLength(1)
+  })
+
+  it('cada cambio crea una entrada y «atrás» lo deshace', async () => {
+    const { b, get, initLayers } = await start('/orbe/?indicador=densidad')
+    await initLayers()
+    get().toggleOverlay('poblacion')
+    get().toggleOverlay('terremotos')
+    get().setOverlayVariant('terremotos', 'semana')
+    get().setExtrusion(true)
+    get().setIndicator('poblacion')
+    expect(b.entries).toEqual([
+      '/orbe/?indicador=densidad&idioma=es',
+      '/orbe/?indicador=densidad&idioma=es&capas=poblacion',
+      '/orbe/?indicador=densidad&idioma=es&capas=poblacion,terremotos',
+      '/orbe/?indicador=densidad&idioma=es&capas=poblacion,terremotos:semana',
+      '/orbe/?indicador=densidad&idioma=es&capas=poblacion,terremotos:semana&extrusion=1',
+      '/orbe/?indicador=poblacion&idioma=es&capas=terremotos:semana&extrusion=1',
+    ])
+    b.back()
+    expect([get().indicatorId, get().overlays]).toEqual(['densidad', ['poblacion', 'terremotos']])
+    b.back()
+    expect(get().extrusion).toBe(false)
+    b.back()
+    expect(get().overlayVariants).toEqual({})
+    b.back()
+    b.back()
+    expect(get().overlays).toEqual([])
+    expect(b.entries).toHaveLength(6)
+  })
+
+  it('volver a la variante por defecto o quitar la capa limpia la URL', async () => {
+    const { b, get, initLayers } = await start('/orbe/?capas=terremotos:semana,rios')
+    await initLayers()
+    get().setOverlayVariant('terremotos', 'dia')
+    expect(b.current()).toBe('/orbe/?idioma=es&capas=terremotos,rios')
+    get().setOverlayVariant('terremotos', 'semana')
+    get().toggleOverlay('terremotos')
+    expect([get().overlays, get().overlayVariants]).toEqual([['rios'], {}])
+    expect(b.current()).toBe('/orbe/?idioma=es&capas=rios')
+  })
+
+  it('si layers.json falla: avisa, conserva `capas=` y al reintentar se recupera', async () => {
+    layersOk = false
+    const { b, get, initLayers } = await start('/orbe/?capas=terremotos:semana')
+    await initLayers()
+    expect([get().layers, get().loadErrors]).toEqual([null, ['layers']])
+    get().setIndicator('densidad')
+    expect(b.current()).toBe('/orbe/?indicador=densidad&idioma=es&capas=terremotos:semana')
+    b.back()
+    expect(b.current()).toBe('/orbe/?idioma=es&capas=terremotos:semana')
+    layersOk = true
+    await initLayers()
+    expect([get().loadErrors, get().overlays, get().overlayVariants]).toEqual([[], ['terremotos'], { terremotos: 'semana' }])
+  })
+
+  it('si layers.json falla y nadie pedía capas no hay aviso, salvo al abrirlas', async () => {
+    layersOk = false
+    const { get, initLayers } = await start('/orbe/?capas=poblacion')
+    await initLayers()
+    expect([get().loadErrors, get().overlays]).toEqual([[], ['poblacion']])
+    await initLayers(true)
+    expect(get().loadErrors).toEqual(['layers'])
   })
 })

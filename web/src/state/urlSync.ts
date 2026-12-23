@@ -2,7 +2,7 @@ import { applyUrlState, useAppStore, type AppState } from './store'
 import { parseUrl, serializeUrl } from './url'
 
 /** Cambios que crean una entrada en el historial; año y cámara solo reescriben la actual. */
-const DISCRETE = ['indicatorId', 'selectedCountry', 'mode', 'language', 'projection'] as const
+const DISCRETE = ['indicatorId', 'selectedCountry', 'mode', 'language', 'projection', 'overlays', 'overlayVariants', 'extrusion'] as const
 
 const here = () => `${location.pathname}${location.search}${location.hash}`
 
@@ -36,6 +36,9 @@ function urlOf(s: AppState): string {
       // Siempre explícito: un enlace muestra el idioma de quien lo comparte, no el del navegador de quien lo abre.
       language: s.language,
       projection: s.projection,
+      overlays: s.overlays,
+      overlayVariants: s.overlayVariants,
+      extrusion: s.extrusion,
     },
     location.search,
   )
@@ -63,7 +66,8 @@ export function startUrlSync(): () => void {
   const unsubscribe = useAppStore.subscribe((s, prev) => {
     if (!s.catalog || applying) return
     const url = urlOf(s)
-    if (prev.catalog && !replacing && DISCRETE.some((k) => s[k] !== prev[k])) {
+    // Al llegar las capas solo se quitan de la URL los ids que no existen: tampoco es una navegación.
+    if (prev.catalog && s.layers === prev.layers && !replacing && DISCRETE.some((k) => s[k] !== prev[k])) {
       if (url !== here()) history.pushState(null, '', url)
       committed = url
       return

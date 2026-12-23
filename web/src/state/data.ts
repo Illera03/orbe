@@ -24,7 +24,8 @@ export interface IndicatorMeta {
   /** `total`: el tamaño del país (población, PIB); `rate`: comparable entre países. */
   measure: 'total' | 'rate'
   category: Category
-  layer: 'choropleth'
+  /** `bubbles`: principal o superpuesto a una coropleta (D87). */
+  layer: 'choropleth' | 'bubbles'
   scale: {
     kind: 'sequential' | 'diverging'
     transform: 'linear' | 'log' | 'quantile'
@@ -77,6 +78,61 @@ export function loadData<T>(path: string): Promise<T> {
 }
 
 export const loadCatalog = () => loadData<Catalog>('catalog.json')
+
+/** Contrato de `data/layers.json`; cada campo está explicado al principio de `pipeline/layers.yaml`. */
+export interface LayerVariant {
+  id: string
+  name: Localized
+  url: string
+}
+
+export type LiveData = { type: 'live'; refreshSeconds: number; defaultVariant: string; variants: LayerVariant[] }
+/** `file` es relativo a `data/`. */
+export type GeojsonData = { type: 'geojson'; file: string }
+export type FlowsData = { type: 'flows'; file: string }
+export type PmtilesData = { type: 'pmtiles'; file: string; sourceLayer: string }
+
+export interface LayerStyle {
+  /** Nombre de un token de `theme/tokens.ts`. */
+  color: string
+  /** Atributo `d` de un trazado SVG sobre un lienzo de 24×24. */
+  icon?: string
+  size?: { property: string; domain: [number, number]; range: [number, number] }
+  minzoom?: { property: string; steps: [value: number, zoom: number][] }
+}
+
+export interface LayerField {
+  property: string | Localized
+  label: Localized
+  format: 'text' | 'number' | 'year' | 'datetime'
+  decimals?: number
+  unit?: Localized
+  lang?: 'es' | 'en'
+  title?: true
+}
+
+interface LayerBase {
+  id: string
+  name: Localized
+  description: Localized
+  /** Año fijo de los datos: la capa no sigue el deslizador. */
+  year?: number
+  style: LayerStyle
+  fields: LayerField[]
+  /** Las capas `live` no llevan fecha de consulta. */
+  source: { name: string; url: string; accessed?: string }
+  license: IndicatorMeta['license']
+}
+
+export type Layer = LayerBase &
+  ({ kind: 'flows'; data: FlowsData } | { kind: 'points' | 'lines'; data: GeojsonData | PmtilesData | LiveData })
+
+export interface LayersFile {
+  generated: string
+  layers: Layer[]
+}
+
+export const loadLayers = () => loadData<LayersFile>('layers.json')
 
 export const loadIndicator = (meta: Pick<IndicatorMeta, 'file'>) => loadData<IndicatorData>(meta.file)
 

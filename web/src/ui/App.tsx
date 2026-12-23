@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GlobeMap } from '../map/GlobeMap'
-import { useAppStore } from '../state/store'
+import { initLayers, useAppStore } from '../state/store'
 import { startUrlSync } from '../state/urlSync'
 import { CatalogPanel } from './CatalogPanel'
 import { Dock } from './Dock'
@@ -20,6 +20,12 @@ const CountrySheet = lazyChunk(() => import('./CountrySheet'))
 export function App() {
   const { t } = useTranslation()
   useEffect(startUrlSync, [])
+  // Las capas van detrás del catálogo para no competir con el arranque; «Reintentar» las vuelve a pedir si fallaron.
+  const hasCatalog = useAppStore((s) => !!s.catalog)
+  const loadAttempt = useAppStore((s) => s.loadAttempt)
+  useEffect(() => {
+    if (hasCatalog) void initLayers()
+  }, [hasCatalog, loadAttempt])
   const selected = useAppStore((s) => s.selectedCountry)
   const open = !!selected
 

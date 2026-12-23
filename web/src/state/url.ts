@@ -26,6 +26,11 @@ export interface UrlState {
   /** `null`: sin preferencia en la URL (vale la guardada o la del navegador). */
   language: Language | null
   projection: Projection
+  /** Ids de capas o de indicadores `bubbles`, en orden de activación; aquí aún sin comprobar que existan. */
+  overlays: string[]
+  /** Variante elegida de las capas `live` de `overlays`, por id. En la URL, `capas=terremotos:semana`. */
+  overlayVariants: Record<string, string>
+  extrusion: boolean
 }
 
 export const PARAMS = {
@@ -36,6 +41,8 @@ export const PARAMS = {
   country: 'pais',
   language: 'idioma',
   projection: 'proyeccion',
+  overlays: 'capas',
+  extrusion: 'extrusion',
 } as const
 
 export const MODES: readonly Mode[] = ['explorar', 'tiempo']
@@ -51,6 +58,9 @@ export const DEFAULTS: UrlState = {
   country: null,
   language: null,
   projection: 'globe',
+  overlays: [],
+  overlayVariants: {},
+  extrusion: false,
 }
 
 // Límites de MapLibre; fuera de ellos el valor se descarta. Decimales: ~100 m en lon/lat, sobra para encuadrar países.
@@ -78,6 +88,18 @@ function parseCamera(raw: string | null): Camera | null {
   return camera
 }
 
+function parseOverlays(raw: string | null): Pick<UrlState, 'overlays' | 'overlayVariants'> {
+  const overlays: string[] = []
+  const overlayVariants: Record<string, string> = {}
+  for (const item of raw?.split(',') ?? []) {
+    const [id, variant = ''] = item.split(':')
+    if (!ID.test(id) || overlays.includes(id)) continue
+    overlays.push(id)
+    if (ID.test(variant)) overlayVariants[id] = variant
+  }
+  return { overlays, overlayVariants }
+}
+
 /** Estado leído de `search`; cada parámetro ausente o inválido queda con su valor por defecto. */
 export function parseUrl(search: string): UrlState {
   const p = new URLSearchParams(search)
@@ -93,6 +115,8 @@ export function parseUrl(search: string): UrlState {
     country: A3.test(country) ? country : null,
     language: LANGUAGES.find((l) => l === get('language')) ?? null,
     projection: projection ?? DEFAULTS.projection,
+    ...parseOverlays(get('overlays')),
+    extrusion: get('extrusion') === '1',
   }
 }
 
@@ -112,9 +136,13 @@ export function serializeUrl(state: UrlState, search = ''): string {
   set('country', state.country)
   set('language', state.language)
   set('projection', state.projection === DEFAULTS.projection ? null : PROJECTIONS[state.projection])
+  const variants = new Map(Object.entries(state.overlayVariants))
+  const overlays = state.overlays.map((id) => (variants.has(id) ? `${id}:${variants.get(id)}` : id))
+  set('overlays', overlays.join(',') || null)
+  set('extrusion', state.extrusion ? '1' : null)
   const names = Object.values(PARAMS) as string[]
   for (const [key, value] of new URLSearchParams(search)) if (!names.includes(key)) own.append(key, value)
-  // La coma de `cam` es válida en una query; sin escapar se lee mejor.
-  const query = own.toString().replaceAll('%2C', ',')
+  // La coma y los dos puntos son válidos en una query; sin escapar se leen mejor.
+  const query = own.toString().replaceAll('%2C', ',').replaceAll('%3A', ':')
   return query ? `?${query}` : ''
 }

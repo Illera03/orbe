@@ -7,6 +7,8 @@ export interface Country {
   a3: string
   a2: string
   bbox: Bbox
+  /** [lon, lat] dentro del país: donde va su burbuja. */
+  point: [number, number]
 }
 
 interface Entry {

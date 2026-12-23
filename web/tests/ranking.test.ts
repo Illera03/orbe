@@ -3,7 +3,7 @@ import { valuesForYear } from '../src/map/colorScale'
 import { numberFormat, rankCountries } from '../src/ui/rankingOrder'
 import type { CountryEntry } from '../src/ui/countryIndex'
 
-const country = (a3: string, name: string): CountryEntry => ({ a3, a2: a3.slice(0, 2), name, bbox: [0, 0, 1, 1], keys: [] })
+const country = (a3: string, name: string): CountryEntry => ({ a3, a2: a3.slice(0, 2), name, bbox: [0, 0, 1, 1], point: [0, 0], keys: [] })
 const countries = [country('ESP', 'España'), country('FRA', 'Francia'), country('AUT', 'Austria'), country('CHL', 'Chile')]
 const data = {
   id: 'x',
