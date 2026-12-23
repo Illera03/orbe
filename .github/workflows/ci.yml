@@ -37,8 +37,13 @@ jobs:
         run: node tests/presupuesto-js.mjs
 
   # Comprobaciones lentas (D41): Lighthouse, e2e y capturas. En los PR avisan sin bloquear el merge;
-  # en main se ejecutan tras integrar y un rojo se arregla en el momento.
+  # en main se ejecutan tras integrar y un rojo se arregla en el momento. En tres partes paralelas: en fila rozaban los
+  # 20 min en un runner lento.
   pesado:
+    strategy:
+      fail-fast: false
+      matrix:
+        parte: [chromium, webkit, lighthouse-capturas]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -55,22 +60,24 @@ jobs:
       - run: npm run build
       # Aserciones con los umbrales de lighthouserc.cjs (D39).
       - name: Lighthouse escritorio
+        if: ${{ matrix.parte == 'lighthouse-capturas' }}
         run: npx lhci autorun --config=lighthouserc.cjs
         env:
           LH_FORM: desktop
       - name: Lighthouse móvil
+        if: ${{ !cancelled() && matrix.parte == 'lighthouse-capturas' }}
         run: npx lhci autorun --config=lighthouserc.cjs
         env:
           LH_FORM: mobile
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && matrix.parte == 'lighthouse-capturas' }}
         run: node tests/lighthouse-resumen.mjs >> "$GITHUB_STEP_SUMMARY"
-      - if: ${{ !cancelled() }}
+      - if: ${{ !cancelled() && matrix.parte == 'lighthouse-capturas' }}
         uses: actions/upload-artifact@v7
         with:
           name: lighthouse
           path: web/lighthouse/
           retention-days: 14
-      # Las e2e corren aunque Lighthouse dé rojo, para no ocultar sus fallos.
+      # Las capturas corren aunque Lighthouse dé rojo, para no ocultar sus fallos.
       - name: Versión de Playwright
         if: ${{ !cancelled() }}
         id: pw
@@ -79,20 +86,17 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.parte == 'webkit' && 'webkit' || 'chromium' }}
       # Con caché solo se instalan las dependencias del sistema; sin ella, también los navegadores.
       - if: ${{ !cancelled() }}
-        run: npx playwright install --with-deps chromium webkit
+        run: npx playwright install --with-deps ${{ matrix.parte == 'webkit' && 'webkit' || 'chromium' }}
         timeout-minutes: 8
-      # Traza de los fallos (con los tiempos de cada paso) en el artefacto informe-playwright.
-      - if: ${{ !cancelled() }}
-        run: npm run e2e -- --trace=retain-on-failure
-      # Las capturas y su subida no dependen de que e2e pase; informe y resultados aparte para no pisar los de e2e.
-      - if: ${{ !cancelled() }}
-        run: npm run capturas -- --output=test-results-capturas
-        env:
-          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-capturas
-      - if: ${{ !cancelled() }}
+      # Traza de los fallos (con los tiempos de cada paso) en el artefacto informe-playwright-<parte>.
+      - if: ${{ !cancelled() && matrix.parte != 'lighthouse-capturas' }}
+        run: npx playwright test --project=${{ matrix.parte }} --trace=retain-on-failure
+      - if: ${{ !cancelled() && matrix.parte == 'lighthouse-capturas' }}
+        run: npm run capturas
+      - if: ${{ !cancelled() && matrix.parte == 'lighthouse-capturas' }}
         uses: actions/upload-artifact@v7
         with:
           name: capturas
@@ -101,8 +105,8 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: informe-playwright
+          name: informe-playwright-${{ matrix.parte }}
           path: |
-            web/playwright-report*/
-            web/test-results*/
+            web/playwright-report/
+            web/test-results/
           retention-days: 14
