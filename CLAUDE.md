@@ -28,7 +28,7 @@ de alcance lo decides tú y lo anotas en `docs/DECISIONS.md`.
 - LCP < 2,5 s y CLS < 0,1 en escritorio. Lighthouse de rendimiento ≥ 85 en escritorio y ≥ 70 en móvil, medido a mano
   en hardware real al cerrar cada hito; en CI, los umbrales de D39.
 - Globo a 60 fps en un portátil medio y ≥ 30 fps en un móvil de gama media con la coropleta activa.
-- Ningún fichero de datos > 2 MB; un indicador carga en < 300 ms con caché.
+- Ningún fichero de datos que se descargue entero > 2 MB (los PMTiles van por rangos, D86); un indicador carga en < 300 ms con caché.
 - Si un efecto no cabe en el presupuesto, se degrada o se quita.
 
 ## Textos e idiomas

@@ -180,7 +180,7 @@ Las versiones exactas se fijan en el hito M0 y no se cambian sin anotarlo en el 
 | Base de la web | React 19, TypeScript estricto y Vite (D15) | Ecosistema maduro, tipado y build rápido |
 | Estado | Zustand, sincronizado con los parámetros de la URL | Ligero; la URL es la fuente de verdad para compartir |
 | Mapa | MapLibre GL JS v6 con proyección de globo (D27) | Código abierto, sin claves, globo con transición a plano |
-| Capas avanzadas | deck.gl con `MapboxOverlay`, cargado bajo demanda | Burbujas, flujos, extrusión y miles de puntos con buen rendimiento |
+| Capas avanzadas | Capas nativas de MapLibre; deck.gl de reserva, bajo demanda (D83) | Burbujas, puntos, flujos y extrusión con soporte de globo y sin descarga extra |
 | Escalas y proyecciones | d3-scale, d3-scale-chromatic y d3-geo | Escalas de color correctas y vista Equal Earth en v2 |
 | Gráficas de la ficha | Observable Plot | Gráficas pequeñas y limpias con poco código |
 | Mapa base | OpenFreeMap con estilos propios para cada tema | Teselas vectoriales gratuitas sin clave ni límites declarados |
@@ -234,7 +234,7 @@ Los umbrales de esta tabla se comprueban en CI y los marcados como manuales se r
 | Carga inicial | JavaScript inicial de 500 KB comprimido como máximo; deck.gl y los modos secundarios se cargan bajo demanda | Presupuesto de tamaño en el build |
 | Velocidad | LCP por debajo de 2,5 s y CLS por debajo de 0,1 en escritorio; Lighthouse de rendimiento de 85 o más en escritorio y 70 o más en móvil | Lighthouse CI |
 | Fluidez | Globo a 60 fps en un portátil medio y 30 fps o más en un móvil de gama media, con la coropleta activa | Manual, con el panel de rendimiento del navegador |
-| Datos | Un indicador se carga en menos de 300 ms con caché; ningún fichero de datos supera 2 MB | Test del pipeline |
+| Datos | Un indicador se carga en menos de 300 ms con caché; ningún fichero de datos que se descargue entero supera 2 MB (D86) | Test del pipeline |
 | Accesibilidad | WCAG 2.2 AA en toda la interfaz; navegación completa con teclado; alternativa textual al mapa (tabla ordenable del indicador activo) | axe-core en Playwright y revisión manual |
 | Idiomas | Español e inglés completos, español por defecto; ningún texto fijo en el código | Test que falla si falta una clave en un idioma |
 | Navegadores | Últimas dos versiones de Chrome, Firefox, Safari y Edge; Safari en iOS 17 o superior; si no hay WebGL2, mensaje claro | Playwright en Chromium, Firefox y WebKit |
