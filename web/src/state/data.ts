@@ -94,6 +94,8 @@ export interface CountryFacts {
 export interface Facts {
   /** Fuente y licencia de cada campo (la sección de fuentes llega en INT-11). */
   sources: { id: string; fields: string[]; source: IndicatorMeta['source']; license: IndicatorMeta['license'] }[]
+  /** Nombres de los códigos de `languages` y `currencies` (CLDR): los navegadores no saben nombrarlos todos. */
+  names: Record<'languages' | 'currencies', Record<string, Localized>>
   countries: Record<string, CountryFacts>
 }
 

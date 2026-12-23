@@ -185,7 +185,7 @@ FACTS_SOURCES = [
     {
         "id": "cldr",
         "fields": ["languages", "currencies"],
-        "source": {"name": "Unicode CLDR 49, supplemental territoryInfo, currencyData (cldr-json 49.0.0)", "url": "https://github.com/unicode-org/cldr-json/tree/49.0.0/cldr-json/cldr-core/supplemental"},
+        "source": {"name": "Unicode CLDR 49 (cldr-json 49.0.0)", "url": "https://github.com/unicode-org/cldr-json/tree/49.0.0"},
         "license": {
             "id": "Unicode-3.0",
             "url": "https://www.unicode.org/license.txt",
@@ -216,6 +216,13 @@ def fetch_facts(valid: set[str], data_dir: Path = DATA) -> tuple[dict[str, dict]
     from sources import cldr, wikidata, worldbank
 
     return wikidata.parse(wikidata.fetch(), valid), cldr.records(a2_to_a3(data_dir)), worldbank.regions(valid)
+
+
+def fetch_names(countries: dict[str, dict]) -> dict[str, dict]:
+    """Nombres en es y en de los idiomas y monedas de `countries` (CLDR)."""
+    from sources import cldr
+
+    return cldr.names(countries)
 
 
 def build_facts(wd: dict[str, dict], langs: dict[str, dict], regions: dict[str, str]) -> dict[str, dict]:
@@ -256,7 +263,8 @@ def dump_facts(data: dict) -> bytes:
     """Un país por línea: el diff mensual se lee país a país."""
     rows = [f"{json.dumps(a3)}:{json.dumps(c, ensure_ascii=False, separators=(',', ':'))}" for a3, c in data["countries"].items()]
     head = json.dumps(data["sources"], ensure_ascii=False, separators=(",", ":"))
-    return ('{"sources":' + head + ',\n"countries":{\n' + ",\n".join(rows) + "\n}}\n").encode()
+    names = json.dumps(data["names"], ensure_ascii=False, separators=(",", ":"))
+    return ('{"sources":' + head + ',\n"names":' + names + ',\n"countries":{\n' + ",\n".join(rows) + "\n}}\n").encode()
 
 
 def run_facts(data_dir: Path = DATA, fetch=None, today: str | None = None) -> dict[str, str]:
@@ -268,14 +276,17 @@ def run_facts(data_dir: Path = DATA, fetch=None, today: str | None = None) -> di
         valid = valid_codes(data_dir)
         countries = build_facts(*(fetch or (lambda v: fetch_facts(v, data_dir)))(valid))
         validate_facts(countries, valid)
+        names = fetch_names(countries)
         prev_sources = {s["id"]: s for s in prev["sources"]} if prev else {}
         sources = []
         for s in FACTS_SOURCES:
             # `accessed` de cada fuente cambia solo si cambian sus campos (D46).
             part = lambda cs: {a3: {f: c[f] for f in s["fields"] if f in c} for a3, c in cs.items()}  # noqa: E731
             same = s["id"] in prev_sources and part(prev["countries"]) == part(countries)
+            if s["id"] == "cldr":
+                same = same and prev.get("names") == names
             sources.append({**s, "source": {**s["source"], "accessed": prev_sources[s["id"]]["source"]["accessed"] if same else today}})
-        data = {"sources": sources, "countries": countries}
+        data = {"sources": sources, "names": names, "countries": countries}
         blob = dump_facts(data)
         if len(blob) > FACTS_MAX_BYTES:
             raise ValueError(f"{len(blob)} bytes, más de {FACTS_MAX_BYTES}")

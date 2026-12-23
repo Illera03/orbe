@@ -6,7 +6,6 @@ import { useAppStore } from '../state/store'
 import { CountryCharts } from './CountryCharts'
 import { buildIndex, type Country, type CountryEntry } from './countryIndex'
 import { dataSpan, groupStats } from './countryStats'
-import { displayNames } from './countryName'
 import { numberFormat } from './rankingOrder'
 import { ExternalLink, LicenseLink } from './SourceCard'
 
@@ -184,6 +183,9 @@ function KeyFacts({ a3, facts, metas, data }: { a3: string; facts: Facts; metas:
   const language = useAppStore((s) => s.language)
   const { capitals = [], languages = [], currencies = [] } = facts.countries[a3] ?? {}
   const list = new Intl.ListFormat(language)
+  // Sin repetidos: dos escrituras o variedades pueden compartir nombre (serbio, comorense).
+  // El código, solo si el navegador guarda en caché un facts.json anterior a `names`.
+  const names = (field: 'languages' | 'currencies', codes: string[]) => [...new Set(codes.map((c) => facts.names?.[field][c]?.[language] ?? c))]
   const text = (label: 'capital' | 'language' | 'currency', items: string[]) => (
     <div className={`country__fact country__fact--${label}`}>
       <dt>{t(`country.facts.${label}`, { count: items.length || 1 })}</dt>
@@ -218,8 +220,8 @@ function KeyFacts({ a3, facts, metas, data }: { a3: string; facts: Facts; metas:
               </div>
             )
           })}
-        {text('language', displayNames('language', languages, language))}
-        {text('currency', displayNames('currency', currencies, language))}
+        {text('language', names('languages', languages))}
+        {text('currency', names('currencies', currencies))}
       </dl>
     </section>
   )

@@ -1,0 +1,188 @@
+{
+ "es": [
+  {
+   "main": {
+    "es": {
+     "localeDisplayNames": {
+      "languages": {
+       "af": "afrikáans",
+       "an": "aragonés",
+       "ast": "asturiano",
+       "ay": "aimara",
+       "ca": "catalán",
+       "da": "danés",
+       "de": "alemán",
+       "dsb": "bajo sorbio",
+       "el": "griego",
+       "en": "inglés",
+       "es": "español",
+       "eu": "euskera",
+       "fr": "francés",
+       "frr": "frisón septentrional",
+       "frs": "frisón oriental",
+       "gl": "gallego",
+       "gn": "guaraní",
+       "gsw": "alemán suizo",
+       "hak": "chino hakka",
+       "hi": "hindi",
+       "hr": "croata",
+       "hsb": "alto sorbio",
+       "it": "italiano",
+       "ksh": "kölsch",
+       "ku": "kurdo",
+       "nan": "chino min nan",
+       "nd": "ndebele septentrional",
+       "nds": "bajo alemán",
+       "nl": "neerlandés",
+       "nr": "ndebele meridional",
+       "nso": "sotho septentrional",
+       "ny": "nyanja",
+       "oc": "occitano",
+       "pl": "polaco",
+       "qu": "quechua",
+       "ru": "ruso",
+       "sn": "shona",
+       "sr": "serbio",
+       "ss": "suazi",
+       "st": "sotho meridional",
+       "sw": "suajili",
+       "tn": "setsuana",
+       "tr": "turco",
+       "trv": "taroko",
+       "ts": "tsonga",
+       "ve": "venda",
+       "xh": "xhosa",
+       "zh": "chino",
+       "zh-Hant": "chino tradicional",
+       "zu": "zulú"
+      }
+     }
+    }
+   }
+  },
+  {
+   "main": {
+    "es": {
+     "numbers": {
+      "currencies": {
+       "BOB": {
+        "displayName": "boliviano"
+       },
+       "EUR": {
+        "displayName": "euro"
+       },
+       "TWD": {
+        "displayName": "nuevo dólar taiwanés"
+       },
+       "USD": {
+        "displayName": "dólar estadounidense"
+       },
+       "ZAR": {
+        "displayName": "rand sudafricano"
+       },
+       "ZWG": {
+        "displayName": "oro zimbabuense"
+       }
+      }
+     }
+    }
+   }
+  }
+ ],
+ "en": [
+  {
+   "main": {
+    "en": {
+     "localeDisplayNames": {
+      "languages": {
+       "af": "Afrikaans",
+       "an": "Aragonese",
+       "aro": "Araona",
+       "ast": "Asturian",
+       "ay": "Aymara",
+       "bar": "Bavarian",
+       "ca": "Catalan",
+       "da": "Danish",
+       "de": "German",
+       "dsb": "Lower Sorbian",
+       "el": "Greek",
+       "en": "English",
+       "es": "Spanish",
+       "eu": "Basque",
+       "ext": "Extremaduran",
+       "fr": "French",
+       "frr": "Northern Frisian",
+       "frs": "Eastern Frisian",
+       "gl": "Galician",
+       "gn": "Guarani",
+       "gsw": "Swiss German",
+       "hak": "Hakka Chinese",
+       "hi": "Hindi",
+       "hr": "Croatian",
+       "hsb": "Upper Sorbian",
+       "it": "Italian",
+       "ksh": "Colognian",
+       "ku": "Kurdish",
+       "nan": "Min Nan Chinese",
+       "nd": "North Ndebele",
+       "nds": "Low German",
+       "nl": "Dutch",
+       "nr": "South Ndebele",
+       "nso": "Northern Sotho",
+       "ny": "Nyanja",
+       "oc": "Occitan",
+       "pfl": "Palatine German",
+       "pl": "Polish",
+       "qu": "Quechua",
+       "ru": "Russian",
+       "sn": "Shona",
+       "sr": "Serbian",
+       "ss": "Swati",
+       "st": "Southern Sotho",
+       "stq": "Saterland Frisian",
+       "sw": "Swahili",
+       "tn": "Tswana",
+       "tr": "Turkish",
+       "trv": "Taroko",
+       "ts": "Tsonga",
+       "ve": "Venda",
+       "vmf": "Main-Franconian",
+       "xh": "Xhosa",
+       "zh": "Chinese",
+       "zh-Hant": "Traditional Chinese",
+       "zu": "Zulu"
+      }
+     }
+    }
+   }
+  },
+  {
+   "main": {
+    "en": {
+     "numbers": {
+      "currencies": {
+       "BOB": {
+        "displayName": "Bolivian Boliviano"
+       },
+       "EUR": {
+        "displayName": "Euro"
+       },
+       "TWD": {
+        "displayName": "New Taiwan Dollar"
+       },
+       "USD": {
+        "displayName": "US Dollar"
+       },
+       "ZAR": {
+        "displayName": "South African Rand"
+       },
+       "ZWG": {
+        "displayName": "Zimbabwean Gold"
+       }
+      }
+     }
+    }
+   }
+  }
+ ]
+}

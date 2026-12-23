@@ -84,6 +84,14 @@ def test_cldr_idiomas_y_monedas():
     assert langs["TWN"]["languages"][0] == "zh-Hant"  # BCP 47 para Intl.DisplayNames
 
 
+def test_cldr_nombres():
+    names = cldr.parse_names(load("cldr_names.json"), {"XXX": {"languages": ["sr-Latn", "zdj"]}})["languages"]
+    assert names["sr-Latn"] == {"es": "serbio", "en": "Serbian"}  # sin nombre propio, el del idioma
+    assert names["zdj"] == {"es": "comorense", "en": "Comorian"}  # CLDR no lo nombra
+    with pytest.raises(ValueError, match="qqq"):
+        cldr.parse_names(load("cldr_names.json"), {"XXX": {"languages": ["qqq"]}})
+
+
 def _row(a3, item, prop, st, rank="NormalRank", **extra):
     b = {"a3": a3, "item": f"Q{item}", "prop": prop, "st": st, "rank": f"http://wikiba.se/ontology#{rank}", **extra}
     return {k: {"value": v} for k, v in b.items()}
@@ -138,7 +146,9 @@ def test_contrato_y_sin_diff(data_dir):
     assert bd.run_facts(data_dir, today="2026-01-01") == {}
     raw = (data_dir / bd.FACTS).read_bytes()
     data = json.loads(raw)
-    assert set(data) == {"sources", "countries"}
+    assert set(data) == {"sources", "names", "countries"}
+    assert data["names"]["languages"]["ss"] == {"es": "suazi", "en": "Swati"}  # Chromium no lo sabe nombrar
+    assert data["names"]["currencies"]["EUR"] == {"es": "euro", "en": "Euro"}
     assert [(s["id"], s["license"]["id"]) for s in data["sources"]] == [
         ("wikidata", "CC0-1.0"), ("cldr", "Unicode-3.0"), ("worldbank", "CC-BY-4.0")
     ]
@@ -208,12 +218,12 @@ def test_resumen_lista_cambios_y_fallos(data_dir):
     def moved(valid):
         wd, langs, reg = recorded_facts(valid)
         wd["ESP"]["capitals"] = [{"es": "Toledo", "en": "Toledo"}]
-        langs["DEU"]["currencies"] = ["DEM"]
+        langs["DEU"]["currencies"] = ["USD"]
         return wd, langs, reg
 
     assert resumen.main(out, entries, data_dir, fetch=lambda e, v: recs, fetch_facts=moved, today="2026-02-01") == 0
     md = out.read_text()
-    assert "- DEU `currencies`: EUR → DEM" in md and "- ESP `capitals`: Madrid → Toledo" in md
+    assert "- DEU `currencies`: EUR → USD" in md and "- ESP `capitals`: Madrid → Toledo" in md
     assert resumen.main(out, entries, data_dir, fetch=lambda e, v: recs, fetch_facts=_boom, today="2026-03-01") == 2
     md = out.read_text()
     assert f"`{bd.FACTS}`: OSError: HTTP Error 500" in md and "sin publicación previa" not in md
@@ -231,6 +241,9 @@ def test_facts_publicado(monkeypatch):
     monkeypatch.setattr(bd, "MIN_FACTS", REAL_MIN_FACTS)
     bd.validate_facts(data["countries"], VALID)
     c = data["countries"]
+    for field, names in data["names"].items():
+        assert names.keys() == {x for v in c.values() for x in v.get(field, [])}
+        assert all(n["es"] and n["en"] for n in names.values())
     assert c["ESP"]["currencies"] == ["EUR"] and es(c["ESP"]["capitals"]) == {"Madrid"}
     assert es(c["BOL"]["capitals"]) == {"Sucre", "La Paz"} and len(c["ZAF"]["capitals"]) == 3
 
