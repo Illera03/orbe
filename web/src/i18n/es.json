@@ -24,6 +24,12 @@
       "none": "Ninguno",
       "pib": "PIB",
       "poblacion": "Población",
+      "base": "Bajo las tapas",
+      "bases": {
+        "none": "Nada",
+        "floor": "Suelo de 20 km",
+        "fill": "Coropleta"
+      },
       "max": "Altura máxima: {{km}} km",
       "circles": "Círculos",
       "points": "Iconos",

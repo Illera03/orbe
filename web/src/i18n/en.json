@@ -24,6 +24,12 @@
       "none": "None",
       "pib": "GDP",
       "poblacion": "Population",
+      "base": "Under the caps",
+      "bases": {
+        "none": "Nothing",
+        "floor": "20 km floor",
+        "fill": "Choropleth"
+      },
       "max": "Maximum height: {{km}} km",
       "circles": "Circles",
       "points": "Icons",

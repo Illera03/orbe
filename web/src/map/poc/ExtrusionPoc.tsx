@@ -3,7 +3,7 @@ import type * as maplibregl from 'maplibre-gl'
 import { useTranslation } from 'react-i18next'
 import { loadCatalog, loadData, loadIndicator } from '../../state/data'
 import { applyTheme, mapColors, MAP_STYLE_URL, themes } from '../../theme'
-import { FILL_LAYER, onMapSurface, SELECTED_STATE, SOURCE } from '../choropleth'
+import { COUNTRY_ID_PROPERTY, FILL_LAYER, NODATA_LAYER, onMapSurface, SELECTED_STATE, SOURCE, stripes } from '../choropleth'
 import { colorScaleFor, valuesForYear } from '../colorScale'
 import { createMap } from '../createMap'
 import { animateProjection, cameraMs, globeStyle, type Bbox } from '../globe'
@@ -17,6 +17,12 @@ const THEME = 'dark'
 const EXTRUSION = 'poc-extrusion'
 const ICON = 'poc-triangle'
 const INDICATORS = ['pib', 'poblacion'] as const
+/** Qué hay bajo las tapas, que en globo se hunden a trozos si miden pocos km: nada, un suelo común o la coropleta plana. */
+const BASES = ['none', 'floor', 'fill'] as const
+type Base = (typeof BASES)[number]
+const FLOOR_M = 20_000
+/** Con la luz de serie (0,5) la tapa se oscurece hacia el limbo y no casa con la coropleta plana de debajo. */
+const LIGHT = { none: 0.5, floor: 0.5, fill: 0.2 }
 type Indicator = '' | (typeof INDICATORS)[number]
 /** Capas nativas de la prueba, por su control. */
 const NATIVE = { lines: 'poc-lines', circles: 'poc-circles', points: 'poc-points' } as const
@@ -55,6 +61,7 @@ async function addPocLayers(map: maplibregl.Map) {
   add(NATIVE.points, collection(spherePoints(300).map((coordinates) => feature({ type: 'Point', coordinates }))))
   add(NATIVE.lines, collection(ARCS.map(([a, b]) =>
     feature({ type: 'LineString', coordinates: greatCircleArc([a.lon, a.lat], [b.lon, b.lat]).map(([x, y]) => [x, y]) }))))
+  map.addImage(map.getPaintProperty(NODATA_LAYER, 'fill-pattern') as string, stripes(THEME), { pixelRatio: 2 })
   map.addImage(ICON, triangle(pink), { pixelRatio: 2 })
   // Sobre las líneas y bajo las etiquetas de lugares.
   const layers = map.getStyle().layers
@@ -96,6 +103,7 @@ export function ExtrusionPoc() {
   const [spin, setSpin] = useState(false)
   const [extruded, setExtruded] = useState(true)
   const [indicator, setIndicator] = useState<Indicator>('pib')
+  const [base, setBase] = useState<Base>('none')
   const [maxKm, setMaxKm] = useState(1500)
   const [native, setNative] = useState<Record<Native, boolean>>({ lines: false, circles: false, points: false })
   const [selected, setSelected] = useState<string | null>(null)
@@ -135,9 +143,11 @@ export function ExtrusionPoc() {
   useEffect(() => {
     if (!map) return
     map.setLayoutProperty(EXTRUSION, 'visibility', extruded ? 'visible' : 'none')
-    map.setLayoutProperty(FILL_LAYER, 'visibility', extruded ? 'none' : 'visible')
+    map.setLayoutProperty(FILL_LAYER, 'visibility', extruded && base !== 'fill' ? 'none' : 'visible')
+    map.setLayoutProperty(NODATA_LAYER, 'visibility', extruded && base === 'fill' ? 'visible' : 'none')
+    map.setLight({ intensity: LIGHT[base] })
     for (const id of Object.keys(NATIVE) as Native[]) map.setLayoutProperty(NATIVE[id], 'visibility', native[id] ? 'visible' : 'none')
-  }, [map, extruded, native])
+  }, [map, extruded, base, native])
 
   useEffect(() => {
     if (!map) return
@@ -147,12 +157,16 @@ export function ExtrusionPoc() {
       const data = meta && (await loadIndicator(meta))
       if (stale) return
       map.removeFeatureState(SOURCE)
+      const floor = base === 'floor' ? FLOOR_M : 0
+      map.setPaintProperty(EXTRUSION, 'fill-extrusion-height', ['coalesce', ['feature-state', 'height'], floor])
       if (!meta || !data) return
       const values = valuesForYear(data, meta.latestYear)
       const scale = colorScaleFor(meta, data)
+      // Con la coropleta debajo, los países sin dato (y la Antártida) no se extruyen: se quedan planos, con su rayado.
+      map.setFilter(EXTRUSION, base === 'fill' ? ['in', ['get', COUNTRY_ID_PROPERTY], ['literal', [...values.keys()]]] : null)
       const top = Math.max(...values.values())
       // Altura lineal desde cero: el país mayor mide `maxKm` y los demás, su proporción exacta.
-      for (const [id, v] of values) map.setFeatureState({ ...SOURCE, id }, { color: scale.color(v), height: (v / top) * maxKm * 1000 })
+      for (const [id, v] of values) map.setFeatureState({ ...SOURCE, id }, { color: scale.color(v), height: (v / top) * maxKm * 1000 + floor })
     }
     paint().catch((error: unknown) => {
       console.error(error)
@@ -161,19 +175,19 @@ export function ExtrusionPoc() {
     return () => {
       stale = true
     }
-  }, [map, indicator, maxKm])
+  }, [map, indicator, maxKm, base])
 
   useEffect(() => {
     if (!map) return
-    const layers = [extruded ? EXTRUSION : FILL_LAYER]
     const onClick = (e: maplibregl.MapMouseEvent) => {
       // Un país elevado puede asomar fuera del disco: ahí solo vale lo que diga la extrusión.
-      const hit = extruded || onMapSurface(map, e.point) ? map.queryRenderedFeatures(e.point, { layers })[0] : undefined
+      const at = (layer: string) => map.queryRenderedFeatures(e.point, { layers: [layer] })[0]
+      const hit = (extruded && at(EXTRUSION)) || ((!extruded || base === 'fill') && onMapSurface(map, e.point) ? at(FILL_LAYER) : undefined)
       setSelected(hit ? String(hit.id) : null)
     }
     map.on('click', onClick)
     return () => void map.off('click', onClick)
-  }, [map, extruded])
+  }, [map, extruded, base])
 
   useEffect(() => {
     if (!map || !selected) return
@@ -201,6 +215,12 @@ export function ExtrusionPoc() {
           <select value={indicator} onChange={(e) => setIndicator(e.target.value as Indicator)}>
             <option value="">{t('poc.extrusion.none')}</option>
             {INDICATORS.map((id) => <option key={id} value={id}>{t(`poc.extrusion.${id}`)}</option>)}
+          </select>
+        </label>
+        <label>
+          {t('poc.extrusion.base')}{' '}
+          <select value={base} onChange={(e) => setBase(e.target.value as Base)}>
+            {BASES.map((id) => <option key={id} value={id}>{t(`poc.extrusion.bases.${id}`)}</option>)}
           </select>
         </label>
         <label>
