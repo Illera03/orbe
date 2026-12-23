@@ -14,6 +14,22 @@
     },
     "pmtiles": {
       "title": "PoC PMTiles: países"
+    },
+    "extrusion": {
+      "title": "PoC extrusión y capas nativas",
+      "projection": "Plano",
+      "spin": "Girar",
+      "height": "Extrusión",
+      "indicator": "Indicador",
+      "none": "Ninguno",
+      "pib": "PIB",
+      "poblacion": "Población",
+      "max": "Altura máxima: {{km}} km",
+      "circles": "Círculos",
+      "points": "Iconos",
+      "lines": "Arcos",
+      "selected": "País: {{id}}",
+      "error": "No se han podido cargar los datos"
     }
   },
   "topbar": {

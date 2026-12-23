@@ -14,6 +14,22 @@
     },
     "pmtiles": {
       "title": "PMTiles PoC: countries"
+    },
+    "extrusion": {
+      "title": "Extrusion and native layers PoC",
+      "projection": "Flat",
+      "spin": "Spin",
+      "height": "Extrusion",
+      "indicator": "Indicator",
+      "none": "None",
+      "pib": "GDP",
+      "poblacion": "Population",
+      "max": "Maximum height: {{km}} km",
+      "circles": "Circles",
+      "points": "Icons",
+      "lines": "Arcs",
+      "selected": "Country: {{id}}",
+      "error": "The data could not be loaded"
     }
   },
   "topbar": {
