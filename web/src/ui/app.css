@@ -20,8 +20,8 @@ body {
   border: var(--border-width) solid var(--color-panel-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-panel);
+  /* Sin -webkit-: el minificador lo añade solo; escrito a mano detrás, borraba la propiedad estándar. */
   backdrop-filter: blur(var(--blur-panel));
-  -webkit-backdrop-filter: blur(var(--blur-panel));
 }
 
 /*
@@ -30,7 +30,6 @@ body {
  */
 [data-theme='light'] .panel {
   backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 
 .topbar {
