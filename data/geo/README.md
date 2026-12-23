@@ -7,7 +7,7 @@ Geometría de países de producción y tabla de encuadres.
   [nvkelso/natural-earth-vector](https://github.com/nvkelso/natural-earth-vector),
   <https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_50m_admin_0_countries.geojson>).
 - Licencia: dominio público ([términos de Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/)).
-- Fecha de consulta y generación: 2026-11-13.
+- Fecha de consulta y generación: 2026-11-13 (`countries.json`, regenerado el 2026-12-24 para añadir `point`).
 - Fronteras en disputa: representación de facto de Natural Earth.
 
 ## countries.pmtiles
@@ -24,7 +24,7 @@ validados en #7). Unos 1,4 MB. Propiedades por polígono:
 Lista de 237 países con código ISO, ordenada por `a3`, una entrada por línea:
 
 ```json
-{"a3":"ESP","a2":"ES","bbox":[-18.17,27.64,4.33,43.77]}
+{"a3":"ESP","a2":"ES","bbox":[-18.17,27.64,4.33,43.77],"point":[-3.46,40.09]}
 ```
 
 - `bbox` es `[oeste, sur, este, norte]` en grados, redondeado hacia fuera a 0,01°, pensado para encuadrar la cámara:
@@ -34,6 +34,9 @@ Lista de 237 países con código ISO, ordenada por `a3`, una entrada por línea:
   (islas Chatham) y Rusia (Chukotka). La Antártida va de -180 a 180.
 - Encuadres fijados a mano (`BBOX_OVERRIDE` en el script): EE. UU. `[-172.0,24.54,-66.98,71.41]`, cortado en el
   estrecho de Bering. Deja fuera las Aleutianas occidentales y no cruza el antimeridiano (unos 105° en vez de 120°).
+- `point` es `[longitud, latitud]` en grados con 2 decimales, siempre dentro de `bbox`: el punto de rótulo de Natural Earth
+  (`LABEL_X`, `LABEL_Y`), donde van las burbujas y los extremos de los flujos. En tres territorios ese punto cae fuera
+  del encuadre y se usa el centro de este: Territorio Británico del Océano Índico (`IOT`), Macao (`MAC`) y el Vaticano (`VAT`).
 - El PMTiles se genera sin rutas locales en sus metadatos (`name` y `description` fijos) y es reproducible byte a byte.
 
 ## Casos especiales

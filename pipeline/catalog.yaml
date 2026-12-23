@@ -4,6 +4,7 @@
 # `range` es el rango plausible [mín, máx]: un valor fuera de él impide publicar el indicador.
 # `since` (opcional) es el primer año publicado: los anteriores se descartan antes de validar.
 # `measure`: `total` si es una magnitud absoluta que crece con el tamaño del país; `rate` si es tasa, porcentaje, media o per cápita.
+# `layer`: `choropleth` o `bubbles` (burbujas proporcionales), que exige `measure: total`. `scale` es obligatoria en ambas.
 # Categorías: demografia, economia, salud, educacion, medio-ambiente, energia, geografia, sociedad.
 
 - id: esperanza-vida

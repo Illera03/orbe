@@ -1,0 +1,80 @@
+# Capas superpuestas: puntos, líneas y flujos que se dibujan encima de la coropleta. Cada entrada se valida con
+# `Layer` (build_data.py) y se publica en data/layers.json; añadir una capa no debe tocar la interfaz.
+# Los valores opcionales que faltan no salen en el JSON.
+#
+# id           Va en la URL (`capas=`): minúsculas ASCII y distinto de todos los ids de catalog.yaml.
+# name, description   Textos es/en.
+# kind         points | lines | flows
+# year         Opcional: año fijo de los datos. La capa lo dice en la leyenda y no sigue el deslizador de año.
+# data.type    De dónde salen los datos. `file` lo añade el pipeline y es relativo a data/:
+#   geojson    layers/<id>.json. Lo descarga cada mes `source.module` con `layer(valid) -> FeatureCollection`. Máximo 2 MB.
+#   flows      layers/<id>.json: [[a3 de origen, a3 de destino, valor > 0], …]. También con `source.module`. Máximo 2 MB.
+#   pmtiles    layers/<id>.pmtiles, con la capa `sourceLayer`. Se genera a mano con un script de pipeline/geo/ y se lee
+#              por rangos, sin tope de 2 MB. Lleva `source.accessed` (AAAA-MM-DD), que se actualiza al regenerarlo.
+#   live       GeoJSON que pide el navegador cada `refreshSeconds`; aquí no se descarga, así que no lleva fecha de consulta.
+#              `variants` son las opciones que elige el usuario (id, name, url https) y `defaultVariant`, la inicial.
+# style
+#   color      Nombre de un token de web/src/theme/tokens.ts, nunca un color.
+#   icon       Opcional: trazado SVG (atributo `d`) sobre un lienzo de 24×24.
+#   size       Opcional: diámetro de los puntos o grosor de las líneas y flujos, en px. `domain` [mín, máx] de `property`
+#              va linealmente a `range` [mín, máx]; fuera del dominio se queda en el extremo.
+#   minzoom    Opcional: zoom desde el que se ve cada elemento. `steps` son pares [valor de `property`, zoom] con valores
+#              crecientes; vale el último par cuyo valor no supera al del elemento (por debajo del primero, el primero).
+# fields       Lo que enseña el tooltip, en orden.
+#   property   Propiedad del elemento, o {es, en} si hay una por idioma. En `flows` la única es `value`.
+#   label      Texto es/en.
+#   format     text | number | year (entero; negativo, antes de nuestra era) | datetime (milisegundos desde 1970, UTC)
+#   decimals, unit   Opcionales, solo con `number`.
+#   lang       Opcional, solo con `text`: idioma del contenido cuando la fuente lo da en uno solo.
+#   title      `true` en el campo que hace de título: uno por capa. En `flows` ninguno: el título es origen → destino.
+# source, license   Como en catalog.yaml. Sin licencia no se publica.
+
+# Dominio público, consultado el 2026-12-24 en https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits:
+# «USGS-authored or produced data and information are considered to be in the U.S. Public Domain.» Piden citarlo:
+# «Credit: U.S. Geological Survey».
+- id: terremotos
+  name:
+    es: Terremotos recientes
+    en: Recent earthquakes
+  description:
+    es: Terremotos registrados en la última hora, el último día o la última semana. El tamaño indica la magnitud.
+    en: Earthquakes recorded in the past hour, day or week. Size shows magnitude.
+  kind: points
+  data:
+    type: live
+    refreshSeconds: 300
+    defaultVariant: dia
+    variants:
+      - id: hora
+        name: { es: Última hora, en: Past hour }
+        url: https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson
+      - id: dia
+        name: { es: "Último día (magnitud 2,5 o más)", en: Past day (magnitude 2.5+) }
+        url: https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson
+      - id: semana
+        name: { es: "Última semana (magnitud 2,5 o más)", en: Past week (magnitude 2.5+) }
+        url: https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson
+  style:
+    color: earthquake
+    size: { property: mag, domain: [2, 8], range: [6, 40] }
+  fields:
+    - property: place
+      label: { es: Lugar, en: Place }
+      format: text
+      lang: en
+      title: true
+    - property: mag
+      label: { es: Magnitud, en: Magnitude }
+      format: number
+      decimals: 1
+    - property: time
+      label: { es: Fecha y hora, en: Date and time }
+      format: datetime
+  source:
+    name: U.S. Geological Survey, Earthquake Hazards Program
+    url: https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php
+  license:
+    id: US-PD
+    url: https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
+    attribution: U.S. Geological Survey
+    commercial: true
