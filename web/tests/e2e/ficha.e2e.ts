@@ -392,6 +392,7 @@ test.describe('contenido de la ficha', () => {
     await panel.locator('summary').click()
     for (const { license } of [...hechos.sources, meta('poblacion'), meta('superficie')])
       await expect(panel.locator('.country__sources')).toContainText(license.attribution)
+    await expect(panel.locator('.country__sources [lang="en"]').first()).toHaveText(hechos.sources[0].license.attribution)
     await sinErroresAxe(page)
 
     // Otro año: cambian el activo y la marca, y Plot no vuelve a dibujar.
@@ -429,6 +430,25 @@ test.describe('contenido de la ficha', () => {
     await expect(panel.locator('.country__facts dd').filter({ hasText: es.values.noData })).toHaveCount(5)
     await expect(panel.locator('.country__chart').filter({ hasText: es.values.noData })).toHaveCount(3)
     await expect(panel.locator('dd:empty')).toHaveCount(0)
+  })
+
+  test('en un indicador de orden ascendente, la ficha dice que el puesto 1 es el valor más bajo', async ({ page }) => {
+    await page.goto('./?pais=ESP&idioma=es&indicador=mortalidad-infantil')
+    const activo = page.getByRole('complementary').locator('.country__active')
+    await expect(activo).toContainText(es.country.active.ascending, LENTO)
+    await page.getByRole('button', { name: meta('esperanza-vida').name.es, exact: true }).click()
+    await expect(activo).toContainText('en el mundo', LENTO)
+    await expect(activo).not.toContainText(es.country.active.ascending)
+  })
+
+  test('al cerrar la ficha se va el aviso de sus indicadores fijos', async ({ page }) => {
+    await page.route('**/data/indicators/superficie.json', (r) => r.fulfill({ status: 500 }))
+    await page.goto('./?pais=ESP&idioma=es')
+    const aviso = page.getByRole('alert').filter({ hasText: es.loadError.message })
+    await expect(aviso).toBeVisible(LENTO)
+    await page.getByRole('button', { name: es.country.close }).click()
+    await expect(page.getByRole('complementary')).toHaveCount(0)
+    await expect(aviso).toHaveCount(0)
   })
 
   test('si no se descarga Plot, avisa y el resto de la ficha sigue', async ({ page }) => {

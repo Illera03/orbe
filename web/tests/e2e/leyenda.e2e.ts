@@ -32,7 +32,7 @@ test.describe('leyenda y año en escritorio', () => {
     await expect(dock).toContainText(String(min))
     await expect(dock).toContainText(String(max))
     await expect(dock).toContainText(vida.unit.es)
-    await expect(dock).toContainText(es.dock.noData)
+    await expect(dock).toContainText(es.values.noData)
 
     await año.focus()
     await page.keyboard.press('ArrowLeft')
@@ -76,7 +76,7 @@ test.describe('leyenda y año en escritorio', () => {
     await page.getByRole('button', { name: es.topbar.languageCodes.en, exact: true }).click()
     const dock = page.getByRole('region', { name: en.dock.title })
     await expect(dock.getByRole('slider', { name: en.dock.year })).toBeVisible()
-    await expect(dock).toContainText(en.dock.noData)
+    await expect(dock).toContainText(en.values.noData)
     await expect(dock).toContainText(vida.unit.en)
   })
 })

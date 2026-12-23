@@ -78,8 +78,7 @@
   "catalog": {
     "title": "Indicadores",
     "loading": "Cargando indicadores…",
-    "error": "No se ha podido cargar el catálogo de indicadores.",
-    "retry": "Reintentar"
+    "error": "No se ha podido cargar el catálogo de indicadores."
   },
   "source": {
     "source": "Fuente",
@@ -109,7 +108,6 @@
   "dock": {
     "title": "Leyenda y año",
     "year": "Año",
-    "noData": "Sin dato",
     "play": "Reproducir",
     "speed": "Velocidad {{speed}}",
     "pausedAt": "En pausa: {{year}}"
@@ -120,7 +118,6 @@
     "caption": "{{name}}, {{year}} ({{unit}})",
     "country": "País",
     "value": "Valor",
-    "noData": "Sin dato",
     "loading": "Cargando la tabla…",
     "error": "No se ha podido cargar la tabla. Ciérrala y vuelve a abrirla."
   },
@@ -138,6 +135,7 @@
       "world": "{{ordinal}} de {{total}} en el mundo",
       "region": "{{ordinal}} de {{total}} en {{region}}",
       "noRegion": "Sin región asignada: no hay comparación regional.",
+      "ascending": "El puesto 1 es el valor más bajo.",
       "ordinal_ordinal_one": "{{count}}.º",
       "ordinal_ordinal_two": "{{count}}.º",
       "ordinal_ordinal_few": "{{count}}.º",
@@ -148,8 +146,8 @@
       "title": "Datos clave",
       "capital_one": "Capital",
       "capital_other": "Capitales",
-      "language_one": "Idioma",
-      "language_other": "Idiomas",
+      "language_one": "Idioma oficial",
+      "language_other": "Idiomas oficiales",
       "currency_one": "Moneda",
       "currency_other": "Monedas"
     },

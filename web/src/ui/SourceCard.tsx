@@ -93,7 +93,7 @@ export function SourceCardView({ meta, year, language }: { meta: IndicatorMeta; 
             <dd>{license}</dd>
           </div>
         </dl>
-        <p className="source__attribution">{meta.license.attribution}</p>
+        <p className="source__attribution" lang="en">{meta.license.attribution}</p>
       </div>
     </section>
   )

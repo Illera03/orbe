@@ -82,7 +82,7 @@ export default function DataTable({ meta, onClose }: { meta: IndicatorMeta; onCl
           {rows.map((r) => (
             <tr key={r.a3}>
               <th scope="row">{r.name}</th>
-              <td className={r.value === null ? 'table__nodata' : undefined}>{r.value === null ? t('table.noData') : format.format(r.value)}</td>
+              <td className={r.value === null ? 'table__nodata' : undefined}>{r.value === null ? t('values.noData') : format.format(r.value)}</td>
             </tr>
           ))}
         </tbody>
