@@ -44,10 +44,19 @@ test.describe('rotación de entrada', () => {
   })
 
   test('se para al buscar', async ({ page }) => {
-    await entrar(page)
+    await page.goto('./')
     const mapa = page.locator('#map')
     await expect(mapa).toHaveAttribute('data-spinning', '')
-    await page.getByRole('combobox', { name: es.search.label }).fill('japon')
+    const caja = page.getByRole('combobox', { name: es.search.label })
+    await caja.focus()
+    // `fill` enfoca y luego pide al navegador que inserte el texto; WebKit perdió una vez esa orden y la página no
+    // recibió nada (#149). Aquí el texto entra en un solo paso; la escritura del buscador la prueba buscador.e2e.ts.
+    await caja.evaluate((el) => {
+      // El setter del prototipo: con `el.value =` React no ve el cambio.
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, 'japon')
+      el.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    })
+    await expect(caja).toHaveValue('japon')
     await page.getByRole('option', { name: 'Japón' }).click()
     await expect(mapa).not.toHaveAttribute('data-spinning')
   })
