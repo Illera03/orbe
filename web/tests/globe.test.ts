@@ -117,6 +117,13 @@ describe('fitGlobeZoom', () => {
   })
 })
 
+describe('fronteras', () => {
+  it('la línea propia (1:50m) se apaga entre z6 y z7, donde manda el mapa base', () => {
+    const line = globeStyle(base, 'light', 'pmtiles://x', 'globe', 'es').layers.find((l) => l.id === 'countries-line')
+    expect(line).toMatchObject({ maxzoom: 7, paint: { 'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, 1, 7, 0] } })
+  })
+})
+
 describe('proyección', () => {
   it('el globo se aplana entre z5 y z6; el plano es Mercator a cualquier zoom', () => {
     expect(projectionSpec('globe')).toEqual({
@@ -135,10 +142,40 @@ describe('animateProjection', () => {
     const projection = { transitionState: state }
     let globeness = 1
     let morphing = false
+    // Teselas de la cara visible, como las pide MapLibre: con plano de corte y sin zoom mínimo.
+    const tiles = {
+      allowVariableZoom: () => false,
+      getTileBoundingVolume: () => ({ intersectsFrustum: () => 0, intersectsPlane: () => 0 }),
+    }
+    const proto = {
+      center: { lng: 0 },
+      width: 1000,
+      height: 0,
+      zoom,
+      getClippingPlane: () => [0, 0, 1, 0],
+      getCoveringTilesDetailsProvider: () => tiles,
+    }
+    // Como MapLibre: cada cambio de proyección recarga las teselas.
+    const reload = vi.fn()
+    class TileManager {
+      reload() {
+        reload()
+      }
+      update() {}
+    }
+    const base = new TileManager()
     return {
-      style: { projection },
+      reload,
+      style: { projection, tileManagers: { base } },
+      _camera: { transform: Object.create(proto) as typeof proto },
       getZoom: () => zoom,
+      getCenter: () => ({ distanceTo: () => 0 }),
+      areTilesLoaded: vi.fn(() => true),
+      redraw: vi.fn(),
+      jumpTo: vi.fn(),
+      easeTo: vi.fn(),
       setProjection: vi.fn(({ type }: { type: unknown }) => {
+        base.reload()
         morphing = JSON.stringify(type).includes('global-state')
         projection.transitionState = morphing ? globeness : type === 'mercator' ? 0 : 1
       }),
@@ -176,6 +213,62 @@ describe('animateProjection', () => {
     // En reposo el estado vuelve a 1 para el halo de atmósfera.
     expect(map.setGlobalStateProperty).toHaveBeenLastCalledWith('orbe-globeness', 1)
     expect(onEnd).toHaveBeenCalledOnce()
+  })
+
+  it('mientras dura pide también la cara de atrás, y al acabar lo deshace', () => {
+    const map = fakeMap(1)
+    const { transform } = map._camera
+    const before = transform.getCoveringTilesDetailsProvider()
+    const stop = animateProjection(asMap(map), 'mercator', 1000, () => {})
+    expect(transform.getClippingPlane()).toBeNull()
+    const during = transform.getCoveringTilesDetailsProvider() as unknown as ReturnType<maplibregl.Map['_camera']['transform']['getCoveringTilesDetailsProvider']>
+    const options = {} as Parameters<typeof during.allowVariableZoom>[1]
+    expect(during.allowVariableZoom({} as never, options)).toBe(true)
+    expect([0, 3].map((z) => options.calculateTileZoom!(z, 0, 0, 0, 0))).toEqual([2, 3])
+    // Teselas de z2 de la fila 0 que se piden en cada copia del mundo.
+    const asked = () =>
+      [-1, 0, 1].map((wrap) =>
+        [0, 1, 2, 3].filter((x) => during.getTileBoundingVolume({ x, y: 0, z: 2 }, wrap, 0, options).intersectsFrustum({} as never)),
+      )
+    // Mientras espera, ya todo: sobre el globo entero las copias caen encima del mundo.
+    transform.center = { lng: 100 }
+    expect(asked()).toEqual([[], [1, 2, 3], [0, 1]])
+    vi.advanceTimersByTime(20)
+    transform.center = { lng: 0 }
+    // Curvo: el mundo una sola vez, repartido alrededor del centro (a 100° E, más hacia el este).
+    expect(asked()).toEqual([[], [0, 1, 2, 3], []])
+    transform.center = { lng: 100 }
+    expect(asked()).toEqual([[], [1, 2, 3], [0]])
+    // Casi plano: también lo que sigue por cada lado, que antes aparecía de golpe al acabar.
+    map.style.projection.transitionState = 0.1
+    expect(asked()).toEqual([[], [1, 2, 3], [0, 1]])
+    stop()
+    expect(transform.getClippingPlane()).not.toBeNull()
+    expect(transform.getCoveringTilesDetailsProvider()).toBe(before)
+  })
+
+  it('solo recarga las teselas al empezar desde el plano: las de globo valen para todo lo demás', () => {
+    const flatten = fakeMap(1)
+    animateProjection(asMap(flatten), 'mercator', 1000, () => {})
+    vi.advanceTimersByTime(1100)
+    expect(flatten.setProjection).toHaveBeenLastCalledWith({ type: 'mercator' })
+    expect(flatten.reload).not.toHaveBeenCalled()
+    flatten.setProjection({ type: 'mercator' })
+    expect(flatten.reload).toHaveBeenCalledTimes(1)
+    const curve = fakeMap(0)
+    animateProjection(asMap(curve), 'globe', 1000, () => {})
+    vi.advanceTimersByTime(1100)
+    expect(curve.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('no empieza hasta tener las teselas, con un tope', () => {
+    const map = fakeMap(1)
+    map.areTilesLoaded.mockReturnValue(false)
+    animateProjection(asMap(map), 'mercator', 1000, () => {})
+    vi.advanceTimersByTime(480)
+    expect(map.style.projection.transitionState).toBe(1)
+    vi.advanceTimersByTime(500)
+    expect(map.style.projection.transitionState).toBeLessThan(1)
   })
 
   it('cortarla deja ya la proyección final; sin nada que animar, cambia al momento', () => {

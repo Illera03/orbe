@@ -88,7 +88,13 @@ export function globeStyle(
     type: 'line',
     source: 'countries',
     'source-layer': 'countries',
-    paint: { 'line-color': mapColors(theme).countryBorder, 'line-width': countryLineWidth },
+    // De cerca manda el mapa base: esta línea es de 1:50m, solo tiene detalle hasta z6 y cruzaría el mar en recto.
+    maxzoom: 7,
+    paint: {
+      'line-color': mapColors(theme).countryBorder,
+      'line-width': countryLineWidth,
+      'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, 1, 7, 0],
+    },
   }, {
     // Halo oscuro bajo el contorno: con él la línea da ≥ 3:1 sobre cualquier color de la coropleta (#128).
     id: 'countries-selected-halo',
@@ -300,6 +306,85 @@ export function globeness(projection: ProjectionType, zoom: number): number {
   return Math.min(1, Math.max(0, (to - zoom) / (to - from)))
 }
 
+// Teselas de z2 como mínimo: con las de z0 y z1, media vuelta a cada lado del centro no se puede repartir por igual.
+const MORPH_MIN_TILE_ZOOM = 2
+// Por debajo de lo curvo que es 0,5, los bordes del mundo se abren hacia fuera y se les puede pegar lo que sigue. Por
+// encima se pliegan hacia dentro y se verían continentes repetidos.
+const MORPH_COPIES_UNTIL = 0.5
+
+/**
+ * En globo MapLibre solo pide las teselas de la cara visible, y al desenrollarlo faltaría la de atrás. Mientras dura,
+ * pide media vuelta a cada lado del centro y, cuando ya es casi plano, las copias del mundo que quepan en la ventana,
+ * para que los lados no aparezcan ni se quiten de golpe. Es API interna de MapLibre: revisarla al subir de versión.
+ * Mientras `waiting`, pide ya todas las copias: sobre el globo entero caen justo encima del mundo y no se ven.
+ * Devuelve cómo deshacerlo.
+ */
+function showWholeWorld(map: maplibregl.Map, waiting: () => boolean): () => void {
+  const transform = map._camera.transform
+  const globe = transform.getCoveringTilesDetailsProvider()
+  // Media ventana (en diagonal), en vueltas al mundo del mapa plano.
+  const window = Math.hypot(transform.width, transform.height) / 2 / (512 * 2 ** transform.zoom)
+  /** Si no se pide una tesela de `size` vueltas que empieza a `west` vueltas del centro. */
+  const isFar = (west: number, size: number) => {
+    const flat = waiting() ? 1 : 1 - (map.style.projection?.transitionState ?? 1) / MORPH_COPIES_UNTIL
+    // Plegado, cada tesela una sola vez: donde quede más cerca del centro.
+    if (flat <= 0) return west + size / 2 >= 0.5 || west + size / 2 < -0.5
+    const reach = 0.5 + Math.max(0, window - 0.5) * flat
+    return west >= reach || west + size <= -reach
+  }
+  const tiles: typeof globe = Object.assign(Object.create(globe), {
+    allowVariableZoom: (...[tr, options]: Parameters<typeof globe.allowVariableZoom>) => {
+      // `options` es de esta llamada: no cambia el estilo ni la fuente.
+      if (!globe.allowVariableZoom(tr, options)) options.calculateTileZoom = (zoom) => Math.max(MORPH_MIN_TILE_ZOOM, zoom)
+      return true
+    },
+    allowWorldCopies: () => true,
+    getWrap: (_center: unknown, _tile: unknown, wrap: number) => wrap,
+    getTileBoundingVolume: (...args: Parameters<typeof globe.getTileBoundingVolume>) => {
+      const [{ x, z }, wrap] = args
+      const west = x / 2 ** z + wrap - (transform.center.lng / 360 + 0.5)
+      // Las que aún se van a dividir valen si alguna parte cae dentro.
+      const far = z < MORPH_MIN_TILE_ZOOM ? west >= 1 || west + 1 / 2 ** z <= -1 : isFar(west, 1 / 2 ** z)
+      // Las grandes valen siempre: las del fondo del globo quedan más allá de lo que alcanza la cámara.
+      const volume = far || z <= MORPH_MIN_TILE_ZOOM ? undefined : globe.getTileBoundingVolume(...args)
+      return {
+        // 0, fuera; 1, en parte. Nunca 2 (dentro del todo), que daría por buenas las teselas hijas sin mirarlas.
+        intersectsFrustum: (f: Parameters<NonNullable<typeof volume>['intersectsFrustum']>[0]) =>
+          far ? 0 : Math.min(1, volume?.intersectsFrustum(f) ?? 1),
+        intersectsPlane: () => 1,
+      }
+    },
+  })
+  const own: Partial<typeof transform> = Object.assign(transform, {
+    getClippingPlane: () => null,
+    getCoveringTilesDetailsProvider: () => tiles,
+  })
+  return () => {
+    delete own.getClippingPlane
+    delete own.getCoveringTilesDetailsProvider
+  }
+}
+
+/**
+ * Hace `change` sin que MapLibre toque las teselas. Al cambiar de proyección las recarga todas, porque las del globo van
+ * más divididas para poder curvarse; pero esas también valen en plano, y recargarlas da un parón. API interna.
+ */
+function keepingTiles(map: maplibregl.Map, change: () => void): void {
+  const managers: Partial<maplibregl.Map['style']['tileManagers'][string]>[] = Object.values(map.style.tileManagers)
+  for (const m of managers) Object.assign(m, { reload: () => {}, update: () => {} })
+  change()
+  for (const m of managers) {
+    delete m.reload
+    delete m.update
+  }
+}
+
+// Suavizado en los dos extremos.
+const smoothstep = (t: number) => t * t * (3 - 2 * t)
+
+// Espera máxima a las teselas antes de empezar: las que no hayan llegado se cancelan y se verían entrar a trozos.
+const MORPH_WAIT_MS = 500
+
 /**
  * Pasa a `to` con el globo aplanándose (o curvándose) durante `ms`, sin recargar el estilo ni mover la cámara.
  * Mientras dura, la proyección es una expresión sobre un estado global que se anima; al acabar queda `projectionSpec(to)`.
@@ -317,11 +402,15 @@ export function animateProjection(
   const target = globeness(to, map.getZoom())
   let id = 0
   let done = false
+  let uncut = () => {}
   const finish = () => {
     if (done) return
     done = true
     cancelAnimationFrame(id)
-    map.setProjection(projectionSpec(to))
+    uncut()
+    // Si ha habido animación, las teselas ya son de globo.
+    if (id) keepingTiles(map, () => map.setProjection(projectionSpec(to)))
+    else map.setProjection(projectionSpec(to))
     // En reposo vale 1, para que lo que lo lea fuera de la animación (el halo de atmósfera del tema) vea globo.
     map.setGlobalStateProperty(MORPH_STATE, 1)
     onEnd()
@@ -330,15 +419,42 @@ export function animateProjection(
     finish()
     return finish
   }
-  map.setGlobalStateProperty(MORPH_STATE, from)
-  map.setProjection({
-    type: ['interpolate', ['linear'], ['global-state', MORPH_STATE], 0, 'mercator', 1, 'vertical-perspective'],
-  })
-  const start = performance.now()
+  // Prepara ya el plano final (sombreadores), sin que llegue a verse: si no, el parón cae al acabar.
+  // De paso, el plano recoloca la cámara si no llena la ventana: ese cambio se hace durante la animación, no de golpe.
+  const here = { center: map.getCenter(), zoom: map.getZoom() }
+  let there = here
+  const flatten = () => {
+    map.setProjection(projectionSpec(to))
+    map.redraw()
+    there = { center: map.getCenter(), zoom: map.getZoom() }
+  }
+  // Nunca 0 exacto: sería Mercator y no pediría aún las teselas del globo.
+  from = Math.max(from, 0.001)
+  const morph = () => {
+    map.setGlobalStateProperty(MORPH_STATE, from)
+    map.setProjection({
+      type: ['interpolate', ['linear'], ['global-state', MORPH_STATE], 0, 'mercator', 1, 'vertical-perspective'],
+    })
+  }
+  if (to === 'mercator') keepingTiles(map, () => (flatten(), morph()))
+  else morph()
+  const moves = there.zoom !== here.zoom || there.center.distanceTo(here.center) > 1
+  if (moves) map.jumpTo(here)
+  let start = 0
+  uncut = showWholeWorld(map, () => !start)
+  const asked = performance.now()
   const frame = (now: number) => {
+    // Quieto hasta tener las teselas de la cara de atrás, con un tope por si la red va lenta.
+    if (!start) {
+      if (map.areTilesLoaded() || now - asked > MORPH_WAIT_MS) {
+        start = now
+        if (moves) map.easeTo({ ...there, duration: ms, easing: smoothstep })
+      }
+      id = requestAnimationFrame(frame)
+      return
+    }
     const t = Math.min(1, (now - start) / ms)
-    // Suavizado en los dos extremos (smoothstep).
-    map.setGlobalStateProperty(MORPH_STATE, from + (target - from) * t * t * (3 - 2 * t))
+    map.setGlobalStateProperty(MORPH_STATE, from + (target - from) * smoothstep(t))
     if (t < 1) id = requestAnimationFrame(frame)
     else finish()
   }
