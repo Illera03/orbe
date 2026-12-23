@@ -120,7 +120,7 @@ Ocho categorías y el máximo de indicadores que el pipeline pueda mantener con 
 | Geografía física | Superficie, altitud máxima, costa, volcanes, ríos, terremotos en tiempo real | Natural Earth, Smithsonian GVP, USGS |
 | Sociedad y cultura | Idiomas oficiales, acceso a internet, móviles, patrimonio UNESCO, aeropuertos | Unicode CLDR, Banco Mundial, UNESCO, OurAirports |
 
-Los datos descriptivos de la ficha van en `data/countries/facts.json` (D65): capitales y nombre oficial de Wikidata, idiomas y monedas de Unicode CLDR y región del Banco Mundial. El nombre oficial falta en algunos países, que usan el corto. Los nombres de países, idiomas y monedas los da el propio navegador con `Intl.DisplayNames` a partir del código ISO, sin ficheros de traducción.
+Los datos descriptivos de la ficha van en `data/countries/facts.json` (D65): capitales y nombre oficial de Wikidata, idiomas y monedas de Unicode CLDR y región del Banco Mundial. El nombre oficial falta en algunos países, que usan el corto. Los nombres de idiomas y monedas también salen de CLDR (D79). Los de países los da el propio navegador con `Intl.DisplayNames` a partir del código ISO, sin ficheros de traducción.
 
 ### Tiempo real
 
