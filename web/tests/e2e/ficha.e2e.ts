@@ -444,6 +444,31 @@ test.describe('contenido de la ficha', () => {
     await expect(activo).not.toContainText(es.country.active.ascending)
   })
 
+  test('el puesto dice los empates, en es y en', async ({ page }) => {
+    await page.goto('./?pais=FRA&idioma=es&indicador=acceso-electricidad')
+    const activo = page.getByRole('complementary').locator('.country__active')
+    const { years, values } = leer('acceso-electricidad')
+    const { valor, puesto, total } = comparacion('acceso-electricidad', 'FRA', years[years.length - 1], paises)
+    const otros = paises.filter((c) => values[c]?.[years.length - 1] === valor).length - 1
+    expect(otros).toBeGreaterThan(1)
+    await expect(activo).toContainText(`${puesto}.º de ${total} en el mundo, junto con otros ${otros} países`, LENTO)
+    await page.getByRole('button', { name: es.topbar.languageCodes.en, exact: true }).click()
+    await expect(activo).toContainText(`of ${total} worldwide, tied with ${otros} other countries`)
+  })
+
+  test('la gráfica de CO₂ de Australia empieza en 1811, sin los ceros desde 1750', async ({ page }) => {
+    await page.goto('./?pais=AUS&idioma=es&indicador=co2-per-capita')
+    const { years, values } = leer('co2-per-capita')
+    const i = values.AUS.findIndex((v) => v !== null && v !== 0)
+    expect(values.AUS.slice(0, i)).toContain(0)
+    const grafica = page.getByRole('complementary').locator('.country__chart[data-indicator="co2-per-capita"]')
+    await expect(grafica.getByRole('img')).toHaveAttribute(
+      'aria-label',
+      new RegExp(`: ${numero(values.AUS[i]!, 'co2-per-capita')} .* en ${years[i]} y `),
+      LENTO,
+    )
+  })
+
   test('al cerrar la ficha se va el aviso de sus indicadores fijos', async ({ page }) => {
     await page.route('**/data/indicators/superficie.json', (r) => r.fulfill({ status: 500 }))
     await page.goto('./?pais=ESP&idioma=es')

@@ -11,13 +11,6 @@ import { valueFormat } from './table'
 const PlotCanvas = lazyChunk(() => import('./PlotCanvas'))
 
 /**
- * Totales del país: su tamaño, no una tasa. Sin medianas: la de China (1.400 M frente a 6 M) o la de Tuvalu
- * aplastarían la línea del país contra un borde, y compararían tamaños en vez de evolución.
- * shortcut: lista a mano; si crece, un campo en el catálogo (agente datos).
- */
-const TOTALS = ['poblacion', 'superficie', 'pib', 'co2-total']
-
-/**
  * Evolución del indicador activo, la población, el PIB per cápita y la esperanza de vida, con una sola leyenda.
  * Observable Plot llega con PlotCanvas (chunk propio); si no se descarga avisa LoadError y el resto de la ficha sigue.
  */
@@ -82,7 +75,8 @@ interface ChartProps {
 // memo: durante la reproducción solo se mueve YearMark.
 const Chart = memo(function Chart({ meta, data, a3, world, regional, language }: ChartProps) {
   const { t } = useTranslation()
-  const totals = TOTALS.includes(meta.id)
+  // Sin medianas en un total: la de China (1.400 M frente a 6 M) o la de Tuvalu aplastarían la línea del país.
+  const totals = meta.measure === 'total'
   const span = useMemo(() => (typeof data === 'string' ? null : dataSpan(data, a3)), [data, a3])
 
   const series = useMemo(() => {

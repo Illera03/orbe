@@ -25,6 +25,12 @@ describe('catálogo publicado', () => {
     }
   })
 
+  it('`measure` separa los totales, cuyas gráficas van sin medianas', () => {
+    const totales = indicators.filter((m) => m.measure === 'total').map((m) => m.id)
+    expect(totales).toEqual(expect.arrayContaining(['co2-total', 'pib', 'poblacion', 'superficie']))
+    expect(indicators.every((m) => m.measure === 'total' || m.measure === 'rate')).toBe(true)
+  })
+
   it.each(indicators.map((m) => [m.id, m] as const))('%s: la leyenda no repite etiquetas seguidas (es y en)', (_id, meta) => {
     const scale = colorScaleFor(meta, read<IndicatorData>(meta.file))
     for (const language of ['es', 'en'] as const) {

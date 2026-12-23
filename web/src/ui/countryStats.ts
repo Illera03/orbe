@@ -8,6 +8,8 @@ import { rankCountries } from './rankingOrder'
 export interface GroupStats {
   /** Puesto con empates «1, 2, 2, 4»; `null` si el país no tiene dato o no está en el grupo. */
   rank: number | null
+  /** Otros países del grupo con el mismo puesto. */
+  tied: number
   /** Países del grupo con dato. */
   count: number
   median: number | null
@@ -29,7 +31,13 @@ export function groupStats(
   language: Language,
 ): GroupStats {
   const rows = rankCountries(values, group, order, language)
-  return { rank: rows.find((r) => r.a3 === a3)?.rank ?? null, count: rows.length, median: median(rows.map((r) => r.value)) }
+  const rank = rows.find((r) => r.a3 === a3)?.rank ?? null
+  return {
+    rank,
+    tied: rank === null ? 0 : rows.filter((r) => r.rank === rank).length - 1,
+    count: rows.length,
+    median: median(rows.map((r) => r.value)),
+  }
 }
 
 export interface Point {
@@ -41,10 +49,20 @@ export interface Point {
 export const countrySeries = (data: IndicatorData, a3: string): Point[] =>
   data.years.map((year, i) => ({ year, value: data.values[a3]?.[i] ?? null }))
 
-/** Primer y último año con dato del país; `null` si no tiene ninguno. */
+/** Años que debe durar un tramo inicial de ceros para recortarlo (CO₂ desde 1750): uno más corto se enseña, es un dato. */
+const LEADING_ZERO_YEARS = 60
+
+/**
+ * Primer y último año con dato del país, sin un tramo inicial de ceros largo; `null` si no tiene ninguno.
+ * Los ceros se quedan si toda la serie es cero o si solo quedaría un año, que no es el único con dato.
+ */
 export function dataSpan(data: IndicatorData, a3: string) {
   const known = countrySeries(data, a3).filter((p): p is { year: number; value: number } => p.value !== null)
-  return known.length ? { first: known[0], last: known[known.length - 1] } : null
+  if (!known.length) return null
+  const last = known[known.length - 1]
+  const start = known.find((p) => p.value !== 0)
+  const trim = start && start !== last && start.year - known[0].year >= LEADING_ZERO_YEARS
+  return { first: trim ? start : known[0], last }
 }
 
 /**

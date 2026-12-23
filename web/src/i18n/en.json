@@ -156,6 +156,8 @@
       "noDataIn": "No data in {{year}}",
       "world": "{{ordinal}} of {{total}} worldwide",
       "region": "{{ordinal}} of {{total}} in {{region}}",
+      "tied_one": "tied with {{count}} other country",
+      "tied_other": "tied with {{count}} other countries",
       "noRegion": "No region assigned, so there is no regional comparison.",
       "ascending": "Rank 1 is the lowest value.",
       "ordinal_ordinal_one": "{{count}}st",

@@ -158,6 +158,7 @@ function ActiveIndicator({ meta, data, a3, world, region, regional }: { meta: In
                       total: stats.count,
                       region: name,
                     })}
+                    {stats.tied > 0 && `, ${t('country.active.tied', { count: stats.tied })}`}
                   </span>
                 )}
                 <span className="country__muted">
