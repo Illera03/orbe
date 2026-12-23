@@ -94,6 +94,7 @@ class Entry(Model):
     description: Text
     unit: Text
     decimals: int = Field(ge=0, le=6)
+    measure: Literal["total", "rate"]
     category: Literal[
         "demografia", "economia", "salud", "educacion", "medio-ambiente", "energia", "geografia", "sociedad"
     ]

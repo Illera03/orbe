@@ -10,9 +10,12 @@ VERSION = "49.0.0"
 URL = "https://raw.githubusercontent.com/unicode-org/cldr-json/{version}/cldr-json/{name}.json"
 USER_AGENT = "Orbe-pipeline/1.0 (+https://github.com/Illera03/orbe)"
 OFFICIAL = {"official", "de_facto_official"}
-# CLDR marca como regionales idiomas que en Sudáfrica son oficiales en todo el país (Constitución, art. 6). En los demás
-# países `official_regional` sí es regional y no se publica.
-REGIONAL_IS_NATIONAL = {"ZA"}
+# CLDR marca como regionales idiomas que la Constitución hace oficiales del Estado: Sudáfrica (art. 6), el romanche en
+# Suiza (art. 70.1) y el albanés en Macedonia del Norte (enmienda V). En los demás países es regional y no se publica.
+REGIONAL_IS_NATIONAL = {"CH", "MK", "ZA"}
+# Sobran en CLDR: el alemán suizo no es oficial (Constitución suiza, art. 70.1) y «noruego» repite bokmål y nynorsk, sus
+# dos formas oficiales (Ley de la lengua de Noruega, § 4: https://lovdata.no/dokument/NLE/lov/2021-05-21-42).
+NOT_OFFICIAL = {"CH": {"gsw"}, "NO": {"no"}}
 # Idiomas oficiales sin nombre en CLDR 49 ni en español ni en inglés: Comoras (dos variedades del comorense) y Fiyi.
 UNNAMED = {
     "wni": {"es": "comorense", "en": "Comorian"},
@@ -41,7 +44,11 @@ def parse(territory_info: dict, currency_data: dict, a2_to_a3: dict[str, str]) -
     for a2, a3 in a2_to_a3.items():
         langs = (territories.get(a2) or {}).get("languagePopulation", {})
         statuses = OFFICIAL | {"official_regional"} if a2 in REGIONAL_IS_NATIONAL else OFFICIAL
-        official = [(code, info) for code, info in langs.items() if info.get("_officialStatus") in statuses]
+        official = [
+            (code, info)
+            for code, info in langs.items()
+            if info.get("_officialStatus") in statuses and code not in NOT_OFFICIAL.get(a2, set())
+        ]
         # A igualdad de población, por código: orden estable entre ejecuciones.
         official.sort(key=lambda x: (-float(x[1].get("_populationPercent", 0)), x[0]))
         currencies = [

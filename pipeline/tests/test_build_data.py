@@ -45,6 +45,11 @@ def test_catalogo_yaml_valido():
     assert ENTRY.id == "esperanza-vida" and ENTRY.license.commercial
 
 
+def test_measure_obligatorio():
+    with pytest.raises(ValidationError, match="measure"):
+        bd.Entry.model_validate(ENTRY.model_dump(exclude={"measure"}))
+
+
 def test_validaciones_pasan():
     bd.validate(ENTRY, records(), VALID)
 
@@ -160,7 +165,7 @@ def test_contrato(data_dir):
     assert set(cat) == {"generated", "indicators"}
     (ind,) = cat["indicators"]
     assert list(ind) == [
-        "id", "sourceCode", "order", "name", "description", "unit", "decimals", "category",
+        "id", "sourceCode", "order", "name", "description", "unit", "decimals", "measure", "category",
         "layer", "scale", "source", "license", "years", "latestYear", "file",
     ]
     assert ind["source"]["accessed"] == "2026-01-01" and ind["file"] == "indicators/esperanza-vida.json"
@@ -228,6 +233,7 @@ def test_datos_publicados_cumplen():
 @pytest.mark.parametrize("ind", json.loads((REAL_DATA / "catalog.json").read_text())["indicators"], ids=lambda i: i["id"])
 def test_catalogo_publicado(ind):
     # Lo que se sirve en data/: licencia enlazada, fichero presente y ≥ 100 países en latestYear.
+    assert ind["measure"] in ("total", "rate")
     lic = ind["license"]
     assert lic["id"] and lic["url"].startswith("https://") and lic["attribution"]
     if "NC" in lic["id"].upper().replace("_", "-").replace(" ", "-").split("-"):

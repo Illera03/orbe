@@ -3,7 +3,7 @@
 `fixtures/wikidata_facts.json` son las filas reales de la consulta del 2026-12-10 para ESP, DEU, BOL y ZAF,
 con sus declaraciones históricas (Bonn, Toledo, Valladolid… con fecha de fin), más una entidad inventada
 para el test: Alemania Occidental (Q713750) con P298 DEU, disuelta (P576) y capital Bonn, que debe quedar
-fuera. `fixtures/cldr_*.json` son los territorios ES, DE, BO, ZA, ZW y TW de cldr-json 49.0.0, con la
+fuera. `fixtures/cldr_*.json` son los territorios ES, DE, BO, ZA, ZW, TW, NO, CH y MK de cldr-json 49.0.0, con la
 peseta, el marco y las monedas de Zimbabue con `_to`, y BOV con `_tender: "false"`.
 """
 
@@ -79,6 +79,9 @@ def test_cldr_idiomas_y_monedas():
     assert langs["DEU"] == {"languages": ["de"], "currencies": ["EUR"]}  # sin marco
     # Sus «regionales» de CLDR son oficiales en todo el país.
     assert langs["ZAF"]["languages"] == ["en", "zu", "xh", "af", "nso", "tn", "st", "ts", "ss", "ve", "nr"]
+    assert langs["CHE"]["languages"] == ["de", "fr", "it", "rm"]  # sin alemán suizo y con romanche
+    assert langs["NOR"]["languages"] == ["nb", "nn"]  # sin el genérico «no»
+    assert langs["MKD"]["languages"] == ["mk", "sq"]
     assert langs["BOL"] == {"languages": ["es", "qu", "ay"], "currencies": ["BOB"]}  # por población; sin BOV
     assert langs["ZWE"]["currencies"] == ["USD", "ZWG"]  # sin ZWD ni ZWL (con `_to`)
     assert langs["TWN"]["languages"][0] == "zh-Hant"  # BCP 47 para Intl.DisplayNames
