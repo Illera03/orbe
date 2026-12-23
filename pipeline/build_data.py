@@ -185,7 +185,7 @@ FACTS_SOURCES = [
     {
         "id": "cldr",
         "fields": ["languages", "currencies"],
-        "source": {"name": "Unicode CLDR 49, supplemental territoryInfo y currencyData (cldr-json 49.0.0)", "url": "https://github.com/unicode-org/cldr-json/tree/49.0.0/cldr-json/cldr-core/supplemental"},
+        "source": {"name": "Unicode CLDR 49, supplemental territoryInfo, currencyData (cldr-json 49.0.0)", "url": "https://github.com/unicode-org/cldr-json/tree/49.0.0/cldr-json/cldr-core/supplemental"},
         "license": {
             "id": "Unicode-3.0",
             "url": "https://www.unicode.org/license.txt",

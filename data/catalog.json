@@ -1888,7 +1888,7 @@
         "palette": "viridis"
       },
       "source": {
-        "name": "Our World in Data, a partir de Global Carbon Project (Global Carbon Budget)",
+        "name": "Our World in Data · Global Carbon Project (Global Carbon Budget)",
         "url": "https://ourworldindata.org/grapher/annual-co2-emissions-per-country",
         "accessed": "2026-11-25"
       },
@@ -1930,7 +1930,7 @@
         "palette": "viridis"
       },
       "source": {
-        "name": "Our World in Data, a partir de Global Carbon Project (Global Carbon Budget)",
+        "name": "Our World in Data · Global Carbon Project (Global Carbon Budget)",
         "url": "https://ourworldindata.org/grapher/co2-emissions-per-capita",
         "accessed": "2026-11-25"
       },
@@ -1976,7 +1976,7 @@
         ]
       },
       "source": {
-        "name": "Our World in Data, a partir de Ember (Yearly Electricity Data)",
+        "name": "Our World in Data · Ember (Yearly Electricity Data)",
         "url": "https://ourworldindata.org/grapher/share-electricity-fossil-fuels",
         "accessed": "2026-11-25"
       },
@@ -2022,7 +2022,7 @@
         ]
       },
       "source": {
-        "name": "Our World in Data, a partir de Ember (Yearly Electricity Data)",
+        "name": "Our World in Data · Ember (Yearly Electricity Data)",
         "url": "https://ourworldindata.org/grapher/share-electricity-nuclear",
         "accessed": "2026-11-25"
       },
@@ -2068,7 +2068,7 @@
         ]
       },
       "source": {
-        "name": "Our World in Data, a partir de Ember (Yearly Electricity Data)",
+        "name": "Our World in Data · Ember (Yearly Electricity Data)",
         "url": "https://ourworldindata.org/grapher/share-electricity-renewables",
         "accessed": "2026-11-25"
       },
@@ -2115,7 +2115,7 @@
         ]
       },
       "source": {
-        "name": "Our World in Data, a partir de Copernicus Climate Change Service (ERA5)",
+        "name": "Our World in Data · Copernicus Climate Change Service (ERA5)",
         "url": "https://ourworldindata.org/grapher/annual-temperature-anomalies",
         "accessed": "2026-11-25"
       },
@@ -2157,7 +2157,7 @@
         "palette": "viridis"
       },
       "source": {
-        "name": "Our World in Data, a partir de Ember (Yearly Electricity Data)",
+        "name": "Our World in Data · Ember (Yearly Electricity Data)",
         "url": "https://ourworldindata.org/grapher/share-electricity-solar",
         "accessed": "2026-11-25"
       },
@@ -2199,7 +2199,7 @@
         "palette": "viridis"
       },
       "source": {
-        "name": "Our World in Data, a partir de Ember (Yearly Electricity Data)",
+        "name": "Our World in Data · Ember (Yearly Electricity Data)",
         "url": "https://ourworldindata.org/grapher/share-electricity-wind",
         "accessed": "2026-11-25"
       },
@@ -2241,7 +2241,7 @@
         "palette": "viridis"
       },
       "source": {
-        "name": "Our World in Data, a partir de Ember (Yearly Electricity Data)",
+        "name": "Our World in Data · Ember (Yearly Electricity Data)",
         "url": "https://ourworldindata.org/grapher/per-capita-electricity-generation",
         "accessed": "2026-11-25"
       },
@@ -2283,7 +2283,7 @@
         "palette": "viridis"
       },
       "source": {
-        "name": "Our World in Data, a partir de Jones et al. (National contributions to climate change)",
+        "name": "Our World in Data · Jones et al. (National contributions to climate change)",
         "url": "https://ourworldindata.org/grapher/per-capita-ghg-emissions",
         "accessed": "2026-11-25"
       },
@@ -2325,7 +2325,7 @@
         "palette": "viridis"
       },
       "source": {
-        "name": "Our World in Data, a partir de Jones et al. (National contributions to climate change)",
+        "name": "Our World in Data · Jones et al. (National contributions to climate change)",
         "url": "https://ourworldindata.org/grapher/per-capita-methane-emissions",
         "accessed": "2026-11-25"
       },
