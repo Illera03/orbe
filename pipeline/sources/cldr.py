@@ -10,6 +10,9 @@ VERSION = "49.0.0"
 URL = "https://raw.githubusercontent.com/unicode-org/cldr-json/{version}/cldr-json/cldr-core/supplemental/{name}.json"
 USER_AGENT = "Orbe-pipeline/1.0 (+https://github.com/Illera03/orbe)"
 OFFICIAL = {"official", "de_facto_official"}
+# CLDR marca como regionales idiomas que en Sudáfrica son oficiales en todo el país (Constitución, art. 6). En los demás
+# países `official_regional` sí es regional y no se publica.
+REGIONAL_IS_NATIONAL = {"ZA"}
 
 
 def fetch(name: str) -> dict:
@@ -31,7 +34,8 @@ def parse(territory_info: dict, currency_data: dict, a2_to_a3: dict[str, str]) -
     out: dict[str, dict] = {}
     for a2, a3 in a2_to_a3.items():
         langs = (territories.get(a2) or {}).get("languagePopulation", {})
-        official = [(code, info) for code, info in langs.items() if info.get("_officialStatus") in OFFICIAL]
+        statuses = OFFICIAL | {"official_regional"} if a2 in REGIONAL_IS_NATIONAL else OFFICIAL
+        official = [(code, info) for code, info in langs.items() if info.get("_officialStatus") in statuses]
         # A igualdad de población, por código: orden estable entre ejecuciones.
         official.sort(key=lambda x: (-float(x[1].get("_populationPercent", 0)), x[0]))
         currencies = [

@@ -415,6 +415,7 @@ test.describe('contenido de la ficha', () => {
     const capitales = hechos.countries.ZAF.capitals.map((c: { es: string }) => c.es)
     expect(capitales).toHaveLength(3)
     await expect(datos).toContainText(`Capitales${new Intl.ListFormat('es').format(capitales)}`, LENTO)
+    for (const idioma of ['inglés', 'zulú', 'afrikáans']) await expect(datos).toContainText(new RegExp(idioma, 'i'))
     await expect(page.locator('.country__active')).toHaveCount(0)
   })
 
