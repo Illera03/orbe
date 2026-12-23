@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { StyleSpecification } from 'maplibre-gl'
 import * as chromatic from 'd3-scale-chromatic'
-import { cssVars, DATA_SCALES, mapType, shared, themeCss, themes, type ThemeName } from '../src/theme/tokens'
+import { cssVars, DATA_SCALES, LAYER_COLORS, layerColor, mapLayers, mapType, shared, themeCss, themes, type ThemeName } from '../src/theme/tokens'
 import { expression, latest, type StylePropertySpecification } from '@maplibre/maplibre-gl-style-spec'
 import { countrySelectedHaloLineWidth, countrySelectedLineWidth, GLOBENESS_STATE, SUBNATIONAL_MIN_ZOOM, themeMapStyle, themeSky } from '../src/theme/map'
 
@@ -20,6 +21,14 @@ function lum([r, g, b]: number[]): number {
 function contrast(a: number[], b: number[]): number {
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p)
   return (x + 0.05) / (y + 0.05)
+}
+
+// Todo lo que puede quedar debajo de un símbolo: tierra, océano, rayado de sin dato y 101 puntos de cada escala de datos.
+function fondos(n: ThemeName): string[] {
+  const m = themes[n].map
+  const escalas = Object.values(DATA_SCALES).flatMap(({ scheme, range: [a, b] }) =>
+    Array.from({ length: 101 }, (_, i) => chromatic[`interpolate${scheme}`](a + ((b - a) * i) / 100)))
+  return [m.land, m.ocean, m.noDataBg, m.noDataStripe, ...escalas]
 }
 
 describe('tokens de tema', () => {
@@ -228,21 +237,58 @@ describe('tokens de tema', () => {
     expect(s.worldMedianDash).not.toBe(s.regionMedianDash)
   })
 
-  // DIS-8: la selección es una línea sobre un halo. Contra cada fondo (tierra, océano y 11 puntos de cada escala de datos)
+  // DIS-8: la selección es una línea sobre un halo. Contra cada fondo (tierra, océano rayado y 101 puntos de cada escala de datos)
   // la línea o el halo dan ≥ 3:1, y la línea se separa del halo ≥ 3:1, así que el par se ve sobre cualquier relleno.
   it.each(names)('selección de país (línea + halo) ≥ 3:1 con tierra, océano y todo el recorrido de las escalas en %s', (n) => {
     const m = themes[n].map
     const sel = rgb(m.countrySelected)
     const halo = rgb(m.countrySelectedHalo)
     expect(contrast(sel, halo)).toBeGreaterThanOrEqual(3)
-    const scale = (s: { scheme: string; range: readonly number[] }) => Array.from({ length: 11 }, (_, i) =>
-      (chromatic as unknown as Record<string, (t: number) => string>)[`interpolate${s.scheme}`](s.range[0] + ((s.range[1] - s.range[0]) * i) / 10))
-    const fondos = [m.land, m.ocean, ...scale(DATA_SCALES.sequential), ...scale(DATA_SCALES.diverging)]
-    for (const bg of fondos) expect(Math.max(contrast(sel, rgb(bg)), contrast(halo, rgb(bg))), bg).toBeGreaterThanOrEqual(3)
+    for (const bg of fondos(n)) expect(Math.max(contrast(sel, rgb(bg)), contrast(halo, rgb(bg))), bg).toBeGreaterThanOrEqual(3)
     // El halo asoma 1,5 px por lado en cada zoom.
     expect(countrySelectedHaloLineWidth).toEqual(['interpolate', ['linear'], ['zoom'],
       ...mapType.countrySelectedWidth.flatMap(([z, px]) => [z, px + 2 * mapType.countrySelectedHaloWidth])])
     expect(mapType.countrySelectedHaloWidth).toBeGreaterThanOrEqual(1)
+  })
+
+  // DIS-9: misma regla que la selección, para cada capa superpuesta (y el neutro de un token desconocido).
+  it.each(names)('capas superpuestas (color + halo) ≥ 3:1 sobre cualquier fondo en %s', (n) => {
+    const halo = rgb(themes[n].map.layerHalo)
+    for (const name of [...Object.keys(LAYER_COLORS[n]), 'no-existe']) {
+      const c = rgb(layerColor(n, name))
+      expect(contrast(c, halo), name).toBeGreaterThanOrEqual(3)
+      for (const bg of fondos(n)) expect(Math.max(contrast(c, rgb(bg)), contrast(halo, rgb(bg))), `${name} sobre ${bg}`).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it.each(names)('burbujas (relleno translúcido + borde) ≥ 3:1 sobre cualquier fondo en %s', (n) => {
+    const m = themes[n].map
+    const borde = rgb(m.layerHalo)
+    for (const bg of fondos(n)) {
+      const under = rgb(bg)
+      const relleno = rgb(m.bubbleFill).map((v, i) => v * m.bubbleOpacity + under[i] * (1 - m.bubbleOpacity))
+      expect(Math.max(contrast(relleno, under), contrast(borde, under)), bg).toBeGreaterThanOrEqual(3)
+      // El borde separa dos burbujas que se solapan.
+      expect(contrast(relleno, borde), bg).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('todo `style.color` de data/layers.json es un token en ambos temas', () => {
+    const { layers } = JSON.parse(readFileSync(new URL('../../data/layers.json', import.meta.url), 'utf8')) as { layers: { id: string; style: { color: string } }[] }
+    expect(layers.length).toBeGreaterThan(0)
+    for (const t of names) for (const l of layers) expect(Object.keys(LAYER_COLORS[t]), l.id).toContain(l.style.color)
+  })
+
+  it('provincias: visibles sobre la tierra, pero más tenues y finas que la frontera de país', () => {
+    for (const t of names) {
+      const m = themes[t].map
+      const land = rgb(m.land)
+      expect(contrast(rgb(m.provinceBorder, land), land)).toBeGreaterThanOrEqual(1.4)
+      for (const bg of [m.land, m.ocean]) expect(contrast(rgb(m.provinceBorder, rgb(bg)), rgb(bg))).toBeLessThan(contrast(rgb(m.countryBorder, rgb(bg)), rgb(bg)))
+    }
+    // A z4 no hay parada de país: vale como cota la de z3 (0,8 px).
+    const pais = new Map<number, number>([...mapType.countryBorderWidth.map(([z, px]) => [z, px] as const), [4, 0.8]])
+    for (const [z, px] of mapLayers.provinceBorderWidth) expect(px).toBeLessThan(pais.get(z)!)
   })
 
   it.each(names)('línea de selección de país distinta del contorno y del hover y más gruesa en %s', (n) => {
