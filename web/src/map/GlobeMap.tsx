@@ -8,6 +8,7 @@ import { attachSelection } from './selection'
 import { attachCamera, flyToCountry, jumpTo } from './camera'
 import { createMap } from './createMap'
 import { FpsMeter, fpsRequested } from './FpsMeter'
+import { attachOverlays } from './overlays'
 import { animateProjection, cameraMs, fitGlobeZoom, globeStyle, LANGUAGE_STATE, PROJECTION_STATE, setActiveMap } from './globe'
 import { preloadPmtiles } from './pmtiles'
 import { spinUntilInteraction } from './spin'
@@ -17,7 +18,7 @@ import './globe.css'
 // MapLibre 5+ solo funciona con WebGL2.
 const hasWebGL2 = () => !!document.createElement('canvas').getContext('webgl2')
 
-/** Mapa a pantalla completa de la home. Marca `data-idle` cuando MapLibre ha terminado de pintar `data-choropleth` con la coropleta dibujada y `data-selected` con el país seleccionado (e2e y capturas). */
+/** Mapa a pantalla completa de la home. Marca `data-idle` cuando MapLibre ha terminado de pintar `data-choropleth` con la coropleta dibujada y `data-selected` con el país seleccionado y `data-overlays` con las capas superpuestas (e2e y capturas). */
 export function GlobeMap() {
   const { t } = useTranslation()
   const container = useRef<HTMLDivElement>(null)
@@ -108,11 +109,14 @@ export function GlobeMap() {
     })
     map.on('dataloading', () => delete el.dataset.idle)
     map.on('movestart', () => delete el.dataset.idle)
+    // Antes que la coropleta y la selección: un punto encima de un país se queda con el evento.
+    const detachOverlays = attachOverlays(map, el)
     const detachChoropleth = attachChoropleth(map, el)
     const detachSelection = attachSelection(map, el)
     setActiveMap(map)
     mapRef.current = map
     return () => {
+      detachOverlays()
       detachChoropleth()
       detachSelection()
       detachCamera()

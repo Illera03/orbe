@@ -9,6 +9,11 @@
   color: var(--color-text);
 }
 
+/* Elemento de una capa superpuesta bajo el cursor. */
+.map .map__canvas--hit {
+  cursor: pointer;
+}
+
 .map--unsupported {
   display: grid;
   place-items: center;

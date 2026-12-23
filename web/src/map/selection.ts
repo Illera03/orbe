@@ -24,10 +24,11 @@ export function attachSelection(map: maplibregl.Map, el: HTMLElement): () => voi
     marked = selected
   }
 
-  // Fuera del disco del globo MapLibre aún devuelve el país del horizonte bajo el puntero: ahí no hay país.
+  // Fuera del disco del globo MapLibre aún devuelve el país del horizonte bajo el puntero: ahí no hay país. Si el clic ha dado
+  // en un elemento de una capa superpuesta (`defaultPrevented`, de attachOverlays), manda el elemento.
   const onClick = (e: maplibregl.MapLayerMouseEvent) => {
     const a3 = e.features?.[0]?.id
-    if (typeof a3 === 'string' && onMapSurface(map, e.point)) useAppStore.getState().setSelectedCountry(a3)
+    if (typeof a3 === 'string' && !e.defaultPrevented && onMapSurface(map, e.point)) useAppStore.getState().setSelectedCountry(a3)
   }
   const canvas = map.getCanvas()
   const onMove = (e: maplibregl.MapLayerMouseEvent) => (canvas.style.cursor = onMapSurface(map, e.point) ? 'pointer' : '')
