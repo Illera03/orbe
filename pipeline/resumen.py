@@ -74,7 +74,7 @@ def facts_changes(old: dict | None, new: dict | None) -> list[str]:
     ]
     if len(out) > FACTS_TOP_N:  # p. ej. la primera publicación: el PR sigue legible
         out = out[:FACTS_TOP_N] + [f"- (y {len(out) - FACTS_TOP_N} cambios más)"]
-    return out or ["- Cambian solo los metadatos (fuentes o licencias)."]
+    return out or ["- Cambian solo los metadatos (fuentes, licencias o nombres de idiomas y monedas)."]
 
 
 def summarize(before: tuple[dict, dict], after: tuple[dict, dict], failures: dict[str, str],
