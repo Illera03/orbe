@@ -373,6 +373,25 @@
 "_populationPercent": "3.5"
 }
 }
+},
+"LI": {
+"_gdp": "4978000000",
+"_literacyPercent": "100",
+"_population": "40272",
+"languagePopulation": {
+"de": {
+"_populationPercent": "100",
+"_officialStatus": "official"
+},
+"gsw": {
+"_writingPercent": "5",
+"_populationPercent": "85",
+"_officialStatus": "de_facto_official"
+},
+"wae": {
+"_populationPercent": "3.2"
+}
+}
 }
 }
 }

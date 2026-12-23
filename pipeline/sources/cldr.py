@@ -13,9 +13,10 @@ OFFICIAL = {"official", "de_facto_official"}
 # CLDR marca como regionales idiomas que la Constitución hace oficiales del Estado: Sudáfrica (art. 6), el romanche en
 # Suiza (art. 70.1) y el albanés en Macedonia del Norte (enmienda V). En los demás países es regional y no se publica.
 REGIONAL_IS_NATIONAL = {"CH", "MK", "ZA"}
-# Sobran en CLDR: el alemán suizo no es oficial (Constitución suiza, art. 70.1) y «noruego» repite bokmål y nynorsk, sus
-# dos formas oficiales (Ley de la lengua de Noruega, § 4: https://lovdata.no/dokument/NLE/lov/2021-05-21-42).
-NOT_OFFICIAL = {"CH": {"gsw"}, "NO": {"no"}}
+# Sobran en CLDR: el alemán suizo no es oficial (Constitución suiza, art. 70.1; en Liechtenstein lo es el alemán, art. 6 de
+# la suya) y «noruego» repite bokmål y nynorsk, sus dos formas oficiales (Ley de la lengua de Noruega, § 4:
+# https://lovdata.no/dokument/NLE/lov/2021-05-21-42).
+NOT_OFFICIAL = {"CH": {"gsw"}, "LI": {"gsw"}, "NO": {"no"}}
 # Idiomas oficiales sin nombre en CLDR 49 ni en español ni en inglés: Comoras (dos variedades del comorense) y Fiyi.
 UNNAMED = {
     "wni": {"es": "comorense", "en": "Comorian"},
