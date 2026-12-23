@@ -49,15 +49,20 @@ export interface Point {
 export const countrySeries = (data: IndicatorData, a3: string): Point[] =>
   data.years.map((year, i) => ({ year, value: data.values[a3]?.[i] ?? null }))
 
+/** Años que debe durar un tramo inicial de ceros para recortarlo (CO₂ desde 1750): uno más corto se enseña, es un dato. */
+const LEADING_ZERO_YEARS = 50
+
 /**
- * Primer y último año con dato del país, sin el tramo inicial de ceros (CO₂ desde 1750); `null` si no tiene ninguno.
+ * Primer y último año con dato del país, sin un tramo inicial de ceros largo; `null` si no tiene ninguno.
  * Los ceros se quedan si toda la serie es cero o si solo quedaría un año, que no es el único con dato.
  */
 export function dataSpan(data: IndicatorData, a3: string) {
   const known = countrySeries(data, a3).filter((p): p is { year: number; value: number } => p.value !== null)
   if (!known.length) return null
-  const start = known.findIndex((p) => p.value !== 0)
-  return { first: known[start < known.length - 1 ? Math.max(start, 0) : 0], last: known[known.length - 1] }
+  const last = known[known.length - 1]
+  const start = known.find((p) => p.value !== 0)
+  const trim = start && start !== last && start.year - known[0].year >= LEADING_ZERO_YEARS
+  return { first: trim ? start : known[0], last }
 }
 
 /**

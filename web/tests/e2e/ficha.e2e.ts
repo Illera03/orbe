@@ -456,7 +456,7 @@ test.describe('contenido de la ficha', () => {
     await expect(activo).toContainText(`of ${total} worldwide, tied with ${otros} other countries`)
   })
 
-  test('la gráfica de CO₂ empieza en el primer año distinto de cero', async ({ page }) => {
+  test('la gráfica de CO₂ de Australia empieza en 1811, sin los ceros desde 1750', async ({ page }) => {
     await page.goto('./?pais=AUS&idioma=es&indicador=co2-per-capita')
     const { years, values } = leer('co2-per-capita')
     const i = values.AUS.findIndex((v) => v !== null && v !== 0)

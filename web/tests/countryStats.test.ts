@@ -75,17 +75,17 @@ describe('series', () => {
     expect(dataSpan(data, 'XXX')).toBeNull()
   })
 
-  it('sin los ceros iniciales, pero con los de en medio y los del final', () => {
-    const span = (...values: (number | null)[]) => {
-      const s = dataSpan({ ...data, values: { ESP: values } }, 'ESP')!
+  it('recorta los ceros iniciales solo si duran 50 años o más', () => {
+    const span = (years: number[], values: (number | null)[]) => {
+      const s = dataSpan({ id: 'x', years, values: { ESP: values } }, 'ESP')!
       return [s.first.year, s.last.year]
     }
-    expect(span(0, 0, 3, 0, 5)).toEqual([2002, 2004])
-    expect(span(null, 0, null, 3, 0)).toEqual([2003, 2004])
-    expect(span(2, 0, 0, 0, 0)).toEqual([2000, 2004])
-    // Todo cero, o un solo año distinto de cero al final: entera.
-    expect(span(0, 0, 0, 0, 0)).toEqual([2000, 2004])
-    expect(span(0, 0, 0, 0, 5)).toEqual([2000, 2004])
+    expect(span([1750, 1799, 1800, 1801, 1802], [0, 0, 3, 0, 5])).toEqual([1800, 1802])
+    expect(span([1751, 1799, 1800, 1801, 1802], [0, 0, 3, 0, 5])).toEqual([1751, 1802])
+    // Los del final se quedan; todo cero, o un solo año distinto de cero al final: entera.
+    expect(span([1750, 1800, 1900], [2, 0, 0])).toEqual([1750, 1900])
+    expect(span([1750, 1800, 1900], [0, 0, 0])).toEqual([1750, 1900])
+    expect(span([1750, 1800, 1900], [0, 0, 5])).toEqual([1750, 1900])
   })
 
   it('los huecos siguen como null y el año suelto lleva punto', () => {
