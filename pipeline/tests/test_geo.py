@@ -48,7 +48,9 @@ def test_antimeridiano():
 
 
 def test_ningun_fichero_de_datos_supera_2_mb():
-    grandes = [p for p in DATA.rglob("*") if p.is_file() and p.stat().st_size > 2 * 1024 * 1024]
+    # Las variantes de la prueba de provincias (#146) se piden por rangos: el tope es para lo que se descarga entero.
+    prueba = set((DATA / "poc").glob("provincias-*.pmtiles"))
+    grandes = [p for p in DATA.rglob("*") if p.is_file() and p not in prueba and p.stat().st_size > 2 * 1024 * 1024]
     assert not grandes, grandes
 
 

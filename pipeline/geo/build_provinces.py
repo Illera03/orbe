@@ -1,0 +1,120 @@
+"""Prueba de riesgo de M4 (#146): provincias (admin-1) y fronteras 1:10m de Natural Earth en PMTiles.
+
+Requisitos: uv y tippecanoe >= 2.79. Uso:
+  uv run --directory pipeline python geo/build_provinces.py             # las dos variantes de data/poc/
+  uv run --directory pipeline python geo/build_provinces.py <carpeta>   # todas, para comparar tamaños
+"""
+
+import json
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import urllib.request
+from pathlib import Path
+
+SRC = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/{}.geojson"
+DATA = Path(__file__).resolve().parents[2] / "data"
+PUBLISHED = {"provincias-poligonos": "poly-z7-s4", "provincias-lineas": "lines-z7-s4"}
+# Códigos propios de Natural Earth -> countries.json. Baikonur y Guantánamo van con el país que las contiene, como en 1:50m.
+A3_FIX = {"SDS": "SSD", "PSX": "PSE", "SAH": "ESH", "KOS": "XKX", "ALD": "ALA", "KAB": "KAZ", "USG": "CUB"}
+# Sin fila en countries.json (sin código ISO, o islotes que 1:50m no dibuja): se pintan, pero no son un país seleccionable.
+NOT_IN_TABLE = {"SOL", "CYN", "KAS", "IOA", "ATC", "ESB", "WSB", "GIB", "UMI", "CSI", "PGA", "CLP"}
+# Tesela habitual para comparar: el centro de España a z6.
+TYPICAL = (6, 31, 24)
+
+
+def load(name: str) -> list[dict]:
+    with urllib.request.urlopen(SRC.format(name)) as r:
+        return [f for f in json.load(r)["features"] if f["geometry"]]
+
+
+def features(raw: list[dict], props) -> str:
+    return "\n".join(
+        json.dumps({"type": "Feature", "properties": props(f["properties"]), "geometry": f["geometry"]}, ensure_ascii=False)
+        for f in raw
+    )
+
+
+def country(a3: str | None) -> str:
+    return A3_FIX.get(a3, a3) or ""
+
+
+def iso(code: str) -> str:
+    """ISO 3166-2, o vacío si Natural Earth se lo inventa (termina en ~ o no tiene la forma)."""
+    return code if re.fullmatch(r"[A-Z]{2}-[A-Z0-9]{1,3}", code or "") else ""
+
+
+def build(work: Path, out: str, layers: list[str], zmax: int, simplify: int) -> Path:
+    # Rutas relativas y -n/-N fijos: los metadatos no guardan rutas de la máquina.
+    # --coalesce --reorder une las líneas con los mismos atributos; en polígonos el ISO 3166-2 lo impide y no se usa.
+    lines = [] if "poly" in layers or "poly-names" in layers else ["--coalesce", "--reorder"]
+    subprocess.run(
+        ["tippecanoe", "-q", "-o", out, "--force", "-n", "provincias", "-N", "Natural Earth 1:10m v5.1.2",
+         "-Z4", f"-z{zmax}", f"--simplification={simplify}", "--detect-shared-borders", *lines]
+        + [f"-L{'borders' if n == 'borders' else 'provinces'}:{n}.ndjson" for n in layers],
+        cwd=work, check=True,
+    )
+    return work / out
+
+
+def stats(path: Path) -> dict:
+    raw = path.read_bytes()
+    offset = lambda i: int.from_bytes(raw[i : i + 8], "little")  # noqa: E731  cabecera PMTiles v3
+    tiles = json.loads(subprocess.run(["tippecanoe-decode", "--stats", str(path)], capture_output=True, check=True).stdout)
+    sizes = [t["bytes"] for t in tiles]
+    biggest = max(tiles, key=lambda t: t["bytes"])
+    return {
+        "KB": round(len(raw) / 1024),
+        "teselas": len(tiles),
+        "raíz+cab KB": round((127 + offset(16)) / 1024, 1),
+        "hojas KB": round(offset(48) / 1024, 1),
+        "mayor KB": round(biggest["bytes"] / 1024, 1),
+        "mayor z/x/y": f"{biggest['zoom']}/{biggest['x']}/{biggest['y']}",
+        "típica 6/31/24 KB": round(next(t["bytes"] for t in tiles if (t["zoom"], t["x"], t["y"]) == TYPICAL) / 1024, 1),
+        "p95 KB": round(statistics.quantiles(sizes, n=20)[-1] / 1024, 1),
+    }
+
+
+def main() -> None:
+    compare = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else None
+    provinces, lines, borders = (
+        load(n)
+        for n in ("ne_10m_admin_1_states_provinces", "ne_10m_admin_1_states_provinces_lines", "ne_10m_admin_0_boundary_lines_land")
+    )
+    table = {c["a3"] for c in json.loads((DATA / "geo" / "countries.json").read_text(encoding="utf-8"))}
+    found = {country(f["properties"]["adm0_a3"]) for f in provinces}
+    assert len(provinces) > 4500 and found - table == NOT_IN_TABLE, found - table
+
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp)
+        base = lambda p: {"a3": country(p["adm0_a3"]), "iso": iso(p["iso_3166_2"])}  # noqa: E731
+        for name, text in {
+            "poly": features(provinces, base),
+            "poly-names": features(provinces, lambda p: base(p) | {"es": p["name_es"], "en": p["name_en"]}),
+            "lines": features(lines, lambda p: {"a3": country(p["ADM0_A3"])}),
+            # Lo que no es frontera internacional reconocida (en disputa, línea de control…) se marca para pintarlo aparte.
+            "borders": features(borders, lambda p: {} if p["FEATURECLA"].startswith("International") else {"disputed": True}),
+        }.items():
+            (work / f"{name}.ndjson").write_text(text, encoding="utf-8")
+
+        if compare is None:
+            for name, variant in PUBLISHED.items():
+                kind, zoom, simplify = variant.split("-")
+                path = build(work, f"{name}.pmtiles", [kind, "borders"], int(zoom[1:]), int(simplify[1:]))
+                print(name, stats(path))
+                shutil.copy(path, DATA / "poc" / path.name)
+            return
+        compare.mkdir(parents=True, exist_ok=True)
+        for kind in ("poly", "poly-names", "lines", "borders"):
+            for zmax in (7, 8):
+                for simplify in (1, 4, 10):
+                    path = build(work, f"{kind}-z{zmax}-s{simplify}.pmtiles", [kind], zmax, simplify)
+                    print(path.stem, stats(path), flush=True)
+                    shutil.copy(path, compare / path.name)
+
+
+if __name__ == "__main__":
+    main()
