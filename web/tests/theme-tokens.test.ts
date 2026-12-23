@@ -99,7 +99,9 @@ describe('tokens de tema', () => {
     }
     const full = themes[n].map.atmosphere
     expect(blend(0, 1)).toBeCloseTo(full)
-    expect(blend(0, 0.5)).toBeCloseTo(full / 2)
+    // Se apaga en cuanto el globo empieza a deformarse.
+    expect(blend(0, 0.9)).toBeCloseTo(full / 2)
+    expect(blend(0, 0.8)).toBeCloseTo(0)
     expect(blend(0, 0)).toBe(0)
     expect(blend(3, 1)).toBeCloseTo(full / 2)
     expect(blend(6, 1)).toBe(0)

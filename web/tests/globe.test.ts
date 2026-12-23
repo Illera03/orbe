@@ -135,9 +135,21 @@ describe('animateProjection', () => {
     const projection = { transitionState: state }
     let globeness = 1
     let morphing = false
+    // Teselas de la cara visible, como las pide MapLibre: con plano de corte y sin zoom mínimo.
+    const tiles = {
+      allowVariableZoom: () => false,
+      getTileBoundingVolume: () => ({ intersectsFrustum: () => 0, intersectsPlane: () => 0 }),
+    }
+    const proto = { getClippingPlane: () => [0, 0, 1, 0], getCoveringTilesDetailsProvider: () => tiles }
     return {
       style: { projection },
+      _camera: { transform: Object.create(proto) as typeof proto },
       getZoom: () => zoom,
+      getCenter: () => ({ distanceTo: () => 0 }),
+      areTilesLoaded: vi.fn(() => true),
+      redraw: vi.fn(),
+      jumpTo: vi.fn(),
+      easeTo: vi.fn(),
       setProjection: vi.fn(({ type }: { type: unknown }) => {
         morphing = JSON.stringify(type).includes('global-state')
         projection.transitionState = morphing ? globeness : type === 'mercator' ? 0 : 1
@@ -176,6 +188,33 @@ describe('animateProjection', () => {
     // En reposo el estado vuelve a 1 para el halo de atmósfera.
     expect(map.setGlobalStateProperty).toHaveBeenLastCalledWith('orbe-globeness', 1)
     expect(onEnd).toHaveBeenCalledOnce()
+  })
+
+  it('mientras dura pide también la cara de atrás, y al acabar lo deshace', () => {
+    const map = fakeMap(1)
+    const { transform } = map._camera
+    const before = transform.getCoveringTilesDetailsProvider()
+    const stop = animateProjection(asMap(map), 'mercator', 1000, () => {})
+    expect(transform.getClippingPlane()).toBeNull()
+    const during = transform.getCoveringTilesDetailsProvider() as unknown as ReturnType<maplibregl.Map['_camera']['transform']['getCoveringTilesDetailsProvider']>
+    const options = {} as Parameters<typeof during.allowVariableZoom>[1]
+    expect(during.allowVariableZoom({} as never, options)).toBe(true)
+    expect([0, 3].map((z) => options.calculateTileZoom!(z, 0, 0, 0, 0))).toEqual([2, 3])
+    const seen = (z: number) => during.getTileBoundingVolume({ x: 0, y: 0, z }, 0, 0, options).intersectsFrustum({} as never)
+    expect([2, 3].map(seen)).toEqual([1, 0])
+    stop()
+    expect(transform.getClippingPlane()).not.toBeNull()
+    expect(transform.getCoveringTilesDetailsProvider()).toBe(before)
+  })
+
+  it('no empieza hasta tener las teselas, con un tope de medio segundo', () => {
+    const map = fakeMap(1)
+    map.areTilesLoaded.mockReturnValue(false)
+    animateProjection(asMap(map), 'mercator', 1000, () => {})
+    vi.advanceTimersByTime(480)
+    expect(map.style.projection.transitionState).toBe(1)
+    vi.advanceTimersByTime(500)
+    expect(map.style.projection.transitionState).toBeLessThan(1)
   })
 
   it('cortarla deja ya la proyección final; sin nada que animar, cambia al momento', () => {

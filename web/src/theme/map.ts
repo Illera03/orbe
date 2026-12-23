@@ -24,8 +24,9 @@ export function themeSky(theme: ThemeName): SkySpecification {
     'sky-horizon-blend': 0.5,
     'horizon-fog-blend': 0.6,
     'fog-ground-blend': 0.9,
-    // MapLibre exige el `zoom` en el `interpolate` exterior; el estado global escala el halo durante la animación.
-    'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, ['*', m.atmosphere, ['global-state', GLOBENESS_STATE]], 6, 0],
+    // MapLibre exige el `zoom` en el `interpolate` exterior; el estado global apaga el halo en cuanto el globo
+    // empieza a deformarse (del todo a 0,8), porque es un círculo y quedaría dibujado sobre el plano.
+    'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, ['*', m.atmosphere, ['max', 0, ['-', ['*', 5, ['global-state', GLOBENESS_STATE]], 4]]], 6, 0],
     // Sin el suavizado de 300 ms de MapLibre: si no, el halo va por detrás del aplanado y destella al volver a globo.
     'atmosphere-blend-transition': { duration: 0 },
   }
