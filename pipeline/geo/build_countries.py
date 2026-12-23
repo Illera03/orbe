@@ -79,6 +79,16 @@ def camera_bbox(geom: dict) -> list[float]:
     ]
 
 
+def label_point(p: dict, bbox: list[float]) -> list[float]:
+    """Punto de rótulo de Natural Earth, o el centro del encuadre si cae fuera (pasa en IOT, MAC y VAT)."""
+    x, y = round(p["LABEL_X"], 2), round(p["LABEL_Y"], 2)
+    w, s, e, n = bbox
+    if s <= y <= n and (w <= x <= e if w <= e else x >= w or x <= e):
+        return [x, y]
+    assert w <= e, "centro de un encuadre que cruza el antimeridiano"
+    return [round((w + e) / 2, 2), round((s + n) / 2, 2)]
+
+
 def main() -> None:
     with urllib.request.urlopen(SRC) as r:
         fc = json.load(r)
@@ -89,7 +99,10 @@ def main() -> None:
         f["properties"] = {"ISO_A3": a3, "NAME_ES": p["NAME_ES"], "NAME_EN": p["NAME_EN"]}
         if a2:
             f["properties"]["ISO_A2"] = a2
-            rows.append({"a3": a3, "a2": a2, "bbox": BBOX_OVERRIDE.get(a3) or camera_bbox(f["geometry"])})
+            rows.append({
+                "a3": a3, "a2": a2, "bbox": BBOX_OVERRIDE.get(a3) or camera_bbox(f["geometry"]),
+            })
+            rows[-1]["point"] = label_point(p, rows[-1]["bbox"])
     rows.sort(key=lambda r: r["a3"])
     a3s = [f["properties"]["ISO_A3"] for f in fc["features"]]
     assert len(a3s) > 200 and len(set(a3s)) == len(a3s), "datos de origen inesperados"

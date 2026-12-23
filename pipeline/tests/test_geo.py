@@ -14,7 +14,7 @@ USER_ASSIGNED = {"XKX": "XK"}
 
 def test_tabla_completa():
     assert len(COUNTRIES) >= 200
-    assert all(set(c) == {"a3", "a2", "bbox"} for c in COUNTRIES)
+    assert all(set(c) == {"a3", "a2", "bbox", "point"} for c in COUNTRIES)
 
 
 def test_codigos_validos_y_coherentes():
@@ -47,10 +47,16 @@ def test_antimeridiano():
     assert cruzan == {"FJI", "NZL", "RUS"}  # USA tiene encuadre fijo (BBOX_OVERRIDE)
 
 
+def test_punto_dentro_del_bbox():
+    for c in COUNTRIES:
+        (x, y), (w, s, e, n) = c["point"], c["bbox"]
+        assert s <= y <= n and (w <= x <= e if w <= e else x >= w or x <= e), c
+
+
 def test_ningun_fichero_de_datos_supera_2_mb():
-    # Las variantes de la prueba de provincias (#146) se piden por rangos: el tope es para lo que se descarga entero.
-    prueba = set((DATA / "poc").glob("provincias-*.pmtiles"))
-    grandes = [p for p in DATA.rglob("*") if p.is_file() and p not in prueba and p.stat().st_size > 2 * 1024 * 1024]
+    # Las variantes de la prueba de provincias (#146) y las capas PMTiles se piden por rangos: el tope es para lo que se descarga entero.
+    por_rangos = {*(DATA / "poc").glob("provincias-*.pmtiles"), *(DATA / "layers").glob("*.pmtiles")}
+    grandes = [p for p in DATA.rglob("*") if p.is_file() and p not in por_rangos and p.stat().st_size > 2 * 1024 * 1024]
     assert not grandes, grandes
 
 

@@ -1,11 +1,11 @@
-"""Ejecuta el pipeline y escribe en Markdown qué ha cambiado en data/ (cuerpo del PR mensual): indicadores
-y, país a país, los campos de countries/facts.json (capital, moneda, idioma, región…).
+"""Ejecuta el pipeline y escribe en Markdown qué ha cambiado en data/ (cuerpo del PR mensual): indicadores,
+capas y, país a país, los campos de countries/facts.json (capital, moneda, idioma, región…).
 
     uv run --directory pipeline python -m resumen /ruta/absoluta/resumen.md
 
 La ruta, absoluta: `uv run --directory` cambia el directorio de trabajo a pipeline/.
 
-Código de salida (D60): 0 si todo se publicó, 2 si algún indicador falló (conserva lo anterior) y
+Código de salida (D60): 0 si todo se publicó, 2 si algún indicador o capa falló (conserva lo anterior) y
 1 si el proceso entero se cae (p. ej. catalog.yaml inválido; entonces no hay resumen).
 """
 
@@ -27,6 +27,12 @@ def snapshot(data_dir: Path) -> tuple[dict, dict]:
     cat = bd._read_json(data_dir / "catalog.json") or {"indicators": []}
     entries = {i["id"]: i for i in cat["indicators"]}
     return entries, {k: bd._read_json(data_dir / e["file"]) for k, e in entries.items()}
+
+
+def layers_snapshot(data_dir: Path) -> dict[str, tuple[dict, bytes | None]]:
+    """Entrada de layers.json y contenido de su fichero (None si es en vivo), por id."""
+    pub = bd._read_json(data_dir / "layers.json") or {"layers": []}
+    return {x["id"]: (x, (data_dir / f).read_bytes() if (f := x["data"].get("file")) else None) for x in pub["layers"]}
 
 
 def _at(data: dict, year: int) -> set[str]:
@@ -78,25 +84,32 @@ def facts_changes(old: dict | None, new: dict | None) -> list[str]:
 
 
 def summarize(before: tuple[dict, dict], after: tuple[dict, dict], failures: dict[str, str],
-              facts: tuple[dict | None, dict | None] = (None, None)) -> str:
+              facts: tuple[dict | None, dict | None] = (None, None), layers: tuple[dict, dict] = ({}, {})) -> str:
     (old_cat, old), (new_cat, new) = before, after
+    old_layers, new_layers = layers
     lines = ["# Resumen de la actualización de datos", ""]
     # También cuenta un cambio solo de metadatos (nombre, licencia…): catalog.json cambia y el PR no debe decir «Sin cambios».
     changed = [k for k in new if k in old and (new[k] != old[k] or new_cat[k] != old_cat[k])]
     added, removed = sorted(new.keys() - old.keys()), sorted(old.keys() - new.keys())
     fchanges = facts_changes(*facts)
-    if not (changed or added or removed or failures or fchanges):
-        return "\n".join(lines + ["Sin cambios: ningún indicador tiene datos nuevos y `data/` no se ha modificado.", ""])
+    lchanges = [
+        f"- `{k}`: " + ("nueva" if k not in old_layers else "retirada" if k not in new_layers else "con cambios")
+        for k in sorted(old_layers.keys() | new_layers.keys()) if old_layers.get(k) != new_layers.get(k)
+    ]
+    if not (changed or added or removed or failures or fchanges or lchanges):
+        return "\n".join(lines + ["Sin cambios: ningún indicador ni capa tiene datos nuevos y `data/` no se ha modificado.", ""])
 
     lines += [f"- Indicadores publicados: {len(new)}", f"- Con cambios: {len(changed)}",
-              f"- Nuevos: {len(added)}", f"- Retirados: {len(removed)}", f"- Fallidos: {len(failures)}", ""]
+              f"- Nuevos: {len(added)}", f"- Retirados: {len(removed)}", f"- Capas publicadas: {len(new_layers)}", f"- Fallidos: {len(failures)}", ""]
     if failures:
         lines += ["## Fallidos (se conserva lo publicado)", ""]
-        published = old_cat.keys() | ({bd.FACTS} if facts[0] else set())
+        published = old_cat.keys() | old_layers.keys() | ({bd.FACTS} if facts[0] else set())
         lines += [f"- `{k}`: {msg}" + ("" if k in published else " (sin publicación previa)") for k, msg in sorted(failures.items())]
         lines.append("")
     if fchanges:
         lines += [f"## Ficha de país (`{bd.FACTS}`)", ""] + fchanges + [""]
+    if lchanges:
+        lines += ["## Capas", ""] + lchanges + [""]
     if added:
         lines += ["## Nuevos", ""] + [f"- `{k}` (último año {new_cat[k]['latestYear']})" for k in added] + [""]
     if removed:
@@ -125,10 +138,13 @@ def summarize(before: tuple[dict, dict], after: tuple[dict, dict], failures: dic
 
 
 def main(out: Path, entries: list[bd.Entry] | None = None, data_dir: Path = bd.DATA, **kwargs) -> int:
-    before, facts_before = snapshot(data_dir), bd._read_json(data_dir / bd.FACTS)
-    failures = bd.run(bd.load_catalog() if entries is None else entries, data_dir, **kwargs)
+    before, facts_before, layers_before = snapshot(data_dir), bd._read_json(data_dir / bd.FACTS), layers_snapshot(data_dir)
+    if entries is None:
+        entries = bd.load_catalog()
+        kwargs["layers"] = bd.load_layers({e.id for e in entries})
+    failures = bd.run(entries, data_dir, **kwargs)
     facts = (facts_before, bd._read_json(data_dir / bd.FACTS))
-    out.write_text(summarize(before, snapshot(data_dir), failures, facts), encoding="utf-8")
+    out.write_text(summarize(before, snapshot(data_dir), failures, facts, (layers_before, layers_snapshot(data_dir))), encoding="utf-8")
     return 2 if failures else 0
 
 
