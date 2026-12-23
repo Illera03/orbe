@@ -37,3 +37,13 @@ test('informa de WebGL', async ({ page }) => {
   test.info().annotations.push({ type: 'webgl', description: gl })
   console.log(`[webgl] ${test.info().project.name}: ${gl}`)
 })
+
+test.describe('tema oscuro', () => {
+  test.use({ colorScheme: 'dark' })
+
+  // El minificador puede descartar la propiedad estándar y dejar solo la de -webkit-: solo se ve en el build.
+  test('los paneles translúcidos desenfocan el mapa', async ({ page }) => {
+    await page.goto('./')
+    await expect(page.locator('.topbar')).toHaveCSS('backdrop-filter', /^blur\(/)
+  })
+})
