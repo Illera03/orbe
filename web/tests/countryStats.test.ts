@@ -13,7 +13,7 @@ const group = buildIndex(
     ['ITA', 'IT'],
     ['PRT', 'PT'],
     ['ATF', 'TF'],
-  ].map(([a3, a2]) => ({ a3, a2, bbox: [0, 0, 1, 1] as [number, number, number, number] })),
+  ].map(([a3, a2]) => ({ a3, a2, bbox: [0, 0, 1, 1] as [number, number, number, number], point: [0, 0] as [number, number] })),
   'es',
 )
 const values = new Map([['ESP', 80], ['FRA', 80], ['ITA', 90], ['PRT', 70], ['XXX', 999]])

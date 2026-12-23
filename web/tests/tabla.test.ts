@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Country } from '../src/ui/countryIndex'
 import { tableRows, valueFormat } from '../src/ui/table'
 
-const country = (a3: string, a2: string): Country => ({ a3, a2, bbox: [0, 0, 1, 1] })
+const country = (a3: string, a2: string): Country => ({ a3, a2, bbox: [0, 0, 1, 1], point: [0, 0] })
 // Alemania, España, Francia, Japón y Chad (sin dato).
 const countries = [country('ESP', 'ES'), country('TCD', 'TD'), country('JPN', 'JP'), country('FRA', 'FR'), country('DEU', 'DE')]
 const values = new Map([

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { ThemeName } from '../theme/tokens'
-import { loadCatalog, type Catalog } from './data'
+import { loadCatalog, loadLayers, type Catalog, type Layer } from './data'
 import { parseUrl, type Camera, type Language, type Mode, type Projection, type UrlState } from './url'
 
 export type { Camera, Language, Mode, Projection }
@@ -13,6 +13,8 @@ export interface AppState {
   lastInteraction: number | null
   /** Catálogo de indicadores; `null` hasta que `initIndicator` lo carga. */
   catalog: Catalog | null
+  /** Capas superpuestas disponibles; `null` hasta que `initLayers` las carga (o si falla). */
+  layers: Layer[] | null
   /** Indicador activo (id del catálogo) y su año; `null` sin indicador. */
   indicatorId: string | null
   year: number | null
@@ -26,6 +28,14 @@ export interface AppState {
    * (MAPA-8). `null`: la vista inicial del mapa.
    */
   camera: Camera | null
+  /**
+   * Capas e indicadores `bubbles` superpuestos, en orden de activación. Hasta que cargan catálogo y capas puede haber
+   * ids de la URL sin comprobar: quien los pinta busca su ficha en `layers` o `catalog` y se salta los que no estén.
+   */
+  overlays: string[]
+  /** Variante elegida de las capas `live` activas, por id; si falta, su `defaultVariant`. */
+  overlayVariants: Record<string, string>
+  extrusion: boolean
   setTheme: (theme: ThemeName) => void
   setLanguage: (language: Language) => void
   setProjection: (projection: Projection) => void
@@ -41,9 +51,14 @@ export interface AppState {
   setSelectedCountry: (a3: string | null) => void
   setMode: (mode: Mode) => void
   setCamera: (camera: Camera | null) => void
+  /** Pone o quita una capa o un indicador `bubbles` que no sea el principal; un id desconocido no hace nada. */
+  toggleOverlay: (id: string) => void
+  /** Elige la variante de una capa `live` activa; con otra cosa no hace nada. */
+  setOverlayVariant: (id: string, variant: string) => void
+  setExtrusion: (extrusion: boolean) => void
   /**
    * Descargas que han fallado (`indicator` del Dock, `values` de tooltip y clasificación, que incluye
-   * `countries.json`, `facts` y `sheetIndicators` de la ficha o `chunk`, un módulo de `lazy()`): si hay alguna, el aviso global
+   * `countries.json`, `facts` y `sheetIndicators` de la ficha, `layers` de `layers.json` o `chunk`, un módulo de `lazy()`): si hay alguna, el aviso global
    * (LoadError) ofrece reintentar. Cada una se quita cuando su descarga vuelve a ir bien.
    */
   loadErrors: LoadErrorKind[]
@@ -54,7 +69,7 @@ export interface AppState {
   retryLoad: () => void
 }
 
-export type LoadErrorKind = 'indicator' | 'values' | 'facts' | 'sheetIndicators' | 'chunk'
+export type LoadErrorKind = 'indicator' | 'values' | 'facts' | 'sheetIndicators' | 'layers' | 'chunk'
 
 export const THEME_KEY = 'orbe.theme'
 export const LANGUAGE_KEY = 'orbe.language'
@@ -97,6 +112,32 @@ function initialLanguage(): Language {
   return 'es'
 }
 
+type Known = Pick<AppState, 'catalog' | 'layers' | 'indicatorId'>
+
+/** Si `id` puede ir superpuesto; `null` mientras falte por cargar algo que lo aclare. */
+function canOverlay(id: string, { catalog, layers, indicatorId }: Known): boolean | null {
+  if (id === indicatorId) return false
+  const meta = catalog?.indicators.find((i) => i.id === id)
+  if (meta) return meta.layer === 'bubbles'
+  if (layers?.some((l) => l.id === id)) return true
+  return catalog && layers ? false : null
+}
+
+/** Quita los ids y variantes que no valen; conserva los que aún no se pueden comprobar para no perderlos de la URL. */
+function checkOverlays(
+  { overlays, overlayVariants }: Pick<AppState, 'overlays' | 'overlayVariants'>,
+  known: Known,
+): Pick<AppState, 'overlays' | 'overlayVariants'> {
+  const valid = overlays.filter((id) => canOverlay(id, known) !== false)
+  const variants = Object.entries(overlayVariants).filter(([id, variant]) => {
+    if (!valid.includes(id)) return false
+    const data = known.layers?.find((l) => l.id === id)?.data
+    if (!data) return canOverlay(id, known) === null
+    return data.type === 'live' && variant !== data.defaultVariant && data.variants.some((v) => v.id === variant)
+  })
+  return { overlays: valid, overlayVariants: Object.fromEntries(variants) }
+}
+
 // Lo compartible arranca desde la URL; indicador y año esperan al catálogo (`initIndicator`).
 export const useAppStore = create<AppState>()((set, get) => ({
   theme: initialTheme(),
@@ -104,12 +145,16 @@ export const useAppStore = create<AppState>()((set, get) => ({
   projection: urlAtStart().projection,
   lastInteraction: null,
   catalog: null,
+  layers: null,
   indicatorId: null,
   year: null,
   hoveredCountry: null,
   selectedCountry: urlAtStart().country,
   mode: urlAtStart().mode,
   camera: urlAtStart().camera,
+  overlays: urlAtStart().overlays,
+  overlayVariants: urlAtStart().overlayVariants,
+  extrusion: urlAtStart().extrusion,
   setTheme: (theme) => {
     write(THEME_KEY, theme)
     set({ theme })
@@ -122,7 +167,14 @@ export const useAppStore = create<AppState>()((set, get) => ({
   markInteraction: () => set({ lastInteraction: performance.now() }),
   setIndicator: (id) => {
     const meta = get().catalog?.indicators.find((i) => i.id === id)
-    if (meta) set({ indicatorId: id, year: meta.latestYear })
+    if (!meta) return
+    const { overlays } = get()
+    // El principal no puede ir además superpuesto.
+    set({
+      indicatorId: id,
+      year: meta.latestYear,
+      overlays: overlays.includes(id) ? overlays.filter((o) => o !== id) : overlays,
+    })
   },
   clearIndicator: () => set({ indicatorId: null, year: null }),
   setYear: (year) => {
@@ -133,6 +185,19 @@ export const useAppStore = create<AppState>()((set, get) => ({
   setSelectedCountry: (selectedCountry) => set({ selectedCountry }),
   setMode: (mode) => set({ mode }),
   setCamera: (camera) => set({ camera }),
+  toggleOverlay: (id) => {
+    const s = get()
+    if (s.overlays.includes(id)) set(checkOverlays({ ...s, overlays: s.overlays.filter((o) => o !== id) }, s))
+    else if (canOverlay(id, s)) set({ overlays: [...s.overlays, id] })
+  },
+  setOverlayVariant: (id, variant) => {
+    const s = get()
+    const data = s.layers?.find((l) => l.id === id)?.data
+    if (!s.overlays.includes(id) || data?.type !== 'live' || !data.variants.some((v) => v.id === variant)) return
+    // La variante por defecto no se guarda: checkOverlays la quita.
+    set(checkOverlays({ ...s, overlayVariants: { ...s.overlayVariants, [id]: variant } }, s))
+  },
+  setExtrusion: (extrusion) => set({ extrusion }),
   loadErrors: [],
   loadAttempt: 0,
   reportLoadError: (kind) => set((s) => (s.loadErrors.includes(kind) ? s : { loadErrors: [...s.loadErrors, kind] })),
@@ -154,12 +219,16 @@ function indicatorFromUrl(url: UrlState, catalog = useAppStore.getState().catalo
  * idioma (enlaces anteriores a que se escribiera siempre) mantiene el actual.
  */
 export function applyUrlState(url: UrlState): void {
+  const s = useAppStore.getState()
+  const indicator = indicatorFromUrl(url)
   useAppStore.setState({
-    ...indicatorFromUrl(url),
+    ...indicator,
+    ...checkOverlays(url, { ...s, ...indicator }),
+    extrusion: url.extrusion,
     mode: url.mode,
     camera: url.camera,
     selectedCountry: url.country,
-    language: url.language ?? useAppStore.getState().language,
+    language: url.language ?? s.language,
     projection: url.projection,
   })
 }
@@ -174,7 +243,9 @@ export function initIndicator(): Promise<void> {
   init ??= loadCatalog().then(
     (catalog) => {
       // En un solo paso: urlSync no escribe la URL hasta que hay catálogo. El resto ya salió de la URL al crear el store.
-      useAppStore.setState({ catalog, ...indicatorFromUrl(urlAtStart(), catalog) })
+      const s = useAppStore.getState()
+      const indicator = indicatorFromUrl(urlAtStart(), catalog)
+      useAppStore.setState({ catalog, ...indicator, ...checkOverlays(s, { ...s, catalog, ...indicator }) })
     },
     (error: unknown) => {
       init = null
@@ -182,4 +253,22 @@ export function initIndicator(): Promise<void> {
     },
   )
   return init
+}
+
+/**
+ * Carga `layers.json` y descarta de `overlays` lo que no exista. Nunca rechaza: si falla, la app sigue sin capas y los
+ * ids de la URL se conservan. El aviso con «Reintentar» solo sale si queda alguno por comprobar o si el usuario ha
+ * abierto las capas (`opened`). Se puede volver a llamar.
+ */
+export async function initLayers(opened = false): Promise<void> {
+  if (useAppStore.getState().layers) return
+  try {
+    const { layers } = await loadLayers()
+    const s = useAppStore.getState()
+    useAppStore.setState({ layers, ...checkOverlays(s, { ...s, layers }) })
+    s.resolveLoadError('layers')
+  } catch {
+    const s = useAppStore.getState()
+    if (opened || s.overlays.some((id) => canOverlay(id, s) === null)) s.reportLoadError('layers')
+  }
 }
