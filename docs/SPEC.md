@@ -78,13 +78,13 @@ Se abre como panel lateral en escritorio y como hoja inferior deslizable en móv
 - Datos clave: capital, población, superficie, PIB per cápita, esperanza de vida, idiomas, moneda.
 - Posición en el ranking mundial y regional del indicador activo.
 - Pequeñas gráficas de evolución de los indicadores principales.
-- Comparación con la media mundial y la de su región.
-- Mapa interior con provincias y ciudades principales.
+- Comparación con la mediana de los países del mundo y de su región (D64).
+- Mapa interior con provincias y ciudades principales (llega en M4, D64).
 - Fuentes de todo lo mostrado.
 
 ### Compartir y exportar
 
-Prioridad baja, pero barato si se diseña desde el principio. El estado de la vista (indicador, año, modo, cámara y país seleccionado) vive en la URL, de modo que cualquier vista se comparte copiando el enlace. La exportación a PNG de la vista actual y a CSV del indicador activo entra en la v1 si no supone más de un par de días de trabajo; si no, pasa a v2.
+Prioridad baja, pero barato si se diseña desde el principio. El estado de la vista vive en la URL (`indicador`, `anio`, `modo`, `cam`, `pais`, `idioma` y `proyeccion`, D66), de modo que cualquier vista se comparte copiando el enlace. La exportación a PNG de la vista actual y a CSV del indicador activo entra en la v1 si no supone más de un par de días de trabajo; si no, pasa a v2.
 
 ### Información y créditos
 
@@ -120,7 +120,7 @@ Ocho categorías y el máximo de indicadores que el pipeline pueda mantener con 
 | Geografía física | Superficie, altitud máxima, costa, volcanes, ríos, terremotos en tiempo real | Natural Earth, Smithsonian GVP, USGS |
 | Sociedad y cultura | Idiomas oficiales, acceso a internet, móviles, patrimonio UNESCO, aeropuertos | Unicode CLDR, Banco Mundial, UNESCO, OurAirports |
 
-Los datos descriptivos de la ficha (capital, moneda, nombre local, idiomas) salen de Wikidata. Los nombres de países en cada idioma los da el propio navegador con `Intl.DisplayNames` a partir del código ISO, sin ficheros de traducción.
+Los datos descriptivos de la ficha van en `data/countries/facts.json` (D65): capitales y nombre oficial de Wikidata, idiomas y monedas de Unicode CLDR y región del Banco Mundial. El nombre oficial falta en algunos países, que usan el corto. Los nombres de idiomas y monedas también salen de CLDR (D79). Los de países los da el propio navegador con `Intl.DisplayNames` a partir del código ISO, sin ficheros de traducción.
 
 ### Tiempo real
 
@@ -130,7 +130,7 @@ La v1 incluye el feed GeoJSON de terremotos del USGS (última hora, día y seman
 
 Cada indicador guarda su licencia en los metadatos y la interfaz la muestra con la atribución exigida. Puntos a vigilar:
 
-- Banco Mundial y Our World in Data publican en CC BY 4.0; Natural Earth, OurAirports y USGS son de dominio público; Wikidata es CC0; GeoNames es CC BY 4.0.
+- Banco Mundial y Our World in Data publican en CC BY 4.0; Natural Earth, OurAirports y USGS son de dominio público; Wikidata es CC0; Unicode CLDR usa la licencia Unicode-3.0; GeoNames es CC BY 4.0.
 - Algunas series dentro de Our World in Data heredan la licencia de su fuente original: se comprueba serie a serie.
 - Los datos de la OMS (GHO) son CC BY-NC-SA, que impide uso comercial. Se evitan mientras exista la posibilidad de monetizar; si una serie solo existe ahí, se marca y se decide caso a caso.
 - Las condiciones de UNESCO (lista de patrimonio) y del Smithsonian (volcanes) se verifican en el hito M0 antes de incorporarlas.
@@ -187,7 +187,7 @@ Las versiones exactas se fijan en el hito M0 y no se cambian sin anotarlo en el 
 | Geometrías propias | PMTiles generados con tippecanoe y leídos con el protocolo `pmtiles` | Un solo fichero por capa, servible desde hosting estático |
 | Idiomas | i18next, `Intl.DisplayNames` e `Intl.NumberFormat` | Traducciones y nombres de países sin ficheros enormes |
 | Banderas | flag-icons (MIT) | SVG ligeros por código ISO |
-| Pipeline | Python 3.12 con uv, polars, geopandas y pydantic | Lenguaje que Jorge domina; validación tipada de metadatos |
+| Pipeline | Python 3.12 con uv y pydantic, sin polars (D46) | Lenguaje que Jorge domina; validación tipada de metadatos |
 | Pruebas | Vitest, Playwright, pytest, Lighthouse CI y axe-core | Cubren lógica, recorridos, datos, rendimiento y accesibilidad |
 | Despliegue | GitHub Actions y GitHub Pages | Gratis y automático |
 | Analítica | GoatCounter | Gratuito, sin cookies |
@@ -316,7 +316,7 @@ Cada hito está terminado solo si cumple todos sus criterios, pasa la CI complet
 
 **M3 · Ficha y tiempo.**
 
-- Ficha de país completa (todos los apartados de la sección de alcance) como panel en escritorio y hoja inferior en móvil.
+- Ficha de país completa (todos los apartados de la sección de alcance salvo el mapa interior, D64) como panel en escritorio y hoja inferior en móvil.
 - Línea temporal con reproducción, pausa y velocidad, con colores interpolados.
 - Estado de la vista en la URL; abrir un enlace reproduce exactamente la vista.
 - Interfaz completa en ambos idiomas.
@@ -327,6 +327,7 @@ Cada hito está terminado solo si cumple todos sus criterios, pasa la CI complet
 - Capas de ciudades, volcanes, aeropuertos y patrimonio UNESCO (si su licencia lo permite).
 - Terremotos del USGS en tiempo real con degradación elegante si la API falla.
 - Geometría de provincias visible al acercarse.
+- Mapa interior de la ficha, con provincias y ciudades principales (D64).
 - Modo de extrusión 3D.
 
 **M5 · Lanzar v1.**
