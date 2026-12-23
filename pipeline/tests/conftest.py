@@ -23,7 +23,12 @@ def recorded_facts(valid: set[str], data_dir: Path = bd.DATA) -> tuple[dict, dic
     )
 
 
+def recorded_names(countries: dict) -> dict:
+    return cldr.parse_names(load("cldr_names.json"), countries)
+
+
 @pytest.fixture(autouse=True)
 def facts_sin_red(monkeypatch):
     monkeypatch.setattr(bd, "fetch_facts", recorded_facts)
+    monkeypatch.setattr(bd, "fetch_names", recorded_names)
     monkeypatch.setattr(bd, "MIN_FACTS", 4)  # las respuestas grabadas traen 4 países completos

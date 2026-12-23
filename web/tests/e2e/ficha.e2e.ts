@@ -416,7 +416,10 @@ test.describe('contenido de la ficha', () => {
     const capitales = hechos.countries.ZAF.capitals.map((c: { es: string }) => c.es)
     expect(capitales).toHaveLength(3)
     await expect(datos).toContainText(`Capitales${new Intl.ListFormat('es').format(capitales)}`, LENTO)
-    for (const idioma of ['inglés', 'zulú', 'afrikáans']) await expect(datos).toContainText(new RegExp(idioma, 'i'))
+    // Los once, también los que Chromium no sabe nombrar con Intl.DisplayNames (suazi, venda, ndebele).
+    const idiomas = hechos.countries.ZAF.languages.map((c: string) => hechos.names.languages[c].es)
+    expect(idiomas).toHaveLength(11)
+    await expect(datos).toContainText(new Intl.ListFormat('es').format(idiomas))
     await expect(page.locator('.country__active')).toHaveCount(0)
   })
 

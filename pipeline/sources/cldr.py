@@ -1,4 +1,4 @@
-"""Unicode CLDR (cldr-json, paquete cldr-core): idiomas oficiales y monedas por territorio.
+"""Unicode CLDR (cldr-json): idiomas oficiales y monedas por territorio, y sus nombres en es y en.
 
 Versión fijada en VERSION: subirla es un cambio consciente que el resumen mensual deja ver.
 """
@@ -7,12 +7,18 @@ import json
 import urllib.request
 
 VERSION = "49.0.0"
-URL = "https://raw.githubusercontent.com/unicode-org/cldr-json/{version}/cldr-json/cldr-core/supplemental/{name}.json"
+URL = "https://raw.githubusercontent.com/unicode-org/cldr-json/{version}/cldr-json/{name}.json"
 USER_AGENT = "Orbe-pipeline/1.0 (+https://github.com/Illera03/orbe)"
 OFFICIAL = {"official", "de_facto_official"}
 # CLDR marca como regionales idiomas que en Sudáfrica son oficiales en todo el país (Constitución, art. 6). En los demás
 # países `official_regional` sí es regional y no se publica.
 REGIONAL_IS_NATIONAL = {"ZA"}
+# Idiomas oficiales sin nombre en CLDR 49 ni en español ni en inglés: Comoras (dos variedades del comorense) y Fiyi.
+UNNAMED = {
+    "wni": {"es": "comorense", "en": "Comorian"},
+    "zdj": {"es": "comorense", "en": "Comorian"},
+    "hif": {"es": "hindi de Fiyi", "en": "Fiji Hindi"},
+}
 
 
 def fetch(name: str) -> dict:
@@ -55,4 +61,40 @@ def parse(territory_info: dict, currency_data: dict, a2_to_a3: dict[str, str]) -
 
 
 def records(a2_to_a3: dict[str, str]) -> dict[str, dict]:
-    return parse(fetch("territoryInfo"), fetch("currencyData"), a2_to_a3)
+    return parse(fetch("cldr-core/supplemental/territoryInfo"), fetch("cldr-core/supplemental/currencyData"), a2_to_a3)
+
+
+def parse_names(raw: dict[str, tuple[dict, dict]], countries: dict[str, dict]) -> dict[str, dict]:
+    """{languages|currencies: {código: {es, en}}} de los códigos que usa `countries`, con `raw` = {es|en: (languages, currencies)}.
+
+    El navegador no sirve: Chromium no sabe nombrar idiomas como el suazi o el groenlandés. Un idioma con escritura sin
+    nombre propio (sr-Latn) toma el del idioma. Los que CLDR no nombra salen de `UNNAMED`.
+    """
+    names = {
+        lang: (
+            languages["main"][lang]["localeDisplayNames"]["languages"],
+            {c: v.get("displayName") for c, v in currencies["main"][lang]["numbers"]["currencies"].items()},
+        )
+        for lang, (languages, currencies) in raw.items()
+    }
+    out = {}
+    for i, field in enumerate(("languages", "currencies")):
+        es, en = names["es"][i], names["en"][i]
+        out[field] = {}
+        for code in sorted({x for c in countries.values() for x in c.get(field, [])}):
+            name = lambda table: table.get(code) or table.get(code.split("-")[0])  # noqa: B023, E731
+            entry = {"es": name(es), "en": name(en)}
+            if not all(entry.values()):
+                entry = UNNAMED.get(code)
+            if not entry:
+                raise ValueError(f"CLDR sin nombre en es y en para {code} ({field})")
+            out[field][code] = entry
+    return out
+
+
+def names(countries: dict[str, dict]) -> dict[str, dict]:
+    raw = {
+        lang: (fetch(f"cldr-localenames-full/main/{lang}/languages"), fetch(f"cldr-numbers-full/main/{lang}/currencies"))
+        for lang in ("es", "en")
+    }
+    return parse_names(raw, countries)

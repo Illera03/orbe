@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { IndicatorData } from '../src/state/data'
 import { buildIndex } from '../src/ui/countryIndex'
-import { displayNames } from '../src/ui/countryName'
 import { countrySeries, dataSpan, groupStats, isolated, median, medianSeries, valueAxis } from '../src/ui/countryStats'
 
 const group = buildIndex(
@@ -96,11 +95,4 @@ describe('valueAxis', () => {
     expect(domain[1] - domain[0]).toBeCloseTo(506_000 * 0.05)
     expect(valueAxis([0, 0], false).ticks).toEqual([0])
   })
-})
-
-it('displayNames omite los idiomas que el navegador no sabe nombrar, salvo que sea el único', () => {
-  expect(displayNames('language', ['ar', 'zdj', 'fr'], 'es')).toEqual(['árabe', 'francés'])
-  expect(displayNames('language', ['zh-Hant', 'zdj-Latn'], 'es')).toEqual(['chino tradicional'])
-  expect(displayNames('language', ['zdj'], 'es')).toEqual(['zdj'])
-  expect(displayNames('currency', ['EUR'], 'en')).toEqual(['Euro'])
 })
