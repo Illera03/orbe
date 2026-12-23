@@ -164,7 +164,7 @@ test.describe('catálogo sin red', () => {
     await page.goto('./')
     await expect(page.getByRole('alert')).toContainText(es.catalog.error)
     fallar = false
-    await page.getByRole('button', { name: es.catalog.retry }).click()
+    await page.getByRole('button', { name: es.loadError.retry }).click()
     await expect(page.getByRole('button', { name: vida.name.es })).toBeVisible()
   })
 })

@@ -78,8 +78,7 @@
   "catalog": {
     "title": "Indicadores",
     "loading": "Cargando indicadores…",
-    "error": "No se ha podido cargar el catálogo de indicadores.",
-    "retry": "Reintentar"
+    "error": "No se ha podido cargar el catálogo de indicadores."
   },
   "source": {
     "source": "Fuente",
@@ -93,7 +92,9 @@
   "values": {
     "noData": "Sin dato",
     "withUnit": "{{value}} {{unit}}",
-    "inYear": "en {{year}}"
+    "inYear": "en {{year}}",
+    "pending": "Cargando…",
+    "failed": "No se ha podido cargar"
   },
   "ranking": {
     "title": "Clasificación",
@@ -107,7 +108,6 @@
   "dock": {
     "title": "Leyenda y año",
     "year": "Año",
-    "noData": "Sin dato",
     "play": "Reproducir",
     "speed": "Velocidad {{speed}}",
     "pausedAt": "En pausa: {{year}}"
@@ -118,7 +118,6 @@
     "caption": "{{name}}, {{year}} ({{unit}})",
     "country": "País",
     "value": "Valor",
-    "noData": "Sin dato",
     "loading": "Cargando la tabla…",
     "error": "No se ha podido cargar la tabla. Ciérrala y vuelve a abrirla."
   },
@@ -129,10 +128,51 @@
       "peek": "Reducir la ficha",
       "half": "Ampliar la ficha a media pantalla",
       "full": "Ampliar la ficha a casi toda la pantalla"
-    }
+    },
+    "details": "Datos del país",
+    "active": {
+      "noDataIn": "Sin dato en {{year}}",
+      "world": "{{ordinal}} de {{total}} en el mundo",
+      "region": "{{ordinal}} de {{total}} en {{region}}",
+      "noRegion": "Sin región asignada: no hay comparación regional.",
+      "ascending": "El puesto 1 es el valor más bajo.",
+      "ordinal_ordinal_one": "{{count}}.º",
+      "ordinal_ordinal_two": "{{count}}.º",
+      "ordinal_ordinal_few": "{{count}}.º",
+      "ordinal_ordinal_other": "{{count}}.º",
+      "median": "Mediana de los países: {{value}}"
+    },
+    "facts": {
+      "title": "Datos clave",
+      "capital_one": "Capital",
+      "capital_other": "Capitales",
+      "language_one": "Idioma oficial",
+      "language_other": "Idiomas oficiales",
+      "currency_one": "Moneda",
+      "currency_other": "Monedas"
+    },
+    "charts": {
+      "title": "Evolución",
+      "median": "Mediana de los países ({{group}})",
+      "world": "mundo",
+      "year": "Año elegido",
+      "countryOnly": "solo el país",
+      "alt": "{{name}}: {{first}} en {{firstYear}} y {{last}} en {{lastYear}}.",
+      "altSingle": "{{name}}: {{first}} en {{firstYear}}, único año con dato."
+    },
+    "sources": "Fuentes y licencias"
   },
   "loadError": {
     "message": "No se han podido cargar algunos datos.",
     "retry": "Reintentar"
+  },
+  "regions": {
+    "EAS": "Asia Oriental y el Pacífico",
+    "ECS": "Europa y Asia Central",
+    "LCN": "América Latina y el Caribe",
+    "MEA": "Oriente Medio, Norte de África, Afganistán y Pakistán",
+    "NAC": "Norteamérica",
+    "SAS": "Asia Meridional",
+    "SSF": "África Subsahariana"
   }
 }

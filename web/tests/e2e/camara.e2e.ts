@@ -83,3 +83,28 @@ test.describe('cámara en móvil', () => {
     expect(zoom).toBeGreaterThan(1)
   })
 })
+
+test.describe('cámara con movimiento reducido', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
+
+  test('tras elegir otro país, atrás devuelve el anterior con su propia cámara', async ({ page }) => {
+    const lonDeLaUrl = () => Number(new URL(page.url()).searchParams.get('cam')?.split(',')[0])
+    await page.goto('./?cam=0,20,2,0,0')
+    await camara(page)
+    await page.getByRole('combobox').fill('japon')
+    await page.getByRole('option').first().click()
+    await expect(page).toHaveURL(/pais=JPN/)
+    await expect.poll(lonDeLaUrl, { timeout: 30_000 }).toBeGreaterThan(125)
+
+    await page.getByRole('combobox').fill('nueva zelanda')
+    await page.getByRole('option').first().click()
+    await expect(page).toHaveURL(/pais=NZL/)
+    await expect.poll(lonDeLaUrl, { timeout: 30_000 }).toBeGreaterThan(160)
+
+    await page.goBack()
+    await expect(page).toHaveURL(/pais=JPN/)
+    // Sin animación, la cámara de Nueva Zelanda se escribía en la entrada de Japón.
+    expect(lonDeLaUrl()).toBeLessThan(150)
+    expect(lonDeLaUrl()).toBeGreaterThan(125)
+  })
+})

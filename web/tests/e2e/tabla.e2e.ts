@@ -44,7 +44,7 @@ test.describe('tabla en escritorio', () => {
     // Por defecto, por valor según `order` del catálogo; los países sin dato al final.
     await expect(valor).toHaveAttribute('aria-sort', vida.order === 'desc' ? 'descending' : 'ascending')
     await expect(pais).not.toHaveAttribute('aria-sort')
-    await expect(filas.last()).toContainText(es.table.noData)
+    await expect(filas.last()).toContainText(es.values.noData)
     await sinErroresAxe(page)
 
     // Que un CSS roto (p. ej. reglas atrapadas en un @media móvil) no pase en verde: diálogo centrado y estrecho,

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { GlobeMap } from '../map/GlobeMap'
 import { useAppStore } from '../state/store'
 import { startUrlSync } from '../state/urlSync'
@@ -17,9 +18,15 @@ const CountrySheet = lazyChunk(() => import('./CountrySheet'))
 // Clasificación a la derecha (Ranking) y botón de tabla en la barra superior. Ficha de país (CountrySheet) a la
 // derecha en lugar de la clasificación, o abajo en móvil; va fuera de <main> porque es una región complementaria.
 export function App() {
+  const { t } = useTranslation()
   useEffect(startUrlSync, [])
   const selected = useAppStore((s) => s.selectedCountry)
   const open = !!selected
+
+  const title = `${t('app.title')} · ${t('app.tagline')}`
+  useEffect(() => {
+    document.title = title
+  }, [title])
 
   // Esc cierra la ficha esté donde esté el foco (mapa, <body>), y aquí, fuera de ella, aunque falle al pintarse.
   // Quien ya usó ese Esc llama a preventDefault (React delega en #root, antes que document); el <dialog> modal de la

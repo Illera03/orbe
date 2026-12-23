@@ -52,7 +52,7 @@
   },
   "search": {
     "label": "Search for a country or an indicator",
-    "placeholder": "Search country or indicator…",
+    "placeholder": "Find a country or indicator…",
     "open": "Search for a country or an indicator",
     "close": "Close search",
     "results_one": "{{count}} result; use the arrow keys to choose",
@@ -78,8 +78,7 @@
   "catalog": {
     "title": "Indicators",
     "loading": "Loading indicators…",
-    "error": "The indicator catalogue could not be loaded.",
-    "retry": "Try again"
+    "error": "The indicator catalogue could not be loaded."
   },
   "source": {
     "source": "Source",
@@ -93,21 +92,22 @@
   "values": {
     "noData": "No data",
     "withUnit": "{{value}} {{unit}}",
-    "inYear": "in {{year}}"
+    "inYear": "in {{year}}",
+    "pending": "Loading…",
+    "failed": "Could not be loaded"
   },
   "ranking": {
     "title": "Ranking",
     "caption": "{{year}} · {{unit}}",
     "rank": "Rank",
-    "missing_one": "{{count}} country without data this year",
-    "missing_other": "{{count}} countries without data this year",
+    "missing_one": "{{count}} country with no data for this year",
+    "missing_other": "{{count}} countries with no data for this year",
     "loading": "Loading ranking…",
     "error": "The ranking could not be loaded."
   },
   "dock": {
     "title": "Legend and year",
     "year": "Year",
-    "noData": "No data",
     "play": "Play",
     "speed": "Speed {{speed}}",
     "pausedAt": "Paused at {{year}}"
@@ -118,7 +118,6 @@
     "caption": "{{name}}, {{year}} ({{unit}})",
     "country": "Country",
     "value": "Value",
-    "noData": "No data",
     "loading": "Loading the table…",
     "error": "The table could not be loaded. Close it and open it again."
   },
@@ -129,10 +128,51 @@
       "peek": "Shrink the country panel",
       "half": "Expand the country panel to half the screen",
       "full": "Expand the country panel to almost full screen"
-    }
+    },
+    "details": "Country data",
+    "active": {
+      "noDataIn": "No data in {{year}}",
+      "world": "{{ordinal}} of {{total}} worldwide",
+      "region": "{{ordinal}} of {{total}} in {{region}}",
+      "noRegion": "No region assigned, so there is no regional comparison.",
+      "ascending": "Rank 1 is the lowest value.",
+      "ordinal_ordinal_one": "{{count}}st",
+      "ordinal_ordinal_two": "{{count}}nd",
+      "ordinal_ordinal_few": "{{count}}rd",
+      "ordinal_ordinal_other": "{{count}}th",
+      "median": "Median of countries: {{value}}"
+    },
+    "facts": {
+      "title": "Key facts",
+      "capital_one": "Capital",
+      "capital_other": "Capitals",
+      "language_one": "Official language",
+      "language_other": "Official languages",
+      "currency_one": "Currency",
+      "currency_other": "Currencies"
+    },
+    "charts": {
+      "title": "Trends",
+      "median": "Median of countries ({{group}})",
+      "world": "world",
+      "year": "Selected year",
+      "countryOnly": "country only",
+      "alt": "{{name}}: {{first}} in {{firstYear}} and {{last}} in {{lastYear}}.",
+      "altSingle": "{{name}}: {{first}} in {{firstYear}}, the only year with data."
+    },
+    "sources": "Sources and licences"
   },
   "loadError": {
     "message": "Some data could not be loaded.",
-    "retry": "Retry"
+    "retry": "Try again"
+  },
+  "regions": {
+    "EAS": "East Asia & the Pacific",
+    "ECS": "Europe & Central Asia",
+    "LCN": "Latin America & the Caribbean",
+    "MEA": "Middle East, North Africa, Afghanistan & Pakistan",
+    "NAC": "North America",
+    "SAS": "South Asia",
+    "SSF": "Sub-Saharan Africa"
   }
 }

@@ -24,3 +24,16 @@ export function countryNames(a2: string, facts: CountryFacts | undefined, langua
   }
   return { name, local: lang && local && local !== a2 && local !== name ? { name: local, lang } : null }
 }
+
+/**
+ * Nombres de idiomas o monedas. Los que el navegador no sabe nombrar (devuelve el propio código, como `zdj` en
+ * español, o «nan (tradicional)» con `nan-Hant`) se omiten, salvo que no quede ninguno.
+ */
+export function displayNames(type: 'language' | 'currency', codes: string[], language: Language): string[] {
+  const names = new Intl.DisplayNames([language], { type })
+  const known = codes.flatMap((code) => {
+    const [base] = code.split('-')
+    return names.of(base) === base ? [] : (names.of(code) ?? [])
+  })
+  return known.length ? known : codes
+}

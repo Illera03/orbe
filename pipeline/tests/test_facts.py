@@ -77,6 +77,8 @@ def test_cldr_idiomas_y_monedas():
     langs = cldr.parse(load("cldr_territoryInfo.json"), load("cldr_currencyData.json"), bd.a2_to_a3())
     assert langs["ESP"] == {"languages": ["es"], "currencies": ["EUR"]}  # sin peseta ni idiomas regionales
     assert langs["DEU"] == {"languages": ["de"], "currencies": ["EUR"]}  # sin marco
+    # Sus «regionales» de CLDR son oficiales en todo el país.
+    assert langs["ZAF"]["languages"] == ["en", "zu", "xh", "af", "nso", "tn", "st", "ts", "ss", "ve", "nr"]
     assert langs["BOL"] == {"languages": ["es", "qu", "ay"], "currencies": ["BOB"]}  # por población; sin BOV
     assert langs["ZWE"]["currencies"] == ["USD", "ZWG"]  # sin ZWD ni ZWL (con `_to`)
     assert langs["TWN"]["languages"][0] == "zh-Hant"  # BCP 47 para Intl.DisplayNames
