@@ -9,6 +9,8 @@ export default defineConfig({
   // Con más workers las páginas WebGL compiten por la GPU y el rAF de la PoC de deck.gl no llega (como en CI).
   workers: 2,
   retries: process.env.CI ? 1 : 0,
+  // Sin GPU, cargar el globo y arrastrarlo pasa a veces de los 30 s por defecto en el runner.
+  timeout: process.env.CI ? 60_000 : 30_000,
   reporter: process.env.CI ? [['github'], ['list'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: `http://localhost:${PORT}/orbe/`, locale: 'es-ES' },
   projects: [
