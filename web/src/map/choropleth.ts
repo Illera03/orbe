@@ -222,9 +222,10 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     hovered = a3
     useAppStore.getState().setHoveredCountry(a3)
   }
-  // Fuera del disco del globo no hay país, aunque MapLibre devuelva el del horizonte.
+  // Fuera del disco del globo no hay país, aunque MapLibre devuelva el del horizonte; con un elemento de una capa
+  // superpuesta bajo el puntero (`defaultPrevented`, de attachOverlays), manda el elemento.
   const onMove = (e: maplibregl.MapLayerMouseEvent) =>
-    hover(onMapSurface(map, e.point) ? ((e.features?.[0]?.id as string | undefined) ?? null) : null)
+    hover(!e.defaultPrevented && onMapSurface(map, e.point) ? ((e.features?.[0]?.id as string | undefined) ?? null) : null)
   const onLeave = () => hover(null)
 
   map.on('styledata', onStyle)
