@@ -69,6 +69,46 @@ export const DATA_SCALES = {
   diverging: { scheme: 'PuOr', range: [0.12, 0.88] },
 } as const
 
+/**
+ * Color de cada capa superpuesta: las claves son los `style.color` de pipeline/layers.yaml. Se pinta siempre con el borde
+ * `map.layerHalo`: ningún color solo contrasta con todo viridis, pero el relleno o el halo dan ≥ 3:1 sobre cualquier fondo (D69).
+ * En oscuro, colores claros con halo negro; en claro, tintas oscuras con halo de papel. Tonos elegidos para separarse también
+ * con protanopia, deuteranopia y tritanopia; donde quedan cerca los distingue el icono.
+ */
+export const LAYER_COLORS = {
+  dark: {
+    earthquake: '#fe9077',
+    city: '#fdf442',
+    volcano: '#f7c560',
+    airport: '#e7c7fd',
+    heritage: '#24fcb6',
+    river: '#48befd',
+    migration: '#e796d8',
+  },
+  light: {
+    earthquake: '#8b1916',
+    city: '#0d0c0c',
+    volcano: '#4e1e02',
+    airport: '#6b2292',
+    heritage: '#0a4d42',
+    river: '#0130bc',
+    migration: '#6a0469',
+  },
+} as const
+
+/** Trazo de las capas superpuestas, igual en ambos temas (px, salvo la luz). Los colores están en `themes[t].map`. */
+export const mapLayers = {
+  // Borde de las burbujas y halo de puntos y líneas (por cada lado), en `map.layerHalo` y opaco: es parte del contraste.
+  bubbleStrokeWidth: 1,
+  haloWidth: 1.5,
+  // Provincias: siempre más finas que `mapType.countryBorderWidth`.
+  provinceBorderWidth: [[4, 0.4], [6, 0.7], [10, 1.1]],
+  // Fronteras 1:10m: color y grosor de la línea de países (`countryBorder`, `countryLineWidth`); las `disputed`, a trazos.
+  disputedDash: [3, 2],
+  // Intensidad de la luz de la extrusión (D84): con más, las caras dejan de parecerse al color de la leyenda.
+  extrusionLight: 0.2,
+} as const
+
 /** Duraciones con `prefers-reduced-motion: reduce` (SPEC: transiciones cortas); sustituyen a `shared.motion`. */
 export const reducedMotion = { fast: '0ms', base: '100ms', camera: '300ms' } as const
 
@@ -124,6 +164,13 @@ export const themes = {
       labelWater: '#7896bf',
       labelHalo: 'rgba(2, 3, 7, 0.8)',
       countryBorder: 'rgba(176, 191, 211, 0.50)',
+      // Provincias: la línea de países con la mitad de opacidad.
+      provinceBorder: 'rgba(176, 191, 211, 0.25)',
+      // Capas superpuestas: halo de puntos y líneas y borde de las burbujas (colores en `LAYER_COLORS`).
+      layerHalo: '#020307',
+      // Burbujas en neutro, para no confundirse con viridis ni con los puntos; la opacidad es solo del relleno, no del borde.
+      bubbleFill: '#ffffff',
+      bubbleOpacity: 0.8,
       countryHover: '#e8ecf3',
       // Selección (DIS-8): línea ámbar sobre un halo oscuro. Ningún color solo llega a 3:1 con la tierra negra, el violeta
       // y el amarillo de viridis a la vez; con el par, la línea o el halo dan ≥ 3:1 contra cada fondo y entre sí 14:1.
@@ -181,6 +228,13 @@ export const themes = {
       labelWater: '#3f5670',
       labelHalo: 'rgba(247, 243, 234, 0.85)',
       countryBorder: 'rgba(29, 27, 23, 0.55)',
+      // Provincias: la línea de países con la mitad de opacidad.
+      provinceBorder: 'rgba(29, 27, 23, 0.27)',
+      // Capas superpuestas: halo de puntos y líneas y borde de las burbujas (colores en `LAYER_COLORS`).
+      layerHalo: '#fffdf8',
+      // Burbujas en neutro, para no confundirse con viridis ni con los puntos; la opacidad es solo del relleno, no del borde.
+      bubbleFill: '#242d40',
+      bubbleOpacity: 0.8,
       countryHover: '#1d1b17',
       // Mismo par que en oscuro: aquí el halo es el que recorta sobre el papel y el océano, y la línea sobre los violetas.
       countrySelected: '#ffd166',
@@ -203,6 +257,11 @@ export const themes = {
 } as const
 
 export type ThemeTokens = (typeof themes)[ThemeName]
+
+/** Color de una capa por su `style.color`; si el token no existe, el neutro de las burbujas, que se ve sobre cualquier fondo. */
+export function layerColor(theme: ThemeName, name: string): string {
+  return (LAYER_COLORS[theme] as Record<string, string | undefined>)[name] ?? themes[theme].map.bubbleFill
+}
 
 /** Aplana un objeto a pares `--a-b-c: valor` (camelCase a kebab-case). Los arrays se omiten. */
 export function cssVars(obj: object, prefix = '-'): string[] {

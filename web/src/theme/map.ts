@@ -1,6 +1,6 @@
 // Estilos de mapa por tema: estilo base de OpenFreeMap + sobrescritura de colores con los tokens.
 import type { ExpressionSpecification, LayerSpecification, SkySpecification, StyleSpecification } from 'maplibre-gl'
-import { mapType, themes, type ThemeName } from './tokens'
+import { mapLayers, mapType, themes, type ThemeName } from './tokens'
 
 /** URL del estilo base de cada tema (oscuro «espacial» sobre dark, claro «editorial» sobre positron). */
 export const MAP_STYLE_URL: Record<ThemeName, string> = {
@@ -63,6 +63,9 @@ const stops = (pairs: readonly (readonly [number, number])[]) => pairs.flat()
 
 /** Grosor por zoom de la línea de países propia (`countries-line` en web/src/map/globe.ts). */
 export const countryLineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], ...stops(mapType.countryBorderWidth)]
+
+/** Grosor por zoom de las líneas de provincia; color en `mapColors(theme).provinceBorder`. */
+export const provinceLineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], ...stops(mapLayers.provinceBorderWidth)]
 
 /** Grosor por zoom del contorno del país seleccionado; color en `mapColors(theme).countrySelected`. */
 export const countrySelectedLineWidth: ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], ...stops(mapType.countrySelectedWidth)]
