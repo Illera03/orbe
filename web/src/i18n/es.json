@@ -98,9 +98,19 @@
     "sociedad": "Sociedad"
   },
   "catalog": {
-    "title": "Indicadores",
+    "title": "Indicadores y capas",
     "loading": "Cargando indicadores…",
     "error": "No se ha podido cargar el catálogo de indicadores."
+  },
+  "layers": {
+    "title": "Capas",
+    "active_one": "{{count}} activa",
+    "active_other": "{{count}} activas",
+    "isMain": "Ya es el indicador principal.",
+    "variant": "Datos de {{name}}",
+    "dataFrom": "datos de {{year}}",
+    "loading": "Cargando capas…",
+    "error": "No se han podido cargar las capas."
   },
   "source": {
     "source": "Fuente",
@@ -109,7 +119,9 @@
     "license": "Licencia",
     "nonCommercial": "Uso no comercial",
     "clear": "Quitar indicador",
-    "newTab": "(se abre en una pestaña nueva)"
+    "newTab": "(se abre en una pestaña nueva)",
+    "layers": "Capas",
+    "usPublicDomain": "Dominio público (EE. UU.)"
   },
   "values": {
     "noData": "Sin dato",
@@ -132,7 +144,9 @@
     "year": "Año",
     "play": "Reproducir",
     "speed": "Velocidad {{speed}}",
-    "pausedAt": "En pausa: {{year}}"
+    "pausedAt": "En pausa: {{year}}",
+    "legend": "Leyenda",
+    "layers": "Capas: {{names}}"
   },
   "table": {
     "open": "Ver como tabla",
@@ -141,7 +155,10 @@
     "country": "País",
     "value": "Valor",
     "loading": "Cargando la tabla…",
-    "error": "No se ha podido cargar la tabla. Ciérrala y vuelve a abrirla."
+    "error": "No se ha podido cargar la tabla. Ciérrala y vuelve a abrirla.",
+    "view": "Mostrar",
+    "tiles": "Esta capa tiene demasiados elementos para una tabla: el mapa solo carga los de la zona que se ve.",
+    "empty": "Ahora mismo no hay ningún elemento."
   },
   "country": {
     "loading": "Cargando país…",

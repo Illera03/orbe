@@ -7,7 +7,8 @@ import es from '../src/i18n/es.json'
 import en from '../src/i18n/en.json'
 import type { IndicatorMeta } from '../src/state/data'
 import { CATEGORIES, groupByCategory } from '../src/ui/catalog'
-import { SourceCard, SourceCardView } from '../src/ui/SourceCard'
+import { useAppStore } from '../src/state/store'
+import { SourceCard } from '../src/ui/SourceCard'
 
 const base: IndicatorMeta = {
   id: 'esperanza-vida',
@@ -59,11 +60,13 @@ describe('ficha de fuente', () => {
     await i18n.use(initReactI18next).init({ resources: { es: { translation: es }, en: { translation: en } }, lng: 'es' })
   })
 
-  const render = (meta: IndicatorMeta, language: 'es' | 'en' = 'es') =>
-    renderToStaticMarkup(createElement(SourceCardView, { meta, year: 2001, language }))
+  // En el servidor Zustand pinta el estado inicial.
+  const render = (meta: IndicatorMeta, language: 'es' | 'en' = 'es') => {
+    Object.assign(useAppStore.getInitialState(), { catalog: { generated: '', indicators: [meta] }, indicatorId: meta.id, year: 2001, language })
+    return renderToStaticMarkup(createElement(SourceCard))
+  }
 
   it('sin indicador activo no muestra nada', () => {
-    // En el servidor Zustand pinta el estado inicial, que no tiene indicador.
     expect(renderToStaticMarkup(createElement(SourceCard))).toBe('')
   })
 

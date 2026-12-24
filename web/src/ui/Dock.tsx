@@ -1,19 +1,33 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { setYearTransitionMs } from '../map/choropleth'
+import { bubbleMax } from '../map/bubbles'
 import type { ColorScale } from '../map/colorScale'
+import { useOverlayStore } from '../map/overlays'
 import { loadIndicator, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import { commitYear } from '../state/urlSync'
+import { useActiveOverlays } from './activeOverlays'
 import { MOBILE } from './catalog'
 import { legendGradient, legendLabels } from './legend'
+import { LayerLegend } from './LayerLegend'
+import { Sizes } from './LayerSymbol'
 import { nextSpeed, play, startYear, stepMs, type Speed } from './playback'
+import { bubbleRefs, type SizeRef } from './sizeRefs'
 
-/** Leyenda y año del indicador activo, abajo en el centro; nada sin indicador. */
+/** Leyenda de lo superpuesto y leyenda y año del indicador activo, abajo en el centro; nada sin ninguno. */
 export function Dock() {
   const meta = useAppStore((s) => s.catalog?.indicators.find((i) => i.id === s.indicatorId))
-  // key: al cambiar de indicador se descarta la escala del anterior.
-  return meta ? <DockView key={meta.id} meta={meta} /> : null
+  const { t } = useTranslation()
+  const overlays = useActiveOverlays()
+  if (!meta && !overlays.length) return null
+  return (
+    <section className="dock panel" aria-label={t(meta ? 'dock.title' : 'dock.legend')}>
+      {overlays.length > 0 && <LayerLegend overlays={overlays} />}
+      {/* key: al cambiar de indicador se descarta la escala del anterior. */}
+      {meta && <DockView key={meta.id} meta={meta} />}
+    </section>
+  )
 }
 
 const PAGE = 10
@@ -21,7 +35,8 @@ const PAGE = 10
 const TRANSITION_MS = 500
 
 /**
- * Leyenda en una línea (extremos con «≤»/«≥», rampa o tramos, unidad y muestra de «Sin dato») y deslizador de año
+ * Leyenda en una línea (extremos con «≤»/«≥», rampa o tramos, unidad y muestra de «Sin dato»; en burbujas, tamaños de
+ * referencia en vez de colores) y deslizador de año
  * limitado a `meta.years`. El deslizador es un `input type="range"` nativo (flechas, Inicio y Fin); RePág y AvPág
  * mueven 10 años en todos los navegadores. Móvil (app.css): encima de la fila de la ficha, que sube con `--dock`.
  */
@@ -34,6 +49,8 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
   const reportLoadError = useAppStore((s) => s.reportLoadError)
   const resolveLoadError = useAppStore((s) => s.resolveLoadError)
   const [scale, setScale] = useState<ColorScale | null>(null)
+  /** Valor de la burbuja mayor. */
+  const [max, setMax] = useState(0)
   const slider = useRef<HTMLInputElement>(null)
   const setMode = useAppStore((s) => s.setMode)
   const [playing, setPlaying] = useState(false)
@@ -90,13 +107,21 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     }
   }, [playing, speed, meta, pause, halt])
 
-  // En móvil la ficha oculta el dock: si se abre durante la reproducción, se pausa (si no, no habría cómo pararla,
+  // En móvil la ficha (de país o de un elemento) oculta el dock: si se abre durante la reproducción, se pausa (si no, no habría cómo pararla,
   // WCAG 2.2.2). En escritorio el dock sigue a la vista y la reproducción continúa.
   useEffect(() => {
     if (!playing) return
-    return useAppStore.subscribe((s, prev) => {
-      if (s.selectedCountry && s.selectedCountry !== prev.selectedCountry && globalThis.matchMedia?.(MOBILE).matches) pause()
+    const onSheet = () => globalThis.matchMedia?.(MOBILE).matches && pause()
+    const offCountry = useAppStore.subscribe((s, prev) => {
+      if (s.selectedCountry && s.selectedCountry !== prev.selectedCountry) onSheet()
     })
+    const offFeature = useOverlayStore.subscribe((s, prev) => {
+      if (s.selected && s.selected !== prev.selected) onSheet()
+    })
+    return () => {
+      offCountry()
+      offFeature()
+    }
   }, [playing, pause])
 
   // Espacio pausa y reanuda desde cualquier control del tiempo (en el botón evita además su clic nativo).
@@ -120,7 +145,8 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     Promise.all([loadIndicator(meta), import('../map/colorScale')]).then(
       ([data, lib]) => {
         if (!live) return
-        setScale(lib.colorScaleFor(meta, data))
+        if (meta.layer === 'bubbles') setMax(bubbleMax(data))
+        else setScale(lib.colorScaleFor(meta, data))
         resolveLoadError('indicator')
       },
       // Sin datos no hay leyenda: lo dice el aviso global, con su «Reintentar» (loadAttempt).
@@ -131,6 +157,7 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     }
   }, [meta, loadAttempt, reportLoadError, resolveLoadError])
 
+  const refs: SizeRef[] = bubbleRefs(max, language, meta.decimals)
   const labels = scale ? legendLabels(scale, language, meta.decimals) : []
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -149,8 +176,14 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
   }
 
   return (
-    <section className="dock panel" aria-label={t('dock.title')}>
+    <>
       <div className="legend">
+        {refs.length > 0 && (
+          <>
+            <Sizes of={meta} refs={refs} />
+            <span className="legend__unit">{meta.unit[language]}</span>
+          </>
+        )}
         {scale && (
           <>
             <span className="legend__value">{labels[0]}</span>
@@ -209,7 +242,7 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
           {announced}
         </span>
       </div>
-    </section>
+    </>
   )
 }
 

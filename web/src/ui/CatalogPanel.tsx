@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { useTranslation } from 'react-i18next'
 import { initIndicator, useAppStore } from '../state/store'
 import { groupByCategory, MOBILE } from './catalog'
+import { LayersPanel } from './LayersPanel'
 
 /**
- * Catálogo de indicadores por categoría, generado solo con `catalog.json`.
+ * Capas superpuestas (LayersPanel) y catálogo de indicadores por categoría, generado solo con `catalog.json`.
  * Escritorio: panel izquierdo plegable, abierto al empezar. Móvil: hoja inferior que abre un botón de 44 px.
  * Cada indicador es un botón con `aria-pressed`; volver a pulsar el activo lo quita.
  */
@@ -89,34 +90,37 @@ export function CatalogPanel() {
             {t('catalog.loading')}
           </p>
         ) : (
-          groupByCategory(catalog.indicators).map(({ category, indicators }) => (
-            <section key={category} className="catalog__group" aria-labelledby={`catalog-${category}`}>
-              <h3 id={`catalog-${category}`} className="catalog__category">
-                {t(`categories.${category}`)}
-              </h3>
-              <ul className="catalog__list">
-                {indicators.map((i) => {
-                  const active = i.id === indicatorId
-                  return (
-                    <li key={i.id}>
-                      <button
-                        type="button"
-                        className="catalog__option"
-                        aria-pressed={active}
-                        aria-describedby={`catalog-desc-${i.id}`}
-                        onClick={() => choose(i.id, active)}
-                      >
-                        {i.name[language]}
-                      </button>
-                      <p id={`catalog-desc-${i.id}`} className="catalog__description">
-                        {i.description[language]}
-                      </p>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          ))
+          <>
+            <LayersPanel />
+            {groupByCategory(catalog.indicators).map(({ category, indicators }) => (
+              <section key={category} className="catalog__group" aria-labelledby={`catalog-${category}`}>
+                <h3 id={`catalog-${category}`} className="catalog__category">
+                  {t(`categories.${category}`)}
+                </h3>
+                <ul className="catalog__list">
+                  {indicators.map((i) => {
+                    const active = i.id === indicatorId
+                    return (
+                      <li key={i.id}>
+                        <button
+                          type="button"
+                          className="catalog__option"
+                          aria-pressed={active}
+                          aria-describedby={`catalog-desc-${i.id}`}
+                          onClick={() => choose(i.id, active)}
+                        >
+                          {i.name[language]}
+                        </button>
+                        <p id={`catalog-desc-${i.id}`} className="catalog__description">
+                          {i.description[language]}
+                        </p>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ))}
+          </>
         )}
       </div>
     </section>

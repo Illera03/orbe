@@ -55,7 +55,7 @@
   decimals: 0
   measure: total
   category: demografia
-  layer: choropleth
+  layer: bubbles
   scale:
     kind: sequential
     transform: log

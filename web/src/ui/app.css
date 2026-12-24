@@ -288,6 +288,8 @@ body {
 
 .catalog__toggle,
 .catalog__option,
+.layers__toggle,
+.overlays__toggle,
 .catalog__retry,
 .source__clear,
 .source__more {
@@ -363,9 +365,81 @@ body {
 @media (hover: hover) {
   .catalog__option:hover,
   .catalog__toggle:hover,
+  .layers__toggle:hover,
+  .layers__option:hover,
   .source__clear:hover {
     background: var(--color-panel-border);
   }
+}
+
+/* Capas superpuestas (LayersPanel), al principio del catálogo: una fila plegada con el contorno de un control. */
+.layers {
+  margin-bottom: var(--space-3);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius-md);
+}
+
+.layers__heading {
+  margin: 0;
+  font: inherit;
+}
+
+.layers__toggle,
+.layers__option {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--size-control);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+}
+
+.layers__toggle {
+  font-weight: var(--font-weight-strong);
+}
+
+.layers__count {
+  color: var(--color-control-active-text);
+  font-weight: var(--font-weight-regular);
+}
+
+.layers__chevron {
+  margin-left: auto;
+  transition: transform var(--motion-fast) var(--motion-easing);
+}
+
+.layers__toggle[aria-expanded='true'] .layers__chevron {
+  transform: rotate(180deg);
+}
+
+.layers__option {
+  cursor: pointer;
+}
+
+.layers__option:has(:disabled) {
+  color: var(--color-control-disabled-text);
+  cursor: default;
+}
+
+.layers__option input {
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+.layers__variant {
+  display: block;
+  width: calc(100% - var(--space-4));
+  margin: 0 var(--space-2) var(--space-2);
+}
+
+/* Símbolos de la leyenda y del panel: a la medida exacta que calcula LayerSymbol. */
+.symbol {
+  flex: none;
 }
 
 .catalog__description {
@@ -389,12 +463,19 @@ body {
 .catalog__retry:focus-visible,
 .source__clear:focus-visible,
 .source__more:focus-visible,
-.source a:focus-visible {
+.source a:focus-visible,
+.layers__toggle:focus-visible,
+.layers__option input:focus-visible,
+.overlays__toggle:focus-visible,
+.feature a:focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: var(--focus-offset);
 }
 
 .source {
+  flex: none;
+  max-height: 50%;
+  overflow-y: auto;
   margin-top: auto;
   padding: var(--space-2) var(--space-3) var(--space-3);
   color: var(--color-text);
@@ -460,6 +541,25 @@ body {
 .source__attribution {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
+}
+
+/* Fuentes de lo superpuesto, bajo las del indicador activo. */
+.source__layers {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source__facts ~ .source__layers {
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-panel-border);
+}
+
+.source__layers .source__attribution {
+  display: block;
+  margin: 0;
 }
 
 /* Resumen de la ficha y botón «Fuente»: solo en móvil. */
@@ -530,6 +630,7 @@ body {
   .source {
     flex: 1;
     min-width: 0;
+    max-height: 50vh;
     margin-top: 0;
     padding: 0 0 0 var(--space-3);
   }
@@ -661,6 +762,98 @@ body {
   border-radius: var(--radius-sm);
 }
 
+/* Tamaños de referencia: filas de alto justo para la burbuja mayor (40 px y su borde). */
+.legend:has(.sizes) {
+  height: var(--size-control-touch);
+}
+
+.sizes {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.sizes__ref {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Lo superpuesto (LayerLegend): lista a la vista en escritorio y una fila que se despliega en pantallas estrechas. */
+.overlays__toggle {
+  display: none;
+}
+
+.overlays__list {
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.overlays__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  padding: var(--space-1) 0;
+}
+
+.overlays__name {
+  flex: 1;
+  min-width: calc(var(--space-12) * 2);
+}
+
+.overlays__detail {
+  color: var(--color-text-muted);
+}
+
+.overlays__sizes {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.overlays + .legend {
+  padding-top: var(--space-1);
+  border-top: var(--border-width) solid var(--color-panel-border);
+}
+
+@media (max-width: 999px), (pointer: coarse) {
+  .overlays__toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    height: var(--size-control);
+    padding: 0;
+    text-align: left;
+  }
+
+  .overlays__names {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .overlays[data-expanded] .overlays__chevron {
+    transform: rotate(180deg);
+  }
+
+  .overlays:not([data-expanded]) .overlays__list {
+    display: none;
+  }
+
+  /* Desplegada crece hacia arriba: oculta lo que taparía a medias, como las demás hojas (D49). */
+  .stage:has(.overlays[data-expanded]) .ranking {
+    display: none;
+  }
+}
+
 .legend__tick {
   position: absolute;
   top: calc(100% + var(--space-half));
@@ -758,8 +951,34 @@ body {
 
 /* Móvil o táctil: a todo el ancho sobre la atribución, con el deslizador de 44 px; la fila de la ficha sube encima. */
 @media (max-width: 640px), (pointer: coarse) {
+  /* Alto del dock por partes: lo superpuesto (una fila) y la leyenda con el año, si los hay. */
   .stage {
-    --dock-height: calc(var(--space-6) + var(--size-control-touch) + var(--space-1) * 2 + var(--border-width) * 2);
+    --dock-height: calc(var(--dock-overlays, 0px) + var(--dock-main, 0px) + var(--space-1) * 2 + var(--border-width) * 2);
+  }
+
+  .stage:has(.overlays) {
+    --dock-overlays: var(--size-control-touch);
+  }
+
+  .stage:has(.year) {
+    --dock-main: calc(var(--space-6) + var(--size-control-touch));
+  }
+
+  .stage:has(.legend .sizes) {
+    --dock-main: calc(var(--size-control-touch) * 2);
+  }
+
+  .overlays__toggle {
+    height: var(--size-control-touch);
+  }
+
+  .overlays + .legend {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .stage:has(.overlays[data-expanded]) .sidebar {
+    display: none;
   }
 
   .stage:has(.dock) {
@@ -772,6 +991,10 @@ body {
     bottom: var(--space-12);
     width: auto;
     height: var(--dock-height);
+  }
+
+  .dock:has(.overlays[data-expanded]) {
+    height: auto;
   }
 
   /* Una sola línea: los cortes intermedios quedan solo para lectores de pantalla. */
@@ -890,8 +1113,7 @@ body {
   text-align: left;
 }
 
-.table__th--value,
-.table__grid td {
+.table__grid .table__numeric {
   text-align: right;
 }
 
@@ -918,11 +1140,43 @@ body {
 
 .table__grid td {
   font-variant-numeric: var(--font-numeric-table);
+}
+
+.table__nowrap {
   white-space: nowrap;
 }
 
+/* Qué se ve en la tabla, con algo superpuesto. En la fila del cierre. */
+.table__view {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  padding-right: calc(var(--size-control) + var(--space-2));
+}
+
+/* Lista nativa con el contorno de los demás controles. */
+.select {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  height: var(--size-control);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius-md);
+  background: var(--color-panel-bg);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.select:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
 /* Hueco para el cierre, que queda fijo en la fila de cabeceras al desplazarse; las celdas no lo necesitan. */
-.table__th--value,
+.table__th:last-child,
 .table__caption {
   padding-right: calc(var(--size-control) + var(--space-2));
 }
@@ -978,9 +1232,16 @@ body {
     min-height: var(--size-control-touch);
   }
 
-  .table__th--value,
-  .table__caption {
+  .table__th:last-child,
+  .table__caption,
+  .table__view {
     padding-right: calc(var(--size-control-touch) + var(--space-2));
+  }
+
+  .select {
+    height: var(--size-control-touch);
+    /* 16 px como mínimo: iOS no amplía la página al enfocar el campo. */
+    font-size: var(--font-size-md);
   }
 
   .table__sort {
@@ -1013,8 +1274,18 @@ body {
   .stage:has(.dock) .ranking {
     max-height: calc(
       100% - var(--space-12) - var(--space-4) - var(--space-8) - var(--space-1) * 2 - var(--space-6) - var(--space-3) -
-        var(--size-control) - var(--border-width) * 2 - var(--space-2) * 2
+        var(--size-control) - var(--border-width) * 2 - var(--space-2) * 2 - var(--dock-extra, 0px)
     );
+  }
+
+  /* La fila de lo superpuesto o, en burbujas, la leyenda más alta. */
+  .stage:has(.overlays),
+  .stage:has(.legend .sizes) {
+    --dock-extra: calc(var(--size-control) + var(--space-2));
+  }
+
+  .stage:has(.overlays):has(.legend .sizes) {
+    --dock-extra: calc((var(--size-control) + var(--space-2)) * 2);
   }
 }
 
@@ -1135,6 +1406,11 @@ body {
   font-variant-numeric: var(--font-numeric-table);
   white-space: nowrap;
   pointer-events: none;
+}
+
+.tooltip--feature {
+  max-width: calc(var(--space-12) * 7);
+  white-space: normal;
 }
 
 .tooltip__year {
@@ -1601,6 +1877,111 @@ body {
 
   .country__close {
     margin-left: auto;
+  }
+}
+
+/* Ficha de un elemento de una capa (FeatureCard): en el sitio de la de país, con el alto de su contenido. */
+.feature {
+  position: fixed;
+  z-index: 6;
+  top: calc(var(--space-12) + var(--space-4));
+  right: var(--space-3);
+  box-sizing: border-box;
+  width: var(--layout-side-panel);
+  max-height: calc(100% - var(--space-12) * 2 - var(--space-4));
+  overflow-y: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  color: var(--color-text);
+  font: var(--font-weight-regular) var(--font-size-sm) / var(--font-line-base) var(--font-sans);
+  font-variant-numeric: var(--font-numeric-table);
+}
+
+.stage:has(~ .feature) .ranking {
+  display: none;
+}
+
+.feature__header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.feature__names {
+  flex: 1;
+  min-width: 0;
+}
+
+.feature__layer,
+.feature__source {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.feature__layer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.feature__title {
+  margin: var(--space-1) 0 0;
+  font: var(--font-weight-strong) var(--font-size-lg) / var(--font-line-tight) var(--font-display);
+  overflow-wrap: anywhere;
+}
+
+/* Recibe el foco al abrir pero no es un control, como el de la ficha de país. */
+.feature__title:focus {
+  outline: none;
+}
+
+.feature__rows {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-half) var(--space-3);
+  margin: var(--space-3) 0;
+}
+
+.tooltip .feature__rows {
+  margin: 0;
+}
+
+.feature__rows > div {
+  display: contents;
+}
+
+.feature__rows dt {
+  color: var(--color-text-muted);
+}
+
+.feature__rows dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.feature a {
+  color: var(--color-text);
+}
+
+/* Móvil o táctil: hoja inferior que oculta catálogo, fuentes y leyenda, como la de país. */
+@media (max-width: 640px), (pointer: coarse) {
+  .feature {
+    top: auto;
+    left: var(--space-2);
+    right: var(--space-2);
+    bottom: var(--space-12);
+    width: auto;
+    max-height: var(--layout-sheet-half);
+  }
+
+  .stage:has(~ .feature) .sidebar,
+  .stage:has(~ .feature) .dock {
+    display: none;
+  }
+
+  .layers__toggle,
+  .layers__option {
+    min-height: var(--size-control-touch);
   }
 }
 
