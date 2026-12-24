@@ -4,6 +4,7 @@ import type { Catalog, IndicatorMeta, Layer } from '../src/state/data'
 /** Historial de mentira: entradas, posición y `popstate` como en el navegador. */
 function fakeBrowser(start: string, languages = ['es-ES']) {
   const entries = [start]
+  const states: unknown[] = [null]
   let index = 0
   const listeners = new Set<() => void>()
   const location = { pathname: '/orbe/', search: '', hash: '' }
@@ -13,22 +14,28 @@ function fakeBrowser(start: string, languages = ['es-ES']) {
   }
   go()
   const history = {
-    state: null,
-    pushState: (_: unknown, __: string, url: string) => {
+    get state() {
+      return states[index]
+    },
+    pushState: (state: unknown, __: string, url: string) => {
       entries.splice(index + 1, Infinity, url)
+      states.splice(index + 1, Infinity, structuredClone(state))
       index++
       go()
     },
-    replaceState: (_: unknown, __: string, url: string) => {
+    replaceState: (state: unknown, __: string, url: string) => {
+      states[index] = structuredClone(state)
       entries[index] = url
       go()
     },
   }
-  const back = () => {
-    index--
+  const move = (by: number) => {
+    index += by
     go()
     listeners.forEach((l) => l())
   }
+  const back = () => move(-1)
+  const forward = () => move(1)
   vi.stubGlobal('location', location)
   vi.stubGlobal('history', history)
   vi.stubGlobal('addEventListener', (_: string, l: () => void) => listeners.add(l))
@@ -39,7 +46,7 @@ function fakeBrowser(start: string, languages = ['es-ES']) {
     history.pushState(null, '', url)
     listeners.forEach((l) => l())
   }
-  return { entries, back, push, current: () => entries[index] }
+  return { entries, back, forward, push, current: () => entries[index] }
 }
 
 const meta = (id: string) => ({ id, years: [1960, 2023], latestYear: 2023 }) as IndicatorMeta
@@ -235,6 +242,60 @@ describe('capas y extrusión', () => {
     b.back()
     expect(get().overlays).toEqual([])
     expect(b.entries).toHaveLength(6)
+  })
+
+  it('la ficha de un elemento va en el historial como la de país, sin salir en la URL', async () => {
+    const { b, get, initLayers } = await start('/orbe/?capas=terremotos')
+    await initLayers()
+    const { useOverlayStore } = await import('../src/map/overlays')
+    const feature = (m: number) => ({ layer: 'terremotos', properties: { m } })
+    const selected = () => useOverlayStore.getState().selected
+    // Lo que hace App: una sola ficha a la vez.
+    const elegir = (m: number) => {
+      useOverlayStore.setState({ selected: feature(m) })
+      if (get().selectedCountry) get().setSelectedCountry(null)
+    }
+    const url = '/orbe/?idioma=es&capas=terremotos'
+    elegir(1)
+    expect(b.entries).toEqual([url, url])
+    b.back()
+    expect(selected()).toBeNull()
+    b.forward()
+    expect(selected()).toEqual(feature(1))
+
+    // País, punto y país: una entrada cada uno, y «atrás» los deshace.
+    get().setSelectedCountry('ESP')
+    useOverlayStore.setState({ selected: null })
+    elegir(2)
+    expect(b.entries).toEqual([url, url, '/orbe/?pais=ESP&idioma=es&capas=terremotos', url])
+    // La cámara reescribe la entrada sin perderla; otro cambio la conserva.
+    get().setCamera({ lon: 1, lat: 2, zoom: 3, bearing: 0, pitch: 0 })
+    get().setExtrusion(true)
+    b.back()
+    expect(selected()).toEqual(feature(2))
+    b.back()
+    expect([selected(), get().selectedCountry]).toEqual([null, 'ESP'])
+    b.back()
+    expect([selected(), get().selectedCountry]).toEqual([feature(1), null])
+
+    // Recargar en esa entrada la vuelve a abrir.
+    stop()
+    useOverlayStore.setState({ selected: null })
+    stop = (await import('../src/state/urlSync')).startUrlSync()
+    expect(selected()).toEqual(feature(1))
+
+    // Cerrarla crea su entrada, como la de país; si se cierra porque falla su capa, no.
+    useOverlayStore.setState({ selected: null })
+    expect(b.entries).toHaveLength(3)
+    elegir(3)
+    expect(b.entries).toHaveLength(4)
+    useOverlayStore.setState({ failed: ['terremotos'] })
+    useOverlayStore.setState({ selected: null })
+    expect(b.entries).toHaveLength(4)
+    // Con la capa oculta por un fallo no se abre la ficha de algo que no se ve.
+    b.back()
+    b.back()
+    expect(selected()).toBeNull()
   })
 
   it('volver a la variante por defecto o quitar la capa limpia la URL', async () => {

@@ -348,7 +348,7 @@ describe('attachOverlays', () => {
     it('se refresca a su ritmo, con un solo temporizador, sin desmontarla ni cerrar la ficha', async () => {
       await answer('uno')
       const { updated } = useOverlayStore.getState().live!.vivos!
-      const selected = { layer: 'vivos', properties: { m: 5 }, lngLat: [0, 0] as [number, number], point: { x: 0, y: 0 } }
+      const selected = { layer: 'vivos', properties: { m: 5 } }
       useOverlayStore.setState({ selected })
       const removed = vi.spyOn(m.map, 'removeLayer')
       await wait(REFRESH - 1)
@@ -445,7 +445,7 @@ describe('attachOverlays', () => {
 
       const changes = vi.fn()
       const off = useOverlayStore.subscribe((s, prev) => s.failed !== prev.failed && changes())
-      useOverlayStore.setState({ selected: { layer: 'vivos', properties: {}, lngLat: [0, 0], point: { x: 0, y: 0 } } })
+      useOverlayStore.setState({ selected: { layer: 'vivos', properties: {} } })
       await wait(REFRESH)
       await answer(null)
       await wait(LIVE.quickRetry)
@@ -523,8 +523,12 @@ describe('attachOverlays', () => {
     m.render([{ layer: { id: 'overlay-vivos' }, properties: { m: 5 }, geometry: { type: 'Point', coordinates: [-179, 3] } }])
     const over = at(20, 180)
     m.fire('mousemove', over)
-    // La copia del mundo señalada: 181 y no -179.
-    expect(useOverlayStore.getState().hovered).toEqual({ layer: 'vivos', properties: { m: 5 }, lngLat: [181, 3], point: { x: 20, y: 10 } })
+    const { hovered } = useOverlayStore.getState()
+    expect(hovered).toEqual({ layer: 'vivos', properties: { m: 5 } })
+    // Moverse por el mismo elemento no publica nada.
+    m.render([{ layer: { id: 'overlay-vivos' }, properties: { m: 5 }, geometry: { type: 'Point', coordinates: [-179, 3] } }])
+    m.fire('mousemove', at(21, 180))
+    expect(useOverlayStore.getState().hovered).toBe(hovered)
     expect(over.preventDefault).toHaveBeenCalled()
     expect(m.classes.size).toBe(1)
     m.fire('click', at(20))

@@ -21,11 +21,11 @@ export interface OverlayFeature {
   /** `id` de la capa en `layers.json`. */
   layer: string
   properties: Record<string, unknown>
-  /** El punto o, en una línea, el sitio señalado. */
-  lngLat: [number, number]
-  /** Posición del puntero en el lienzo, en px. */
-  point: { x: number; y: number }
 }
+
+/** El mapa da un objeto nuevo en cada consulta: se comparan por su contenido. */
+const sameFeature = (a: OverlayFeature | null, b: OverlayFeature | null) =>
+  a?.layer === b?.layer && JSON.stringify(a?.properties) === JSON.stringify(b?.properties)
 
 interface OverlayState {
   hovered: OverlayFeature | null
@@ -374,8 +374,9 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
       // Lo que ya se ve aguanta un corte breve; después se oculta para no pasar por reciente.
       if (!entry.data || failures > 1) {
         entry.data = undefined
-        unmount(entry)
+        // Antes de quitarla: urlSync distingue así una ficha cerrada por el fallo de la que cierra el usuario.
         setFailed(entry, true)
+        unmount(entry)
       }
     }
     entry.due = Date.now() + wait
@@ -443,7 +444,7 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
   const canvas = map.getCanvas()
   const hover = (hovered: OverlayFeature | null) => {
     canvas.classList.toggle('map__canvas--hit', !!hovered)
-    if (hovered || useOverlayStore.getState().hovered) useOverlayStore.setState({ hovered })
+    if (!sameFeature(hovered, useOverlayStore.getState().hovered)) useOverlayStore.setState({ hovered })
   }
 
   /**
@@ -465,15 +466,7 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
 
   const hit = (e: MapMouseEvent): OverlayFeature | null => {
     const f = find(e, false)
-    if (!f) return null
-    const [lng, lat] = f.geometry.type === 'Point' ? f.geometry.coordinates : e.lngLat.toArray()
-    return {
-      layer: f.layer.id.slice(PREFIX.length),
-      properties: f.properties,
-      // En plano, la copia del mundo que se ha señalado.
-      lngLat: [lng + 360 * Math.round((e.lngLat.lng - lng) / 360), lat],
-      point: { x: e.point.x, y: e.point.y },
-    }
+    return f ? { layer: f.layer.id.slice(PREFIX.length), properties: f.properties } : null
   }
 
   /** País de la burbuja que hay en ese punto: equivale a él, y cualquier elemento de otra capa manda sobre ella. */
@@ -493,7 +486,7 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
     const selected = hit(e)
     const country = selected ? undefined : bubbleAt(e)
     if (selected || country) e.preventDefault()
-    if (selected || useOverlayStore.getState().selected) useOverlayStore.setState({ selected })
+    if (!sameFeature(selected, useOverlayStore.getState().selected)) useOverlayStore.setState({ selected })
     if (country) useAppStore.getState().setSelectedCountry(country)
   }
   const onStyle = () => sync()

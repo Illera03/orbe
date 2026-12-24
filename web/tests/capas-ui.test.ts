@@ -242,7 +242,7 @@ describe('contrato: una capa nueva sale en la interfaz solo con sus datos', () =
   })
 
   it('ficha del elemento: título, filas, `lang` y fuente', () => {
-    const card = html(FeatureCard, { feature: { layer: 'faros', properties: torre, lngLat: [0, 0], point: { x: 0, y: 0 } } })
+    const card = html(FeatureCard, { feature: { layer: 'faros', properties: torre } })
     for (const s of ['Torre de Hércules', 'Altura', '55,0 m', '<dd lang="en">Still in use</dd>', 'Registro de faros']) expect(card).toContain(s)
   })
 })
