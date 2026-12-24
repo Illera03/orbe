@@ -87,8 +87,8 @@ test.describe('capas en escritorio', () => {
     await expect(ficha).toHaveCount(0)
     await expect(page.locator('#map canvas')).toBeFocused()
 
-    // «Atrás» recupera la del país, y con ella no queda la del punto.
-    await page.mouse.click(x, y)
+    // Cerrarla es una entrada más, como en la de país: «atrás» la vuelve a abrir y otro «atrás» recupera la del país.
+    await page.goBack()
     await expect(ficha).toBeVisible()
     await page.goBack()
     await expect(mapa(page)).toHaveAttribute('data-selected', 'MLI')
@@ -101,6 +101,19 @@ test.describe('capas en escritorio', () => {
     await page.mouse.click(x + 60, y)
     await expect(mapa(page)).toHaveAttribute('data-selected', /^[A-Z]{3}$/)
     await expect(ficha).toHaveCount(0)
+  })
+
+  test('«Reintentar» con la ficha de un punto abierta deja el foco en ella', async ({ page }) => {
+    await simular(page)
+    await page.route('**/data/indicators/esperanza-vida.json', (r) => r.fulfill({ status: 500 }))
+    await page.goto('./?indicador=esperanza-vida&capas=terremotos&cam=0,20,1.5,0,0')
+    await expect(mapa(page)).toHaveAttribute('data-overlays', 'terremotos:2', LENTO)
+    const { x, y } = await centro(page)
+    await page.mouse.click(x, y)
+    const titulo = page.getByRole('complementary', { name: 'centro' }).getByRole('heading')
+    await expect(titulo).toBeFocused()
+    await page.getByRole('alert').getByRole('button', { name: es.loadError.retry }).click()
+    await expect(titulo).toBeFocused()
   })
 
   test('si las capas no cargan, avisa al abrir el panel y «Reintentar» las trae', async ({ page }) => {
@@ -219,5 +232,44 @@ test.describe('capas en móvil', () => {
     await ficha.getByRole('button', { name: es.country.close }).click()
     await expect(ficha).toHaveCount(0)
     await expect(dock).toBeVisible()
+  })
+
+  test('Escape pliega la leyenda y, en apaisado, desplegada deja ver el globo', async ({ page }) => {
+    await simular(page)
+    await page.setViewportSize({ width: 812, height: 375 })
+    await page.goto('./?indicador=esperanza-vida&capas=terremotos,poblacion&cam=0,20,1.5,0,0')
+    await expect(mapa(page)).toHaveAttribute('data-overlays', /terremotos:.*poblacion:/, LENTO)
+    const dock = page.getByRole('region', { name: es.dock.title })
+    const desplegar = dock.getByRole('button', { name: /^Capas: / })
+    // Con teclado: Safari no lleva el foco a un botón al pulsarlo.
+    await desplegar.press('Enter')
+    await expect(dock).toContainText('500 M')
+    expect((await dock.boundingBox())!.height / 375).toBeLessThan(0.5)
+    await axe(page)
+    await page.keyboard.press('Escape')
+    await expect(desplegar).toHaveAttribute('aria-expanded', 'false')
+    await expect(desplegar).toBeFocused()
+  })
+
+  test('sin país previo, «atrás» cierra la ficha del punto sin salir; «adelante» y recargar la recuperan', async ({ page }) => {
+    await simular(page)
+    await page.goto('./?capas=terremotos&cam=0,20,1.5,0,0')
+    await expect(mapa(page)).toHaveAttribute('data-overlays', /^terremotos:/, LENTO)
+    const { x, y } = await centro(page)
+    await page.touchscreen.tap(x, y)
+    const ficha = page.getByRole('complementary', { name: 'centro' })
+    await expect(ficha).toBeVisible()
+    await page.goBack()
+    await expect(ficha).toHaveCount(0)
+    await expect(page).toHaveURL(/capas=terremotos/)
+    await page.goForward()
+    await expect(ficha).toBeVisible()
+    await page.reload()
+    await expect(ficha).toBeVisible(LENTO)
+    await expect(mapa(page)).toHaveAttribute('data-overlays', /^terremotos:/, LENTO)
+    await expect(ficha).toBeVisible()
+    await page.goBack()
+    await expect(ficha).toHaveCount(0)
+    await expect(mapa(page)).toBeVisible()
   })
 })

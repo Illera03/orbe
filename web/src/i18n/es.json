@@ -110,7 +110,11 @@
     "variant": "Datos de {{name}}",
     "dataFrom": "datos de {{year}}",
     "loading": "Cargando capas…",
-    "error": "No se han podido cargar las capas."
+    "error": "No se han podido cargar las capas.",
+    "updated": "actualizado: {{time}}",
+    "unavailable": "La fuente no responde. La capa volverá sola.",
+    "nameOff": "{{name}} (no disponible)",
+    "announce": "Capas ocultas porque su fuente no responde: {{names}}. Volverán solas."
   },
   "source": {
     "source": "Fuente",

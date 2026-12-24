@@ -7,6 +7,7 @@ import { startUrlSync } from '../state/urlSync'
 import { CatalogPanel } from './CatalogPanel'
 import { Dock } from './Dock'
 import { FeatureCard } from './FeatureCard'
+import { LiveLayerStatus } from './LayerLegend'
 import { lazyChunk, LazyBoundary, LoadError } from './LoadError'
 import { Ranking } from './Ranking'
 import { SourceCard } from './SourceCard'
@@ -80,6 +81,7 @@ export function App() {
         <Tooltip />
         <Dock />
         <LoadError />
+        <LiveLayerStatus />
       </main>
       {selected && (
         <LazyBoundary resetKey={selected}>

@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 // colorScale arrastra d3-scale: este módulo solo se carga con import() al abrir la tabla.
 import { valuesForYear } from '../map/colorScale'
+import { useOverlayStore } from '../map/overlays'
 import { loadData, loadIndicator, type IndicatorData, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import { loadCountries, type Country } from './countryIndex'
 import { yearFormat, type FieldValue } from './fields'
+import { focusFallback } from './LoadError'
 import { featureRows, tableRows, valueFormat, type FeatureSort, type Sort, type SortKey, type TableView } from './table'
 
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const
@@ -26,6 +28,12 @@ export default function DataTable({ views, onClose }: { views: TableView[]; onCl
   useEffect(() => {
     const d = dialog.current
     if (d && !d.open) d.showModal()
+    // Si se quita sin que el usuario la cierre, el botón que la abrió está desactivado y no puede recibir el foco.
+    return () => {
+      requestAnimationFrame(() => {
+        if (!document.activeElement || document.activeElement === document.body) focusFallback()
+      })
+    }
   }, [])
 
   return (
@@ -114,11 +122,11 @@ function Grid({ caption, columns, rows, children }: { caption: string; columns: 
   )
 }
 
-function Status({ failed }: { failed: boolean }) {
+function Status({ failed, error }: { failed: boolean; error?: string }) {
   const { t } = useTranslation()
   return (
     <p className="table__status" role={failed ? 'alert' : 'status'}>
-      {t(failed ? 'table.error' : 'table.loading')}
+      {failed ? (error ?? t('table.error')) : t('table.loading')}
     </p>
   )
 }
@@ -167,29 +175,34 @@ function IndicatorTable({ meta, year: fixedYear }: { meta: IndicatorMeta; year?:
 const NONE: GeoJSON.Feature[] = []
 
 /** Elementos de una capa en GeoJSON, con las columnas de sus `fields`: el título primero. */
-function LayerTable({ view: { name, layer, variant, year } }: { view: Extract<TableView, { layer: object }> }) {
+function LayerTable({ view: { id, name, layer, variant, year } }: { view: Extract<TableView, { layer: object }> }) {
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
-  const [features, setFeatures] = useState<GeoJSON.Feature[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [loaded, setLoaded] = useState<GeoJSON.Feature[] | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [sort, setSort] = useState<FeatureSort | null>(null)
   const { data } = layer
-  const url = variant?.url
+  // Una capa en vivo enseña lo mismo que el mapa y se refresca con él; sin mapa (sin WebGL) la pide la tabla.
+  const fromMap = useOverlayStore((s) => data.type === 'live' && !!s.live)
+  const shown = useOverlayStore((s) => s.live?.[id]?.features)
+  const hidden = useOverlayStore((s) => s.failed.includes(id))
+  const features = fromMap ? shown : loaded
+  const failed = fromMap ? hidden : loadFailed
+  const url = fromMap ? undefined : variant?.url
 
   useEffect(() => {
     if (data.type !== 'geojson' && !url) return
     let live = true
-    // Una capa en vivo se vuelve a pedir: el mapa no publica los elementos que tiene, y así son los de ahora.
     const request = data.type === 'geojson'
       ? loadData<GeoJSON.FeatureCollection>(data.file)
       : fetch(url!).then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : Promise.reject(new Error(`HTTP ${r.status}`))))
     request.then(
       (collection) => {
         if (!live) return
-        if (Array.isArray(collection?.features)) setFeatures(collection.features)
-        else setFailed(true)
+        if (Array.isArray(collection?.features)) setLoaded(collection.features)
+        else setLoadFailed(true)
       },
-      () => live && setFailed(true),
+      () => live && setLoadFailed(true),
     )
     return () => {
       live = false
@@ -224,7 +237,7 @@ function LayerTable({ view: { name, layer, variant, year } }: { view: Extract<Ta
       }))}
       rows={rows.map((cells, i) => ({ key: String(i), cells }))}
     >
-      {!features ? <Status failed={failed} /> : !features.length && <p className="table__status">{t('table.empty')}</p>}
+      {!features ? <Status failed={failed} error={fromMap ? t('layers.unavailable') : undefined} /> : !features.length && <p className="table__status">{t('table.empty')}</p>}
     </Grid>
   )
 }

@@ -1,3 +1,4 @@
+import { useOverlayStore, type OverlayFeature } from '../map/overlays'
 import { applyUrlState, useAppStore, type AppState } from './store'
 import { parseUrl, serializeUrl } from './url'
 
@@ -10,6 +11,28 @@ const here = () => `${location.pathname}${location.search}${location.hash}`
 let committed = ''
 let applying = false
 let replacing = false
+
+/** Elemento de una capa que guarda la entrada actual del historial. */
+let entryFeature: OverlayFeature | null = null
+/** El de la ficha abierta. Mientras App cambia una ficha por otra hay un instante con las dos: manda la del país. */
+const openFeature = () => (useAppStore.getState().selectedCountry ? null : useOverlayStore.getState().selected)
+
+/**
+ * El elemento elegido va en `history.state` y no en la URL, que no lo comparte: «atrás» y «adelante» cierran y abren su
+ * ficha como la de un país, también tras recargar.
+ */
+function write(method: 'pushState' | 'replaceState', url: string): void {
+  entryFeature = openFeature()
+  history[method](entryFeature && { feature: entryFeature }, '', url)
+}
+
+/** Abre la ficha que guarda la entrada actual, si su capa sigue activa, o cierra la que haya. */
+function restoreFeature(): void {
+  const feature = (history.state as { feature?: OverlayFeature } | null)?.feature
+  const visible = feature && useAppStore.getState().overlays.includes(feature.layer) && !useOverlayStore.getState().failed.includes(feature.layer)
+  useOverlayStore.setState({ selected: visible ? feature : null })
+  entryFeature = openFeature()
+}
 
 /**
  * Aplica `change` reescribiendo la entrada actual en vez de crear otra: para correcciones que no son una navegación,
@@ -53,7 +76,7 @@ export function commitYear(): void {
   const url = here()
   if (url === committed) return
   history.replaceState(history.state, '', committed)
-  history.pushState(null, '', url)
+  write('pushState', url)
   committed = url
 }
 
@@ -63,12 +86,13 @@ export function commitYear(): void {
  */
 export function startUrlSync(): () => void {
   committed = here()
+  restoreFeature()
   const unsubscribe = useAppStore.subscribe((s, prev) => {
     if (!s.catalog || applying) return
     const url = urlOf(s)
     // Al llegar las capas solo se quitan de la URL los ids que no existen: tampoco es una navegación.
     if (prev.catalog && s.layers === prev.layers && !replacing && DISCRETE.some((k) => s[k] !== prev[k])) {
-      if (url !== here()) history.pushState(null, '', url)
+      if (url !== here()) write('pushState', url)
       committed = url
       return
     }
@@ -77,10 +101,19 @@ export function startUrlSync(): () => void {
     // El año que cambia sin cerrarse con commitYear (arrastre, reproducción) es provisional.
     if (!prev.catalog || s.year === prev.year) committed = url
   })
+  const unsubscribeFeature = useOverlayStore.subscribe((s, prev) => {
+    if (applying || openFeature() === entryFeature) return
+    // Si la cierra un fallo de su capa no es una navegación.
+    const hidden = !s.selected && !!prev.selected && s.failed.includes(prev.selected.layer)
+    const url = urlOf(useAppStore.getState())
+    write(hidden ? 'replaceState' : 'pushState', url)
+    committed = url
+  })
   const onPopState = () => {
     applying = true
     try {
       applyUrlState(parseUrl(location.search))
+      restoreFeature()
     } finally {
       applying = false
     }
@@ -89,6 +122,7 @@ export function startUrlSync(): () => void {
   addEventListener('popstate', onPopState)
   return () => {
     unsubscribe()
+    unsubscribeFeature()
     removeEventListener('popstate', onPopState)
   }
 }

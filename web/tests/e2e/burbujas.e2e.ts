@@ -36,6 +36,35 @@ test('como principal, tocar la burbuja en el mar elige su país', async ({ page 
   await expect(dock.locator('.legend__bar')).toHaveCount(0)
 })
 
+for (const donde of ['capas', 'indicador'])
+  test(`si countries.json falla, «Reintentar» trae las burbujas (${donde})`, async ({ page }) => {
+    let fallar = true
+    await page.route('**/data/geo/countries.json', (r) => (fallar ? r.fulfill({ status: 500 }) : r.continue()))
+    await page.goto(`./?${donde}=poblacion&cam=79,22,2,0,0`)
+    const aviso = page.getByRole('alert').filter({ hasText: es.loadError.message })
+    await expect(aviso).toBeVisible({ timeout: 30_000 })
+    if (donde === 'capas') {
+      const leyenda = page.getByRole('region', { name: es.dock.legend })
+      await expect(leyenda).toContainText(es.values.failed)
+      await expect(leyenda).not.toContainText('500 M')
+    }
+    fallar = false
+    await aviso.getByRole('button', { name: es.loadError.retry }).click()
+    await expect(mapa(page)).toHaveAttribute('data-overlays', /^poblacion:[1-9]\d+$/, { timeout: 30_000 })
+    await expect(aviso).toHaveCount(0)
+    await expect(page.locator('.dock')).toContainText('500 M')
+  })
+
+test('si falla el principal, el tooltip del país conserva el superpuesto', async ({ page }) => {
+  await page.route('**/data/indicators/esperanza-vida.json', (r) => r.fulfill({ status: 500 }))
+  await page.goto('./?indicador=esperanza-vida&anio=1990&capas=poblacion&cam=79,22,2,0,0')
+  await expect(mapa(page)).toHaveAttribute('data-overlays', /^poblacion:[1-9]\d+$/, { timeout: 30_000 })
+  await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
+  const { x, y } = await centro(page)
+  await page.mouse.move(x, y)
+  await expect(page.locator('.tooltip')).toHaveText(/^IndiaPoblación: .* habitantes en 1990$/)
+})
+
 test('superpuesta sigue a la coropleta, sobrevive al tema y se retira', async ({ page }) => {
   await page.goto('./?indicador=esperanza-vida&anio=1990&capas=poblacion&cam=79,22,2,0,0')
   await expect(mapa(page)).toHaveAttribute('data-overlays', /^poblacion:[1-9]\d+$/, { timeout: 30_000 })

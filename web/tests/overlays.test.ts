@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BUBBLE_DIAMETER, bubbleDiameter, bubbleMax } from '../src/map/bubbles'
 import { shownYear } from '../src/map/choropleth'
-import { attachOverlays, iconMetrics, minzoomFilter, overlayLayers, reloadOverlay, sizeExpression, useOverlayStore, type FeatureLayer } from '../src/map/overlays'
+import { attachOverlays, iconMetrics, minzoomFilter, LIVE, overlayLayers, sizeExpression, useOverlayStore, type FeatureLayer } from '../src/map/overlays'
 import type { IndicatorMeta, Layer } from '../src/state/data'
 import { useAppStore } from '../src/state/store'
 import { layerColor, mapLayers, themes } from '../src/theme/tokens'
@@ -180,7 +180,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0))
 
 describe('attachOverlays', () => {
   // Peticiones pendientes por dirección, para decidir en qué orden llegan.
-  let pending: { url: string; signal?: AbortSignal; ok: (id?: string) => void; json: (body: unknown) => void; fail: () => void }[]
+  let pending: { url: string; signal?: AbortSignal; ok: (id?: string) => void; json: (body: unknown) => void; fail: () => void; abort: () => void }[]
   let detach = () => {}
   const el = { dataset: {} } as HTMLElement
   const request = (url: string) => pending.filter((p) => p.url.endsWith(url)).at(-1)!
@@ -188,7 +188,7 @@ describe('attachOverlays', () => {
   beforeEach(() => {
     pending = []
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
-      new Promise((resolve) =>
+      new Promise((resolve, reject) => {
         pending.push({
           url,
           signal: init?.signal ?? undefined,
@@ -196,13 +196,17 @@ describe('attachOverlays', () => {
           ok: (id = url) => resolve({ ok: true, json: () => Promise.resolve(collection(id)) }),
           json: (body) => resolve({ ok: true, json: () => Promise.resolve(body) }),
           fail: () => resolve({ ok: false, status: 503 }),
-        }),
-      ))
+          // Lo que hace `fetch` al cortarlo.
+          abort: () => reject(new DOMException('', 'AbortError')),
+        })
+      }))
     const ctx = { translate() {}, scale() {}, stroke() {}, fill() {}, getImageData: () => ({}) }
-    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }) })
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ctx }), addEventListener() {}, removeEventListener() {} })
+    vi.stubGlobal('addEventListener', () => {})
+    vi.stubGlobal('removeEventListener', () => {})
     vi.stubGlobal('Path2D', class {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    useAppStore.setState({ layers: [live, icons, lines, flows] as Layer[], catalog: { generated: '', indicators: [] }, overlays: [], overlayVariants: {} })
+    useAppStore.setState({ layers: [live, icons, lines, flows] as Layer[], catalog: { generated: '', indicators: [] }, overlays: [], overlayVariants: {}, loadErrors: [] })
   })
   afterEach(() => {
     detach()
@@ -281,31 +285,229 @@ describe('attachOverlays', () => {
     expect(m.sources.get('overlay-vivos')!.data).toMatchObject({ id: 'b' })
   })
 
-  it('un fallo se apunta sin afectar al resto; recargar lo resuelve y, si vuelve a fallar, conserva los datos', async () => {
+  it('una capa `geojson` que falla avisa y «Reintentar» la trae; al quitarla se va su aviso', async () => {
     const m = fakeMap()
+    useAppStore.setState({ layers: [{ ...icons, data: { type: 'geojson', file: 'layers/falla.json' } }, lines] as Layer[] })
     detach = attachOverlays(m.map, el)
-    store().toggleOverlay('vivos')
+    store().toggleOverlay('iconos')
     store().toggleOverlay('lineas')
-    request('/a').fail()
+    request('falla.json').fail()
     await flush()
-    expect(useOverlayStore.getState().failed).toEqual(['vivos'])
+    expect([useOverlayStore.getState().failed, store().loadErrors]).toEqual([['iconos'], ['overlay:iconos']])
     expect(m.own()).toEqual(['overlay-lineas-halo', 'overlay-lineas'])
 
-    const again = reloadOverlay('vivos')
-    request('/a').ok('uno')
-    await again
-    expect(useOverlayStore.getState().failed).toEqual([])
-    expect(m.own()).toEqual(['overlay-vivos', 'overlay-lineas-halo', 'overlay-lineas'])
+    store().retryLoad()
+    request('falla.json').fail()
+    await flush()
+    expect(store().loadErrors).toEqual(['overlay:iconos'])
+    store().toggleOverlay('iconos')
+    expect([useOverlayStore.getState().failed, store().loadErrors]).toEqual([[], []])
 
-    const third = reloadOverlay('vivos')
-    request('/a').fail()
-    await third
-    expect(useOverlayStore.getState().failed).toEqual(['vivos'])
-    expect(m.sources.get('overlay-vivos')!.data).toMatchObject({ id: 'uno' })
-    store().toggleOverlay('vivos')
-    expect(useOverlayStore.getState().failed).toEqual([])
-    await reloadOverlay('vivos')
-    expect(pending).toHaveLength(3)
+    store().toggleOverlay('iconos')
+    request('falla.json').fail()
+    await flush()
+    store().retryLoad()
+    request('falla.json').ok()
+    await flush()
+    expect([useOverlayStore.getState().failed, store().loadErrors]).toEqual([[], []])
+    expect(m.own()).toContain('overlay-iconos')
+  })
+
+  describe('capas en vivo', () => {
+    const REFRESH = 60_000
+    let page: { hidden: boolean }
+    let events: EventTarget
+    let m: ReturnType<typeof fakeMap>
+    const shown = () => (m.sources.get('overlay-vivos')?.data as { id: string } | undefined)?.id
+    const failed = () => useOverlayStore.getState().failed
+    const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+    const answer = async (id: string | null) => {
+      if (id) pending.at(-1)!.ok(id)
+      else pending.at(-1)!.fail()
+      await wait(0)
+    }
+    const setHidden = async (hidden: boolean) => {
+      page.hidden = hidden
+      events.dispatchEvent(new Event('visibilitychange'))
+      await wait(0)
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      events = new EventTarget()
+      const listen = { addEventListener: events.addEventListener.bind(events), removeEventListener: events.removeEventListener.bind(events) }
+      page = Object.assign(document, { hidden: false, ...listen })
+      vi.stubGlobal('addEventListener', listen.addEventListener)
+      vi.stubGlobal('removeEventListener', listen.removeEventListener)
+      m = fakeMap()
+      detach = attachOverlays(m.map, el)
+      store().toggleOverlay('vivos')
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('se refresca a su ritmo, con un solo temporizador, sin desmontarla ni cerrar la ficha', async () => {
+      await answer('uno')
+      const { updated } = useOverlayStore.getState().live!.vivos!
+      const selected = { layer: 'vivos', properties: { m: 5 } }
+      useOverlayStore.setState({ selected })
+      const removed = vi.spyOn(m.map, 'removeLayer')
+      await wait(REFRESH - 1)
+      expect(pending).toHaveLength(1)
+      await wait(1)
+      expect(pending).toHaveLength(2)
+      expect(shown()).toBe('uno')
+      await answer('dos')
+      expect(shown()).toBe('dos')
+      expect(useOverlayStore.getState().selected).toBe(selected)
+      expect(useOverlayStore.getState().live!.vivos!.updated).toBe(updated + REFRESH)
+      expect(removed).not.toHaveBeenCalled()
+      expect(vi.getTimerCount()).toBe(1)
+    })
+
+    it('se para con la pestaña oculta y al volver solo pide si ya tocaba', async () => {
+      await answer('uno')
+      await wait(REFRESH / 2)
+      await setHidden(true)
+      expect(vi.getTimerCount()).toBe(0)
+      await setHidden(false)
+      expect(pending).toHaveLength(1)
+      await wait(REFRESH / 2)
+      expect(pending).toHaveLength(2)
+      // Si llega ya oculta, tampoco se programa la siguiente.
+      await setHidden(true)
+      await answer('dos')
+      await wait(REFRESH * 5)
+      expect(pending).toHaveLength(2)
+      await setHidden(false)
+      expect(pending).toHaveLength(3)
+      // Con una descarga en curso, ir y volver no pide otra.
+      await setHidden(true)
+      await setHidden(false)
+      expect(pending).toHaveLength(3)
+    })
+
+    it('al quitarla o desmontar no quedan temporizadores', async () => {
+      await answer('uno')
+      store().toggleOverlay('vivos')
+      expect(vi.getTimerCount()).toBe(0)
+      await setHidden(false)
+      events.dispatchEvent(new Event('online'))
+      await wait(REFRESH)
+      expect(pending).toHaveLength(1)
+
+      store().toggleOverlay('vivos')
+      const last = pending.at(-1)!
+      detach()
+      expect(last.signal!.aborted).toBe(true)
+      await answer('tarde')
+      expect([vi.getTimerCount(), m.own(), useOverlayStore.getState().live]).toEqual([0, [], null])
+      events.dispatchEvent(new Event('visibilitychange'))
+      expect(vi.getTimerCount()).toBe(0)
+    })
+
+    it('cambiar de variante a mitad de descarga deja solo la nueva, con su propio temporizador', async () => {
+      await answer('uno')
+      await wait(REFRESH)
+      const old = pending.at(-1)!
+      store().setOverlayVariant('vivos', 'b')
+      expect([old.signal!.aborted, shown(), useOverlayStore.getState().live!.vivos]).toEqual([true, undefined, undefined])
+      old.ok('vieja')
+      await wait(0)
+      expect(shown()).toBeUndefined()
+      await answer('b')
+      expect(shown()).toBe('b')
+      expect(vi.getTimerCount()).toBe(1)
+      await wait(REFRESH)
+      expect(pending.map((p) => p.url.at(-1))).toEqual(['a', 'a', 'b', 'b'])
+    })
+
+    it('una descarga cortada al quitarla o cambiar de variante no cuenta como fallo', async () => {
+      const first = pending.at(-1)!
+      store().setOverlayVariant('vivos', 'b')
+      const second = pending.at(-1)!
+      first.abort()
+      await wait(0)
+      expect([failed(), vi.getTimerCount()]).toEqual([[], 1])
+      store().toggleOverlay('vivos')
+      second.abort()
+      await wait(0)
+      expect([failed(), vi.getTimerCount()]).toEqual([[], 0])
+    })
+
+    it('un corte breve no la oculta; uno largo sí, y vuelve sola con esperas crecientes', async () => {
+      await answer('uno')
+      await wait(REFRESH)
+      await answer(null)
+      expect([shown(), failed()]).toEqual(['uno', []])
+      await wait(LIVE.quickRetry)
+      await answer('dos')
+      expect([shown(), failed()]).toEqual(['dos', []])
+
+      const changes = vi.fn()
+      const off = useOverlayStore.subscribe((s, prev) => s.failed !== prev.failed && changes())
+      useOverlayStore.setState({ selected: { layer: 'vivos', properties: {} } })
+      await wait(REFRESH)
+      await answer(null)
+      await wait(LIVE.quickRetry)
+      await answer(null)
+      expect([m.own(), failed(), store().loadErrors]).toEqual([[], ['vivos'], []])
+      expect(useOverlayStore.getState()).toMatchObject({ selected: null, live: { vivos: undefined } })
+      for (const ms of [LIVE.backoff, LIVE.backoff * 2, REFRESH, REFRESH]) {
+        const n = pending.length
+        await wait(ms - 1)
+        expect(pending).toHaveLength(n)
+        await wait(1)
+        expect(pending).toHaveLength(n + 1)
+        await answer(null)
+      }
+      // El aviso no se ha movido con los reintentos.
+      expect(changes).toHaveBeenCalledTimes(1)
+      await wait(REFRESH)
+      await answer('tres')
+      off()
+      expect([m.own(), shown(), failed()]).toEqual([['overlay-vivos'], 'tres', []])
+      await wait(REFRESH - 1)
+      await answer('tres')
+      const n = pending.length
+      await wait(1)
+      expect(pending).toHaveLength(n + 1)
+    })
+
+    it('sin datos que enseñar avisa al primer fallo, también con una respuesta no válida, y reintenta al volver la red', async () => {
+      pending.at(-1)!.json({ error: 'mantenimiento' })
+      await wait(0)
+      expect(failed()).toEqual(['vivos'])
+      await wait(LIVE.quickRetry)
+      await answer(null)
+      await setHidden(true)
+      events.dispatchEvent(new Event('online'))
+      await wait(REFRESH)
+      expect(pending).toHaveLength(2)
+      await setHidden(false)
+      expect(pending).toHaveLength(3)
+      await answer(null)
+      events.dispatchEvent(new Event('online'))
+      await wait(0)
+      expect(pending).toHaveLength(4)
+      await answer('uno')
+      expect([shown(), failed()]).toEqual(['uno', []])
+      events.dispatchEvent(new Event('online'))
+      await wait(0)
+      expect(pending).toHaveLength(4)
+    })
+
+    it('una respuesta que no llega se corta y cuenta como fallo', async () => {
+      await wait(LIVE.timeout - 1)
+      expect([pending.at(-1)!.signal!.aborted, failed()]).toEqual([false, []])
+      await wait(1)
+      expect(pending.at(-1)!.signal!.aborted).toBe(true)
+      pending.at(-1)!.abort()
+      await wait(0)
+      expect(failed()).toEqual(['vivos'])
+      await wait(LIVE.quickRetry)
+      await answer('uno')
+      expect([shown(), failed(), vi.getTimerCount()]).toEqual(['uno', [], 1])
+    })
   })
 
   it('publica el elemento señalado y el elegido, y se queda con el evento', async () => {
@@ -321,8 +523,12 @@ describe('attachOverlays', () => {
     m.render([{ layer: { id: 'overlay-vivos' }, properties: { m: 5 }, geometry: { type: 'Point', coordinates: [-179, 3] } }])
     const over = at(20, 180)
     m.fire('mousemove', over)
-    // La copia del mundo señalada: 181 y no -179.
-    expect(useOverlayStore.getState().hovered).toEqual({ layer: 'vivos', properties: { m: 5 }, lngLat: [181, 3], point: { x: 20, y: 10 } })
+    const { hovered } = useOverlayStore.getState()
+    expect(hovered).toEqual({ layer: 'vivos', properties: { m: 5 } })
+    // Moverse por el mismo elemento no publica nada.
+    m.render([{ layer: { id: 'overlay-vivos' }, properties: { m: 5 }, geometry: { type: 'Point', coordinates: [-179, 3] } }])
+    m.fire('mousemove', at(21, 180))
+    expect(useOverlayStore.getState().hovered).toBe(hovered)
     expect(over.preventDefault).toHaveBeenCalled()
     expect(m.classes.size).toBe(1)
     m.fire('click', at(20))
@@ -441,14 +647,27 @@ describe('attachOverlays', () => {
       expect(m.sizes.size).toBe(2)
     })
 
-    it('si falla la descarga lo apunta y «Reintentar» la repite', async () => {
-      store().setIndicator('pob')
+    it.each(['principal', 'superpuestas'])('%s: si falla la descarga avisa y «Reintentar» la repite', async (as) => {
+      if (as === 'principal') store().setIndicator('pob')
+      else store().toggleOverlay('pob')
       request(meta.file).fail()
-      await flush()
       await vi.waitFor(() => expect(useOverlayStore.getState().failed).toEqual(['pob']))
+      expect(store().loadErrors).toEqual(['overlay:pob'])
       store().retryLoad()
       await arrive()
-      expect(useOverlayStore.getState().failed).toEqual([])
+      expect([useOverlayStore.getState().failed, store().loadErrors]).toEqual([[], []])
+    })
+
+    it('fuera de sus años no se vuelven a dibujar', async () => {
+      store().toggleOverlay('pob')
+      await arrive()
+      shownYear.setState({ year: 1999 })
+      const redrawn = vi.spyOn(m.sources.get('overlay-pob')!, 'setData')
+      const resized = vi.spyOn(m.map, 'setFeatureState')
+      for (const year of [1998, 1990.5, 1980, 2000]) shownYear.setState({ year })
+      expect([redrawn.mock.calls.length, resized.mock.calls.length]).toEqual([0, 0])
+      shownYear.setState({ year: 2001 })
+      expect(redrawn).toHaveBeenCalledOnce()
     })
 
     it('señalan y eligen su país, salvo la que no tiene dato, la oculta o con otro elemento en el mismo sitio', async () => {
