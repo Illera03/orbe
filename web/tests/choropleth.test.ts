@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type * as maplibregl from 'maplibre-gl'
-import { attachChoropleth, NODATA_LAYER } from '../src/map/choropleth'
+import { attachChoropleth, NODATA_LAYER, shownYear } from '../src/map/choropleth'
 import { useAppStore } from '../src/state/store'
 import type { IndicatorMeta } from '../src/state/data'
 
@@ -46,6 +46,20 @@ const meta = { id: 'x', years: [2000, 2001], latestYear: 2001, file: 'x.json', s
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
 describe('attachChoropleth', () => {
+  it('con un indicador en burbujas deja la tierra lisa donde hay dato y publica el año que se ve', async () => {
+    const { map, states } = fakeMap()
+    useAppStore.setState({ catalog: { generated: '', indicators: [{ ...meta, layer: 'bubbles' } as unknown as IndicatorMeta] }, indicatorId: null, year: null })
+    const detach = attachChoropleth(map, { dataset: {} } as HTMLElement)
+    useAppStore.getState().setIndicator('x')
+    await vi.waitFor(() => expect(Object.fromEntries(states)).toEqual({ AAA: { color: 'land' } }))
+    expect(shownYear.getState().year).toBe(2001)
+    useAppStore.getState().setYear(2000)
+    await flush()
+    expect([[...states.keys()], shownYear.getState().year]).toEqual([['AAA', 'BBB'], 2000])
+    detach()
+    expect(shownYear.getState().year).toBeNull()
+  })
+
   it('pinta el año activo, muestra el rayado y lo quita sin indicador', async () => {
     const { map, states, fire, images, visibility } = fakeMap()
     const el = { dataset: {} } as HTMLElement

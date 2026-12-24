@@ -1,16 +1,20 @@
-// Capas superpuestas de puntos y líneas: se montan solo con lo que dice `data/layers.json` (D83, D87), sin nada propio
-// de ninguna. Los `flows` y los indicadores `bubbles` de `overlays` se ignoran aquí.
+// Capas superpuestas de puntos y líneas, montadas solo con lo que dice `data/layers.json` (D83, D87), y burbujas de los
+// indicadores `bubbles`, superpuestas o del principal. Sin nada propio de ninguna. Los `flows` se ignoran aquí.
 import { LngLat, type GeoJSONSource, type Map as MaplibreMap, type MapMouseEvent } from 'maplibre-gl'
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl'
 import { create } from 'zustand'
-import { loadData, type Layer, type LayerStyle } from '../state/data'
+import { loadData, type IndicatorMeta, type Layer, type LayerStyle } from '../state/data'
 import { useAppStore } from '../state/store'
 import { mapColors } from '../theme/map'
 import { layerColor, mapLayers, type ThemeName } from '../theme/tokens'
-import { onMapSurface } from './choropleth'
+import { loadBubbles, type Bubbles } from './bubbles'
+import { countryAt, hoverCountry, onMapSurface, shownYear } from './choropleth'
 import { preloadPmtiles } from './pmtiles'
 
-type FeatureLayer = Extract<Layer, { kind: 'points' | 'lines' }>
+export type FeatureLayer = Extract<Layer, { kind: 'points' | 'lines' }>
+/** Un indicador `bubbles` se monta con su ficha del catálogo. */
+type MountedLayer = FeatureLayer | IndicatorMeta
+const isBubbles = (layer: MountedLayer): layer is IndicatorMeta => !('kind' in layer)
 
 /** Elemento de una capa bajo el cursor o elegido con clic o toque. */
 export interface OverlayFeature {
@@ -27,7 +31,7 @@ interface OverlayState {
   hovered: OverlayFeature | null
   /** Se quita al pulsar fuera, al retirar su capa o con `useOverlayStore.setState({ selected: null })`. */
   selected: OverlayFeature | null
-  /** Capas `geojson` y `live` activas cuya última descarga falló; las de PMTiles las reintenta MapLibre por tesela. */
+  /** Burbujas y capas `geojson` y `live` activas cuya última descarga falló; las de PMTiles las reintenta MapLibre por tesela. */
   failed: string[]
 }
 
@@ -37,12 +41,14 @@ export const useOverlayStore = create<OverlayState>()(() => EMPTY)
 let reload: ((id: string) => Promise<void>) | null = null
 
 /**
- * Vuelve a descargar una capa `geojson` o `live` activa, sin quitar del mapa lo que haya. Nunca rechaza: si falla, el
+ * Vuelve a descargar unas burbujas o una capa `geojson` o `live` activas, sin quitar del mapa lo que haya. Nunca rechaza: si falla, el
  * id queda en `failed` y se conservan los datos anteriores.
  */
 export const reloadOverlay = (id: string): Promise<void> => reload?.(id) ?? Promise.resolve()
 
 const PREFIX = 'overlay-'
+/** Clave de feature-state con el diámetro de la burbuja de cada país. */
+const DIAMETER = 'diameter'
 // Diámetro de punto, lado de icono y grosor de línea, en px, de las capas sin `size`.
 const DEFAULT_SIZE = { circle: 8, icon: 18, line: 1.5 }
 const HALO = mapLayers.haloWidth
@@ -79,7 +85,27 @@ export function iconMetrics(style: LayerStyle): { size: number; halo: number } {
 }
 
 /** Capas de MapLibre de una capa superpuesta, de abajo arriba. Su icono es la imagen `source`. */
-export function overlayLayers(layer: FeatureLayer, theme: ThemeName, source: string): LayerSpecification[] {
+export function overlayLayers(layer: MountedLayer, theme: ThemeName, source: string): LayerSpecification[] {
+  if (isBubbles(layer)) {
+    const { bubbleFill, bubbleOpacity, layerHalo } = mapColors(theme)
+    const stroke = mapLayers.bubbleStrokeWidth
+    return [
+      {
+        id: source,
+        type: 'circle',
+        source,
+        paint: {
+          // Sin dato, un radio que anula el borde: no se dibuja nada y basta un valor por país en cada fotograma.
+          'circle-radius': ['/', ['number', ['feature-state', DIAMETER], -2 * stroke], 2],
+          'circle-color': bubbleFill,
+          'circle-opacity': bubbleOpacity,
+          'circle-stroke-color': layerHalo,
+          'circle-stroke-width': stroke,
+          'circle-pitch-scale': 'viewport',
+        },
+      },
+    ]
+  }
   const { style } = layer
   const size = style.size ? sizeExpression(style.size) : defaultSize(layer)
   const color = layerColor(theme, style.color)
@@ -171,18 +197,24 @@ async function fetchGeojson(url: string, signal: AbortSignal): Promise<GeoJSON.F
 }
 
 interface Entry {
-  layer: FeatureLayer
+  layer: MountedLayer
   /** Dirección de la variante efectiva; solo en las `live`. */
   url?: string
   request?: AbortController
   /** Falta hasta que llega la descarga; las de PMTiles no la necesitan. */
   data?: GeoJSON.FeatureCollection
+  /** Lo mismo que `data`, en las burbujas; `drawn` es lo que hay ahora en el mapa. */
+  bubbles?: Bubbles
+  drawn?: { year: number; diameters: Map<string, number> }
 }
 
-/** Capas activas que se pintan aquí, en orden de activación. */
+/** Capas activas que se pintan aquí, en orden de activación; las burbujas del indicador principal, debajo de todas. */
 function activeEntries(): Entry[] {
-  const { layers, overlays, overlayVariants } = useAppStore.getState()
-  return overlays.flatMap((id) => {
+  const { catalog, indicatorId, layers, overlays, overlayVariants } = useAppStore.getState()
+  const ids = indicatorId ? [indicatorId, ...overlays] : overlays
+  return ids.flatMap((id): Entry[] => {
+    const meta = catalog?.indicators.find((i) => i.id === id)
+    if (meta) return meta.layer === 'bubbles' ? [{ layer: meta }] : []
     const layer = layers?.find((l) => l.id === id)
     if (!layer || layer.kind === 'flows') return []
     const { data } = layer
@@ -191,6 +223,9 @@ function activeEntries(): Entry[] {
     return [{ layer, url: data.variants.find((v) => v.id === variant)?.url }]
   })
 }
+
+/** Año de unas burbujas: el que se ve en el mapa (el del store hasta que se pinta) o, sin indicador principal, su último. */
+const bubbleYear = (meta: IndicatorMeta) => shownYear.getState().year ?? useAppStore.getState().year ?? meta.latestYear
 
 /**
  * Conecta las capas superpuestas al store: descarga, monta y retira las de `overlays`, y las repone si un cambio de tema
@@ -203,15 +238,40 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
   let entries: Entry[] = []
   const sourceId = (entry: Entry) => PREFIX + entry.layer.id
   const layerIds = (entry: Entry) =>
-    entry.layer.kind === 'lines' ? [`${sourceId(entry)}-halo`, sourceId(entry)] : [sourceId(entry)]
+    !isBubbles(entry.layer) && entry.layer.kind === 'lines' ? [`${sourceId(entry)}-halo`, sourceId(entry)] : [sourceId(entry)]
   const isMounted = (entry: Entry) => !!map.getLayer(sourceId(entry))
   // `Style._loaded` es API interna de MapLibre: revisarla al subir de versión.
   const ready = () => !!map.style?._loaded
+
+  /** Lleva las burbujas al año que toca, escribiendo solo los países que cambian. */
+  const draw = (entry: Entry) => {
+    const { layer, bubbles, drawn } = entry
+    if (!isBubbles(layer) || !bubbles || !ready() || !isMounted(entry)) return
+    const year = bubbleYear(layer)
+    if (year === drawn?.year) return
+    const source = sourceId(entry)
+    // Con el año entero más cercano cambia el orden: una sola vez por paso, no en cada fotograma.
+    if (drawn && Math.round(year) !== Math.round(drawn.year)) map.getSource<GeoJSONSource>(source)!.setData(bubbles.points(Math.round(year)))
+    const diameters = bubbles.diameters(year)
+    for (const id of drawn?.diameters.keys() ?? []) if (!diameters.has(id)) map.removeFeatureState({ source, id }, DIAMETER)
+    for (const [id, d] of diameters) if (drawn?.diameters.get(id) !== d) map.setFeatureState({ source, id }, { [DIAMETER]: d })
+    entry.drawn = { year, diameters }
+  }
 
   const mount = (entry: Entry, before: string | undefined) => {
     const id = sourceId(entry)
     const { layer } = entry
     const { theme } = useAppStore.getState()
+    if (isBubbles(layer)) {
+      // Una sola tesela: una única llamada de dibujo y el orden de tamaños vale para todo el mapa.
+      // shortcut: a z0 el punto se redondea a ≈ 5 km (2 px a z6, el mayor zoom de encuadre); subir `maxzoom` si se nota más cerca.
+      if (!map.getSource(id))
+        map.addSource(id, { type: 'geojson', data: entry.bubbles!.points(Math.round(bubbleYear(layer))), promoteId: 'a3', maxzoom: 0 })
+      for (const spec of overlayLayers(layer, theme, id)) map.addLayer(spec, before)
+      entry.drawn = undefined
+      draw(entry)
+      return
+    }
     if (layer.kind === 'points' && layer.style.icon) {
       // La del tema anterior puede seguir ahí.
       if (map.hasImage(id)) map.removeImage(id)
@@ -240,7 +300,7 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
         .slice(order.indexOf('countries-selected') + 1)
         .find((id) => !id.startsWith(PREFIX) && map.getLayer(id)?.type === 'symbol')
       for (const entry of [...entries].reverse()) {
-        if (!entry.data && entry.layer.data.type !== 'pmtiles') continue
+        if (!entry.data && !entry.bubbles && (isBubbles(entry.layer) || entry.layer.data.type !== 'pmtiles')) continue
         if (!isMounted(entry)) mount(entry, before)
         else if (reorder) for (const id of layerIds(entry)) map.moveLayer(id, before)
         before = layerIds(entry)[0]
@@ -257,11 +317,21 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
     })
 
   const load = async (entry: Entry) => {
-    const { id, data } = entry.layer
-    if (data.type === 'pmtiles') return
+    const { layer } = entry
+    const { id } = layer
+    if (!isBubbles(layer) && layer.data.type === 'pmtiles') return
     entry.request?.abort()
     const { signal } = (entry.request = new AbortController())
     try {
+      if (isBubbles(layer)) {
+        const bubbles = await loadBubbles(layer)
+        if (signal.aborted) return
+        entry.bubbles = bubbles
+        setFailed(id, false)
+        sync()
+        return
+      }
+      const { data } = layer
       const next = await (data.type === 'live' ? fetchGeojson(entry.url!, signal) : loadData<GeoJSON.FeatureCollection>(data.file))
       // Mientras llegaba se quitó la capa, cambió la variante o se pidió otra vez.
       if (signal.aborted) return
@@ -306,16 +376,25 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
     if (hovered || useOverlayStore.getState().hovered) useOverlayStore.setState({ hovered })
   }
 
-  /** Elemento de más arriba en ese punto o, si no hay, a menos de `HIT_MARGIN`; fuera del disco del globo, ninguno. */
-  const hit = (e: MapMouseEvent): OverlayFeature | null => {
-    if (!ready()) return null
-    const layers = entries.filter(isMounted).map(sourceId)
-    if (!layers.length || !onMapSurface(map, e.point)) return null
+  /**
+   * Elemento de más arriba en ese punto o, si no hay, a menos de `HIT_MARGIN`; fuera del disco del globo, ninguno. Solo
+   * mira las burbujas (`bubbles`) o solo el resto; a las burbujas el margen les vale en el mar, no sobre otro país.
+   */
+  const find = (e: MapMouseEvent, bubbles: boolean) => {
+    if (!ready()) return
+    const layers = entries.filter((entry) => isBubbles(entry.layer) === bubbles && isMounted(entry)).map(sourceId)
+    if (!layers.length || !onMapSurface(map, e.point)) return
     const { x, y } = e.point
     const m = globalThis.matchMedia?.('(pointer: coarse)').matches ? HIT_MARGIN.coarse : HIT_MARGIN.fine
     const top = (at: Parameters<typeof map.queryRenderedFeatures>[0]) =>
-      map.queryRenderedFeatures(at, { layers }).find((f) => f.geometry.type !== 'Point' || onVisibleSide(map, f.geometry.coordinates))
-    const f = top(e.point) ?? top([[x - m, y - m], [x + m, y + m]])
+      map
+        .queryRenderedFeatures(at, { layers })
+        .find((f) => (!bubbles || DIAMETER in f.state) && (f.geometry.type !== 'Point' || onVisibleSide(map, f.geometry.coordinates)))
+    return top(e.point) ?? (bubbles && countryAt(map, e.point) ? undefined : top([[x - m, y - m], [x + m, y + m]]))
+  }
+
+  const hit = (e: MapMouseEvent): OverlayFeature | null => {
+    const f = find(e, false)
     if (!f) return null
     const [lng, lat] = f.geometry.type === 'Point' ? f.geometry.coordinates : e.lngLat.toArray()
     return {
@@ -323,20 +402,29 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
       properties: f.properties,
       // En plano, la copia del mundo que se ha señalado.
       lngLat: [lng + 360 * Math.round((e.lngLat.lng - lng) / 360), lat],
-      point: { x, y },
+      point: { x: e.point.x, y: e.point.y },
     }
   }
 
+  /** País de la burbuja que hay en ese punto: equivale a él, y cualquier elemento de otra capa manda sobre ella. */
+  const bubbleAt = (e: MapMouseEvent) => find(e, true)?.properties.a3 as string | undefined
+
   const onMove = (e: MapMouseEvent) => {
     const feature = hit(e)
-    if (feature) e.preventDefault()
+    const country = feature ? undefined : bubbleAt(e)
     hover(feature)
+    if (!feature && !country) return
+    e.preventDefault()
+    canvas.classList.add('map__canvas--hit')
+    hoverCountry(country ?? null)
   }
   const onOut = () => hover(null)
   const onClick = (e: MapMouseEvent) => {
     const selected = hit(e)
-    if (selected) e.preventDefault()
+    const country = selected ? undefined : bubbleAt(e)
+    if (selected || country) e.preventDefault()
     if (selected || useOverlayStore.getState().selected) useOverlayStore.setState({ selected })
+    if (country) useAppStore.getState().setSelectedCountry(country)
   }
   const onStyle = () => sync()
   const onIdle = () => {
@@ -344,7 +432,10 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
     if (!mounted.length) delete el.dataset.overlays
     else
       el.dataset.overlays = mounted
-        .map((entry) => `${entry.layer.id}:${map.queryRenderedFeatures({ layers: [sourceId(entry)] }).length}`)
+        .map((entry) => {
+          const features = map.queryRenderedFeatures({ layers: [sourceId(entry)] })
+          return `${entry.layer.id}:${features.filter((f) => !isBubbles(entry.layer) || DIAMETER in f.state).length}`
+        })
         .join(',')
   }
 
@@ -354,8 +445,17 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
   map.on('click', onClick)
   map.on('idle', onIdle)
   const unsubscribe = useAppStore.subscribe((s, prev) => {
-    if (s.overlays !== prev.overlays || s.overlayVariants !== prev.overlayVariants || s.layers !== prev.layers) update()
+    if (
+      s.overlays !== prev.overlays || s.overlayVariants !== prev.overlayVariants || s.layers !== prev.layers ||
+      s.catalog !== prev.catalog || s.indicatorId !== prev.indicatorId
+    )
+      update()
+    if (s.year !== prev.year) entries.forEach(draw)
+    // «Reintentar» (`loadAttempt`) vuelve a pedir las burbujas que fallaron.
+    if (s.loadAttempt !== prev.loadAttempt)
+      for (const entry of entries) if (isBubbles(entry.layer) && !entry.bubbles) void load(entry)
   })
+  const unsubscribeYear = shownYear.subscribe(() => entries.forEach(draw))
   const reloadActive = async (id: string) => {
     const entry = entries.find((e) => e.layer.id === id)
     if (entry) await load(entry)
@@ -364,6 +464,7 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
   update()
   return () => {
     unsubscribe()
+    unsubscribeYear()
     map.off('styledata', onStyle)
     map.off('mousemove', onMove)
     map.off('mouseout', onOut)
