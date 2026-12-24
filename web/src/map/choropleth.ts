@@ -1,6 +1,7 @@
 // Coropleta nativa de MapLibre: color por país con feature-state sobre la fuente `countries`, sin deck.gl.
 import type * as maplibregl from 'maplibre-gl'
 import type { LayerSpecification } from 'maplibre-gl'
+import { createStore } from 'zustand'
 import { mapColors } from '../theme/map'
 import type { ThemeName } from '../theme/tokens'
 import { loadIndicator, type IndicatorData, type IndicatorMeta } from '../state/data'
@@ -16,6 +17,11 @@ const NODATA_IMAGE = 'orbe-nodata-'
 export const COUNTRY_ID_PROPERTY = 'ISO_A3'
 /** Clave de feature-state del país seleccionado (`countries-selected`). */
 export const SELECTED_STATE = 'selected'
+
+/** Año que se ve en el mapa, fraccionario durante la transición; `null` sin indicador pintado. Las burbujas lo siguen. */
+export const shownYear = createStore<{ year: number | null }>()(() => ({ year: null }))
+/** Color de feature-state de un país con dato cuando el indicador va en burbujas: el de la tierra del tema. */
+const LAND = 'land'
 
 let yearTransitionMs = 500
 /** Duración del paso de un año al siguiente; la línea temporal (INT-14) puede igualarla al ritmo de reproducción. */
@@ -47,7 +53,8 @@ export function choroplethLayers(theme: ThemeName): LayerSpecification[] {
       source: 'countries',
       'source-layer': 'countries',
       paint: {
-        'fill-color': ['coalesce', ['feature-state', 'color'], 'rgba(0, 0, 0, 0)'],
+        // `LAND` no es un color CSS: toma el de reserva, que cambia con el tema.
+        'fill-color': ['to-color', ['feature-state', 'color'], mapColors(theme).land],
         'fill-opacity': ['case', ['!=', ['feature-state', 'color'], null], 1, 0],
       },
     },
@@ -80,11 +87,24 @@ export function onMapSurface(map: maplibregl.Map, point: { x: number; y: number 
   return Math.hypot(back.x - point.x, back.y - point.y) < 1
 }
 
+/** País bajo un punto de pantalla. Fuera del disco del globo no hay, aunque MapLibre devuelva el del horizonte. */
+export function countryAt(map: maplibregl.Map, point: maplibregl.Point): string | null {
+  if (!map.style?._loaded || !map.getLayer(FILL_LAYER) || !onMapSurface(map, point)) return null
+  return (map.queryRenderedFeatures(point, { layers: [FILL_LAYER] })[0]?.id as string | undefined) ?? null
+}
+
+/** Publica el país señalado; sin cambios no avisa a quien escucha el store. */
+export function hoverCountry(a3: string | null): void {
+  const { hoveredCountry, setHoveredCountry } = useAppStore.getState()
+  if (a3 !== hoveredCountry) setHoveredCountry(a3)
+}
+
 /**
  * Conecta la coropleta al store: pinta `indicatorId`/`year` sin recargar el estilo; al cambiar solo el año interpola
  * desde el año pintado hasta el nuevo en `yearTransitionMs` (salto directo con `prefers-reduced-motion`), lo vuelve a pintar si un cambio
  * de tema lo borra (D32) y publica en `hoveredCountry` el país bajo el puntero. Marca `data-choropleth="<id>:<año>"`
- * en `el` cuando el mapa ya lo ha dibujado (e2e). Devuelve la función que lo desconecta.
+ * en `el` cuando el mapa ya lo ha dibujado (e2e). Un indicador en burbujas (`overlays.ts`) solo deja aquí la tierra lisa y el
+ * rayado donde falta el dato. Devuelve la función que lo desconecta.
  */
 export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => void {
   let data: IndicatorData | null = null
@@ -94,8 +114,6 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   // Colores pintados ahora; `null` sin indicador.
   let colors: Map<string, string> | null = null
   let key = ''
-  // Año pintado, fraccionario durante la transición; `null` sin indicador.
-  let shown: number | null = null
   let frame = 0
 
   // El rayado se registra antes de mostrar su capa: si llega tarde por `styleimagemissing`, las teselas ya analizadas
@@ -107,7 +125,7 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   const colorsAt = (year: number) => {
     const out = new Map<string, string>()
     for (const [a3, v] of lib!.valuesAt(data!, year, scale!.transform === 'log')) {
-      const c = scale!.color(v)
+      const c = meta!.layer === 'bubbles' ? LAND : scale!.color(v)
       if (c) out.set(a3, c)
     }
     return out
@@ -156,8 +174,9 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
         return
       }
       last = now
-      shown = from + (to - from) * t
-      step(colorsAt(shown))
+      const year = from + (to - from) * t
+      step(colorsAt(year))
+      shownYear.setState({ year })
       if (t < 1) frame = requestAnimationFrame(tick)
       else settle()
     }
@@ -183,11 +202,12 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     delete el.dataset.choropleth
     if (!next || year == null) {
       colors = null
-      shown = null
       paint()
+      shownYear.setState({ year: null })
       return
     }
     // Solo cambia el año del indicador ya pintado: transición desde el año que se ve (también a mitad de otra).
+    const shown = shownYear.getState().year
     if (next === meta && colors && shown != null && !reducedMotion()) {
       animate(shown, year)
       return
@@ -212,25 +232,19 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
       scale = lib.colorScaleFor(next, loaded)
     }
     colors = colorsAt(year)
-    shown = year
     paint()
+    shownYear.setState({ year })
   }
 
-  let hovered: string | null = null
-  const hover = (a3: string | null) => {
-    if (a3 === hovered) return
-    hovered = a3
-    useAppStore.getState().setHoveredCountry(a3)
+  // Con una burbuja o un elemento de otra capa bajo el puntero (`defaultPrevented`), el país lo publica attachOverlays.
+  const onMove = (e: maplibregl.MapMouseEvent) => {
+    if (!e.defaultPrevented) hoverCountry(countryAt(map, e.point))
   }
-  // Fuera del disco del globo no hay país, aunque MapLibre devuelva el del horizonte; con un elemento de una capa
-  // superpuesta bajo el puntero (`defaultPrevented`, de attachOverlays), manda el elemento.
-  const onMove = (e: maplibregl.MapLayerMouseEvent) =>
-    hover(!e.defaultPrevented && onMapSurface(map, e.point) ? ((e.features?.[0]?.id as string | undefined) ?? null) : null)
-  const onLeave = () => hover(null)
+  const onOut = () => hoverCountry(null)
 
   map.on('styledata', onStyle)
-  map.on('mousemove', FILL_LAYER, onMove)
-  map.on('mouseleave', FILL_LAYER, onLeave)
+  map.on('mousemove', onMove)
+  map.on('mouseout', onOut)
   // Respaldo: el rayado sigue al tema y cualquier estilo que lo pida sin tenerlo lo genera al vuelo.
   const onMissing = (e: { id: string }) => addPattern(e.id)
   map.on('styleimagemissing', onMissing)
@@ -243,9 +257,10 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   return () => {
     if (frame) cancelAnimationFrame(frame)
     unsubscribe()
+    shownYear.setState({ year: null })
     map.off('styledata', onStyle)
-    map.off('mousemove', FILL_LAYER, onMove)
-    map.off('mouseleave', FILL_LAYER, onLeave)
+    map.off('mousemove', onMove)
+    map.off('mouseout', onOut)
     map.off('styleimagemissing', onMissing)
   }
 }

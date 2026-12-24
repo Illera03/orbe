@@ -1,14 +1,15 @@
 import { expression, featureFilter, latest, validateStyleMin, type LayerSpecification, type StyleSpecification } from '@maplibre/maplibre-gl-style-spec'
 import * as maplibregl from 'maplibre-gl'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { attachOverlays, iconMetrics, minzoomFilter, overlayLayers, reloadOverlay, sizeExpression, useOverlayStore } from '../src/map/overlays'
-import type { Layer } from '../src/state/data'
+import { BUBBLE_DIAMETER, bubbleDiameter, bubbleMax } from '../src/map/bubbles'
+import { shownYear } from '../src/map/choropleth'
+import { attachOverlays, iconMetrics, minzoomFilter, overlayLayers, reloadOverlay, sizeExpression, useOverlayStore, type FeatureLayer } from '../src/map/overlays'
+import type { IndicatorMeta, Layer } from '../src/state/data'
 import { useAppStore } from '../src/state/store'
 import { layerColor, mapLayers, themes } from '../src/theme/tokens'
 
 vi.mock('../src/map/pmtiles', () => ({ preloadPmtiles: (path: string) => `pmtiles://${path}` }))
 
-type FeatureLayer = Parameters<typeof overlayLayers>[0]
 const layer = (id: string, kind: Layer['kind'], data: Layer['data'], style: Partial<Layer['style']> = {}) =>
   ({ id, kind, data, style: { color: 'volcano', ...style }, fields: [] }) as unknown as FeatureLayer
 
@@ -22,6 +23,7 @@ const live = layer('vivos', 'points', {
 })
 const icons = layer('iconos', 'points', { type: 'geojson', file: 'layers/iconos.json' }, { icon: 'M2 22L12 2L22 22Z', size })
 const lines = layer('lineas', 'lines', { type: 'pmtiles', file: 'layers/lineas.pmtiles', sourceLayer: 'r' }, { size, minzoom })
+const bubbles = { id: 'pob', layer: 'bubbles', years: [2000, 2002], latestYear: 2002, file: 'indicators/pob.json' } as IndicatorMeta
 const flows = layer('flujos', 'flows', { type: 'flows', file: 'layers/flujos.json' })
 
 describe('estilo de las capas', () => {
@@ -48,19 +50,22 @@ describe('estilo de las capas', () => {
   })
 
   it.each(['dark', 'light'] as const)('da capas válidas con los colores del tema %s y los grandes debajo', (theme) => {
-    const specs = [live, icons, lines].flatMap((l) => overlayLayers(l, theme, l.id))
+    const specs = [live, icons, lines, bubbles].flatMap((l) => overlayLayers(l, theme, l.id))
     const style = {
       version: 8,
       sources: {
         vivos: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         iconos: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         lineas: { type: 'vector', url: 'pmtiles://x' },
+        pob: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       },
       layers: specs as LayerSpecification[],
     } as StyleSpecification
     expect(validateStyleMin(style)).toEqual([])
-    expect(specs.map((s) => s.type)).toEqual(['circle', 'symbol', 'line', 'line'])
-    const [circle, icon, halo, line] = specs
+    expect(specs.map((s) => s.type)).toEqual(['circle', 'symbol', 'line', 'line', 'circle'])
+    const [circle, icon, halo, line, bubble] = specs
+    const { bubbleFill, bubbleOpacity, layerHalo } = themes[theme].map
+    expect(bubble.paint).toMatchObject({ 'circle-color': bubbleFill, 'circle-opacity': bubbleOpacity, 'circle-stroke-color': layerHalo, 'circle-stroke-width': mapLayers.bubbleStrokeWidth })
     expect(circle.paint).toMatchObject({ 'circle-color': layerColor(theme, 'volcano'), 'circle-stroke-color': themes[theme].map.layerHalo })
     expect(icon.layout).toMatchObject({ 'icon-image': 'iconos', 'icon-pitch-alignment': 'map', 'icon-rotation-alignment': 'map' })
     expect(halo.paint).toMatchObject({ 'line-color': themes[theme].map.layerHalo })
@@ -76,6 +81,21 @@ describe('estilo de las capas', () => {
   })
 })
 
+describe('tamaño de las burbujas', () => {
+  const { min, max } = BUBBLE_DIAMETER
+
+  it('el área es proporcional al valor desde cero, con un mínimo visible', () => {
+    expect(bubbleDiameter(100, 100)).toBe(max)
+    expect(bubbleDiameter(25, 100)).toBe(max / 2)
+    expect([0, -5, 1e-9].map((v) => bubbleDiameter(v, 100))).toEqual([min, min, min])
+    expect(bubbleDiameter(0, 0)).toBe(min)
+  })
+
+  it('el máximo es el de todos los años', () => {
+    expect(bubbleMax({ values: { AAA: [1, 9, null], BBB: [null, 2, 4] } })).toBe(9)
+  })
+})
+
 // Mapa mínimo con fuentes, capas ordenadas e imágenes.
 function fakeMap() {
   const sources = new Map<string, { data?: unknown; setData: (d: unknown) => void }>()
@@ -85,6 +105,8 @@ function fakeMap() {
   const handlers: Record<string, Set<(e?: unknown) => void>> = {}
   const classes = new Set<string>()
   let rendered: unknown[] = []
+  // Diámetros por país (feature-state de las burbujas).
+  const sizes = new Map<string, number>()
   const insert = (l: { id: string; type: string }, before?: string) => {
     layers = layers.filter((x) => x.id !== l.id)
     const at = layers.findIndex((x) => x.id === before)
@@ -93,7 +115,7 @@ function fakeMap() {
   }
   const map = {
     style: { _loaded: true },
-    getCanvas: () => ({ classList: { toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)), remove: (c: string) => classes.delete(c) } }),
+    getCanvas: () => ({ classList: { add: (c: string) => classes.add(c), toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)), remove: (c: string) => classes.delete(c) } }),
     getLayersOrder: () => layers.map((l) => l.id),
     getLayer: (id: string) => layers.find((l) => l.id === id),
     addLayer: (l: { id: string; type: string }, before?: string) => {
@@ -125,7 +147,11 @@ function fakeMap() {
       const [x, y] = Array.isArray(at) ? at : [at.x, at.y]
       return x > 500 ? new maplibregl.LngLat(0, 0) : new maplibregl.LngLat(x, y)
     },
-    queryRenderedFeatures: () => rendered,
+    setFeatureState: ({ id }: { id: string }, s: { diameter: number }) => sizes.set(id, s.diameter),
+    removeFeatureState: ({ id }: { id: string }) => sizes.delete(id),
+    // Con capas pedidas, solo las suyas (las de las burbujas y las del resto se consultan por separado).
+    queryRenderedFeatures: (_at?: unknown, options?: { layers: string[] }) =>
+      options ? rendered.filter((f) => options.layers.includes((f as { layer: { id: string } }).layer.id)) : rendered,
     on: (ev: string, fn: () => void) => (handlers[ev] ??= new Set()).add(fn),
     off: (ev: string, fn: () => void) => handlers[ev]?.delete(fn),
   }
@@ -136,6 +162,7 @@ function fakeMap() {
     sources,
     images,
     classes,
+    sizes,
     render: (features: unknown[]) => (rendered = features),
     listeners: () => Object.values(handlers).reduce((n, s) => n + s.size, 0),
     fire: (ev: string, e?: unknown) => handlers[ev]?.forEach((fn) => fn(e)),
@@ -153,7 +180,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0))
 
 describe('attachOverlays', () => {
   // Peticiones pendientes por dirección, para decidir en qué orden llegan.
-  let pending: { url: string; signal?: AbortSignal; ok: (id?: string) => void; fail: () => void }[]
+  let pending: { url: string; signal?: AbortSignal; ok: (id?: string) => void; json: (body: unknown) => void; fail: () => void }[]
   let detach = () => {}
   const el = { dataset: {} } as HTMLElement
   const request = (url: string) => pending.filter((p) => p.url.endsWith(url)).at(-1)!
@@ -167,6 +194,7 @@ describe('attachOverlays', () => {
           signal: init?.signal ?? undefined,
           // Aunque se aborte, llega: así se prueba que la respuesta tardía no pinta nada.
           ok: (id = url) => resolve({ ok: true, json: () => Promise.resolve(collection(id)) }),
+          json: (body) => resolve({ ok: true, json: () => Promise.resolve(body) }),
           fail: () => resolve({ ok: false, status: 503 }),
         }),
       ))
@@ -323,5 +351,127 @@ describe('attachOverlays', () => {
     store().toggleOverlay('vivos')
     expect(useOverlayStore.getState()).toMatchObject({ hovered: null, selected: null })
     expect(m.classes.size).toBe(0)
+  })
+
+  describe('burbujas', () => {
+    const choropleth = { ...bubbles, id: 'vida', layer: 'choropleth', years: [1990, 2010], latestYear: 2010 } as IndicatorMeta
+    const values = { AAA: [100, 25, 4], BBB: [25, null, 100], CCC: [null, null, null] }
+    const points = ['AAA', 'BBB', 'CCC', 'DDD'].map((a3, i) => ({ a3, point: [i * 10, 0] }))
+    // Cada test usa otro fichero: `loadData` recuerda los que ya llegaron.
+    let n = 0
+    let meta: IndicatorMeta
+    const reply = async (json: unknown, url: string) => {
+      request(url).json(json)
+      await flush()
+    }
+    const arrive = async () => {
+      if (pending.some((p) => p.url.endsWith('countries.json'))) await reply(points, 'countries.json')
+      await reply({ id: 'pob', years: [2000, 2001, 2002], values }, meta.file)
+      await vi.waitFor(() => expect(m.own()).toContain('overlay-pob'))
+    }
+    let m: ReturnType<typeof fakeMap>
+    const order = () => (m.sources.get('overlay-pob')!.data as GeoJSON.FeatureCollection).features.map((f) => f.properties!.a3)
+
+    beforeEach(() => {
+      meta = { ...bubbles, file: `indicators/pob-${n++}.json` }
+      m = fakeMap()
+      useAppStore.setState({ catalog: { generated: '', indicators: [meta, choropleth] }, indicatorId: null, year: null, hoveredCountry: null, selectedCountry: null })
+      detach = attachOverlays(m.map, el)
+    })
+    afterEach(() => {
+      shownYear.setState({ year: null })
+      useAppStore.setState({ catalog: null, indicatorId: null, year: null, hoveredCountry: null, selectedCountry: null })
+    })
+
+    it('superpuestas siguen el año que se ve, dentro de su rango, con las pequeñas encima; solas, el último', async () => {
+      store().toggleOverlay('pob')
+      await arrive()
+      expect(Object.fromEntries(m.sizes)).toEqual({ AAA: 64 * 0.2, BBB: 64 })
+      expect(order()).toEqual(['BBB', 'AAA', 'CCC'])
+
+      store().setIndicator('vida')
+      store().setYear(1990)
+      // Antes del primer año propio se queda en él.
+      shownYear.setState({ year: 1990 })
+      expect(Object.fromEntries(m.sizes)).toEqual({ AAA: 64, BBB: 32 })
+      expect(order()).toEqual(['AAA', 'BBB', 'CCC'])
+      // A mitad de paso interpola el área; sin dato en uno de los dos años, salta.
+      shownYear.setState({ year: 2000.5 })
+      expect(m.sizes.get('AAA')).toBeCloseTo(64 * Math.sqrt(0.625))
+      expect(m.sizes.has('BBB')).toBe(false)
+      shownYear.setState({ year: 2010 })
+      expect(m.sizes.get('BBB')).toBe(64)
+      expect(order()).toEqual(['BBB', 'AAA', 'CCC'])
+
+      detach()
+      const left = m.sizes.size
+      shownYear.setState({ year: 2000 })
+      expect([m.own(), m.sources.size, m.listeners(), m.sizes.size]).toEqual([[], 0, 0, left])
+    })
+
+    it('las del principal van debajo de las capas activadas antes y las superpuestas, en su orden', async () => {
+      store().toggleOverlay('lineas')
+      store().toggleOverlay('pob')
+      await arrive()
+      expect(m.own()).toEqual(['overlay-lineas-halo', 'overlay-lineas', 'overlay-pob'])
+      // Pasa a ser el principal: se recoloca sin volver a descargar.
+      const requests = pending.length
+      store().setIndicator('pob')
+      expect(m.own()).toEqual(['overlay-pob', 'overlay-lineas-halo', 'overlay-lineas'])
+      expect(pending).toHaveLength(requests)
+      store().setIndicator('vida')
+      expect(m.own()).toEqual(['overlay-lineas-halo', 'overlay-lineas'])
+      expect(m.sources.has('overlay-pob')).toBe(false)
+    })
+
+    it('quitadas antes de llegar no se montan, y un cambio de tema las repone con sus tamaños', async () => {
+      store().toggleOverlay('pob')
+      store().toggleOverlay('pob')
+      if (pending.some((p) => p.url.endsWith('countries.json'))) await reply(points, 'countries.json')
+      await reply({ id: 'pob', years: [2000, 2001, 2002], values }, meta.file)
+      await flush()
+      expect(m.own()).toEqual([])
+
+      store().toggleOverlay('pob')
+      await vi.waitFor(() => expect(m.own()).toEqual(['overlay-pob']))
+      m.restyle()
+      m.sizes.clear()
+      m.fire('styledata')
+      expect(m.own()).toEqual(['overlay-pob'])
+      expect(m.sizes.size).toBe(2)
+    })
+
+    it('si falla la descarga lo apunta y «Reintentar» la repite', async () => {
+      store().setIndicator('pob')
+      request(meta.file).fail()
+      await flush()
+      await vi.waitFor(() => expect(useOverlayStore.getState().failed).toEqual(['pob']))
+      store().retryLoad()
+      await arrive()
+      expect(useOverlayStore.getState().failed).toEqual([])
+    })
+
+    it('señalan y eligen su país, salvo la que no tiene dato, la oculta o con otro elemento en el mismo sitio', async () => {
+      store().toggleOverlay('vivos')
+      request('/a').ok()
+      store().toggleOverlay('pob')
+      await arrive()
+      const at = () => ({ point: { x: 20, y: 10 }, lngLat: { lng: 0, lat: 0, toArray: () => [0, 0] }, preventDefault: vi.fn() })
+      const bubble = (a3: string, lng = 0, state: object = { diameter: 9 }) => ({ layer: { id: 'overlay-pob' }, properties: { a3 }, state, geometry: { type: 'Point', coordinates: [lng, 0] } })
+      m.render([bubble('CCC', 0, {}), bubble('DDD', 170), bubble('AAA')])
+      const over = at()
+      m.fire('mousemove', over)
+      m.fire('click', at())
+      expect(over.preventDefault).toHaveBeenCalled()
+      expect(store()).toMatchObject({ hoveredCountry: 'AAA', selectedCountry: 'AAA' })
+      expect(useOverlayStore.getState()).toMatchObject({ hovered: null, selected: null })
+
+      // El punto manda aunque las burbujas se activaran después.
+      m.render([bubble('BBB'), { layer: { id: 'overlay-vivos' }, properties: {}, geometry: { type: 'Point', coordinates: [0, 0] } }])
+      m.fire('mousemove', at())
+      m.fire('click', at())
+      expect(store()).toMatchObject({ hoveredCountry: null, selectedCountry: 'AAA' })
+      expect(useOverlayStore.getState().selected?.layer).toBe('vivos')
+    })
   })
 })
