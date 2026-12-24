@@ -98,9 +98,19 @@
     "sociedad": "Society"
   },
   "catalog": {
-    "title": "Indicators",
+    "title": "Indicators and layers",
     "loading": "Loading indicators…",
     "error": "The indicator catalogue could not be loaded."
+  },
+  "layers": {
+    "title": "Layers",
+    "active_one": "{{count}} on",
+    "active_other": "{{count}} on",
+    "isMain": "Already the main indicator.",
+    "variant": "Data for {{name}}",
+    "dataFrom": "{{year}} data",
+    "loading": "Loading layers…",
+    "error": "The layers could not be loaded."
   },
   "source": {
     "source": "Source",
@@ -109,7 +119,9 @@
     "license": "Licence",
     "nonCommercial": "Non-commercial use",
     "clear": "Remove indicator",
-    "newTab": "(opens in a new tab)"
+    "newTab": "(opens in a new tab)",
+    "layers": "Layer sources",
+    "usPublicDomain": "Public domain (US)"
   },
   "values": {
     "noData": "No data",
@@ -132,7 +144,9 @@
     "year": "Year",
     "play": "Play",
     "speed": "Speed {{speed}}",
-    "pausedAt": "Paused at {{year}}"
+    "pausedAt": "Paused at {{year}}",
+    "legend": "Legend",
+    "layers": "Layers: {{names}}"
   },
   "table": {
     "open": "View as table",
@@ -141,7 +155,10 @@
     "country": "Country",
     "value": "Value",
     "loading": "Loading the table…",
-    "error": "The table could not be loaded. Close it and open it again."
+    "error": "The table could not be loaded. Close it and open it again.",
+    "view": "Show",
+    "tiles": "This layer has too many items for a table: the map only loads those in the visible area.",
+    "empty": "There are no items right now."
   },
   "country": {
     "loading": "Loading country…",

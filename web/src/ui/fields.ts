@@ -1,0 +1,58 @@
+// Valores de los `fields` de una capa (contrato en pipeline/layers.yaml) para el tooltip, la ficha y la tabla.
+import type { TFunction } from 'i18next'
+import type { Layer, LayerField } from '../state/data'
+import type { Language } from '../state/store'
+
+export type Properties = Record<string, unknown>
+export interface FieldValue {
+  text: string
+  lang?: string
+}
+
+/** Valor en bruto del campo, en el idioma activo si hay una propiedad por idioma; `null` sin valor o si no es de su tipo. */
+export function rawValue({ property, format }: LayerField, properties: Properties, language: Language): string | number | null {
+  const value = properties[typeof property === 'string' ? property : property[language]]
+  if (value == null || value === '') return null
+  if (format === 'text') return String(value)
+  const n = Number(value)
+  return Number.isFinite(n) ? n : null
+}
+
+/** Año entero; los negativos, con la era del idioma: -753 es «753 a. C.». */
+export function yearFormat(language: Language): (year: number) => string {
+  const era = new Intl.DateTimeFormat(language, { year: 'numeric', era: 'short', timeZone: 'UTC' })
+  // El año 0 de `Date` es el 1 antes de nuestra era.
+  return (year) => (year < 0 ? era.format(new Date(0).setUTCFullYear(year + 1)) : String(year))
+}
+
+/** Formato de un campo, para usarlo con muchos elementos sin volver a crear los objetos `Intl`. */
+export function fieldFormatter(field: LayerField, language: Language, t: TFunction): (properties: Properties) => FieldValue | null {
+  const { format, decimals, lang } = field
+  let write: (value: number) => string
+  if (format === 'year') write = yearFormat(language)
+  else if (format === 'datetime') {
+    // Sin `timeZone`: la del navegador, que se dice al final.
+    const date = new Intl.DateTimeFormat(language, {
+      year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+    })
+    write = (v) => (Number.isNaN(new Date(v).getTime()) ? '' : date.format(v))
+  } else {
+    const number = new Intl.NumberFormat(language, { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
+    const unit = field.unit?.[language]
+    write = (v) => (unit ? t('values.withUnit', { value: number.format(v), unit }) : number.format(v))
+  }
+  return (properties) => {
+    const value = rawValue(field, properties, language)
+    const text = typeof value === 'number' ? write(value) : value
+    return text ? { text, ...(lang && { lang }) } : null
+  }
+}
+
+/** Título y filas de un elemento, en el orden de `fields`; las filas sin valor no salen. */
+export function describeFeature(layer: Pick<Layer, 'fields'>, properties: Properties, language: Language, t: TFunction) {
+  const values = layer.fields.map((field) => ({ field, value: fieldFormatter(field, language, t)(properties) }))
+  return {
+    title: values.find(({ field }) => field.title)?.value ?? null,
+    rows: values.flatMap(({ field, value }) => (value && !field.title ? [{ label: field.label[language], value }] : [])),
+  }
+}

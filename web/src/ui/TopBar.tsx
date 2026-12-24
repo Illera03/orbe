@@ -1,8 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../state/store'
+import { useActiveOverlays } from './activeOverlays'
 import { CountrySearch } from './CountrySearch'
 import { lazyChunk, LazyBoundary } from './LoadError'
+import { tableViews } from './table'
 
 const DataTable = lazyChunk(() => import('./DataTable'))
 
@@ -73,6 +75,8 @@ export function TopBar() {
   const setLanguage = useAppStore((s) => s.setLanguage)
   const setProjection = useAppStore((s) => s.setProjection)
   const meta = useAppStore((s) => s.catalog?.indicators.find((i) => i.id === s.indicatorId))
+  const overlays = useActiveOverlays()
+  const views = tableViews(meta, overlays)
   const [tableOpen, setTableOpen] = useState(false)
   const tableButton = useRef<HTMLButtonElement>(null)
   const closeTable = () => {
@@ -84,7 +88,7 @@ export function TopBar() {
     <header className="topbar panel">
       <h1 className="topbar__logo">{t('app.title')}</h1>
       <CountrySearch />
-      {/* Sin indicador no hay tabla: el botón queda desactivado. */}
+      {/* Sin indicador ni capas no hay tabla: el botón queda desactivado. */}
       <button
         ref={tableButton}
         type="button"
@@ -92,7 +96,7 @@ export function TopBar() {
         aria-label={t('table.open')}
         aria-haspopup="dialog"
         title={t('table.open')}
-        disabled={!meta}
+        disabled={!views.length}
         onClick={() => setTableOpen(true)}
       >
         <svg {...icon}>
@@ -100,9 +104,9 @@ export function TopBar() {
           <path {...stroke} d="M4 6h9M17 6h3M4 12h9M17 12h3M4 18h9M17 18h3" />
         </svg>
       </button>
-      {tableOpen && meta && (
+      {tableOpen && views.length > 0 && (
         <LazyBoundary>
-          <DataTable meta={meta} onClose={closeTable} />
+          <DataTable views={views} onClose={closeTable} />
         </LazyBoundary>
       )}
       <Toggle

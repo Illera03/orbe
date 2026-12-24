@@ -1,5 +1,50 @@
+import type { TFunction } from 'i18next'
+import type { IndicatorMeta, LayerField } from '../state/data'
 import type { Language } from '../state/store'
+import type { ActiveOverlay } from './activeOverlays'
 import type { Country } from './countryIndex'
+import { fieldFormatter, rawValue, type FieldValue, type Properties } from './fields'
+
+/** Lo que se puede ver como tabla. */
+export type TableView = { id: string; meta: IndicatorMeta; year?: number } | (ActiveOverlay & { layer: object })
+
+/**
+ * El indicador activo, los superpuestos y las capas con elementos.
+ * shortcut: los flujos no entran porque el mapa aún no los pinta; añadirlos con sus países cuando lo haga.
+ */
+export const tableViews = (main: IndicatorMeta | undefined, overlays: ActiveOverlay[]): TableView[] => [
+  ...(main ? [{ id: main.id, meta: main }] : []),
+  ...overlays.filter((o) => o.layer?.kind !== 'flows'),
+]
+
+export interface FeatureSort {
+  field: LayerField
+  dir: 'asc' | 'desc'
+}
+
+/** Un elemento por fila y un valor por campo; sin `sort`, en el orden de la fuente. Sin valor, siempre al final. */
+export function featureRows(
+  features: readonly { properties: Properties | null }[],
+  fields: readonly LayerField[],
+  language: Language,
+  t: TFunction,
+  sort: FeatureSort | null,
+): (FieldValue | null)[][] {
+  const formats = fields.map((f) => fieldFormatter(f, language, t))
+  const collator = new Intl.Collator(language)
+  const rows = features.map(({ properties }) => ({
+    key: sort && rawValue(sort.field, properties ?? {}, language),
+    cells: formats.map((format) => format(properties ?? {})),
+  }))
+  if (sort) {
+    const sign = sort.dir === 'asc' ? 1 : -1
+    rows.sort((a, b) => {
+      if (a.key === null || b.key === null) return Number(a.key === null) - Number(b.key === null)
+      return sign * (typeof a.key === 'number' && typeof b.key === 'number' ? a.key - b.key : collator.compare(String(a.key), String(b.key)))
+    })
+  }
+  return rows.map((r) => r.cells)
+}
 
 export type SortKey = 'country' | 'value'
 export interface Sort {

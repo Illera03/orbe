@@ -58,7 +58,8 @@ export interface AppState {
   setExtrusion: (extrusion: boolean) => void
   /**
    * Descargas que han fallado (`indicator` del Dock, `values` de tooltip y clasificación, que incluye
-   * `countries.json`, `facts` y `sheetIndicators` de la ficha, `layers` de `layers.json` o `chunk`, un módulo de `lazy()`): si hay alguna, el aviso global
+   * `countries.json`, `facts` y `sheetIndicators` de la ficha, `layers` de `layers.json`,
+   * `overlay:<id>` de un indicador superpuesto o `chunk`, un módulo de `lazy()`): si hay alguna, el aviso global
    * (LoadError) ofrece reintentar. Cada una se quita cuando su descarga vuelve a ir bien.
    */
   loadErrors: LoadErrorKind[]
@@ -69,7 +70,7 @@ export interface AppState {
   retryLoad: () => void
 }
 
-export type LoadErrorKind = 'indicator' | 'values' | 'facts' | 'sheetIndicators' | 'layers' | 'chunk'
+export type LoadErrorKind = 'indicator' | 'values' | 'facts' | 'sheetIndicators' | 'layers' | 'chunk' | `overlay:${string}`
 
 export const THEME_KEY = 'orbe.theme'
 export const LANGUAGE_KEY = 'orbe.language'

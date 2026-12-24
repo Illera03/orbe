@@ -5,19 +5,7 @@ import { expect, test } from './mapa'
 test.use({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' })
 
 const es = JSON.parse(readFileSync(new URL('../../src/i18n/es.json', import.meta.url), 'utf8'))
-const catalogo = JSON.parse(readFileSync(new URL('../../../data/catalog.json', import.meta.url), 'utf8'))
 const paises = JSON.parse(readFileSync(new URL('../../../data/geo/countries.json', import.meta.url), 'utf8'))
-
-/** Población en burbujas, sin depender de cómo esté publicada en el catálogo. */
-const enBurbujas = (page: Page) =>
-  page.route('**/data/catalog.json', (r) =>
-    r.fulfill({
-      json: {
-        ...catalogo,
-        indicators: catalogo.indicators.map((i: { id: string }) => (i.id === 'poblacion' ? { ...i, layer: 'bubbles' } : i)),
-      },
-    }),
-  )
 
 const mapa = (page: Page) => page.locator('#map')
 const centro = async (page: Page) => {
@@ -26,7 +14,6 @@ const centro = async (page: Page) => {
 }
 
 test('como principal, tocar la burbuja en el mar elige su país', async ({ page }) => {
-  await enBurbujas(page)
   const [lon, lat] = paises.find((p: { a3: string }) => p.a3 === 'PHL').point
   const ir = async (indicador: string) => {
     await page.goto(`./?indicador=${indicador}&anio=2000&proyeccion=plano&cam=${lon},${lat},1.5,0,0`)
@@ -42,19 +29,27 @@ test('como principal, tocar la burbuja en el mar elige su país', async ({ page 
   await ir('poblacion')
   await expect(mapa(page)).toHaveAttribute('data-overlays', /^poblacion:[1-9]\d+$/)
   await expect(mapa(page)).toHaveAttribute('data-selected', 'PHL')
+  // Leyenda de tamaños, sin la barra de color.
+  const dock = page.getByRole('region', { name: es.dock.title })
+  await expect(dock).toContainText('500 M')
+  await expect(dock).toContainText(es.values.noData)
+  await expect(dock.locator('.legend__bar')).toHaveCount(0)
 })
 
 test('superpuesta sigue a la coropleta, sobrevive al tema y se retira', async ({ page }) => {
-  await enBurbujas(page)
   await page.goto('./?indicador=esperanza-vida&anio=1990&capas=poblacion&cam=79,22,2,0,0')
   await expect(mapa(page)).toHaveAttribute('data-overlays', /^poblacion:[1-9]\d+$/, { timeout: 30_000 })
   await expect(mapa(page)).toHaveAttribute('data-choropleth', 'esperanza-vida:1990', { timeout: 30_000 })
   await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
+  // El tooltip del país da los dos valores.
+  const { x, y } = await centro(page)
+  await page.mouse.move(x, y)
+  await expect(page.locator('.tooltip')).toContainText('India')
+  await expect(page.locator('.tooltip')).toContainText(/en 1990Población: .* habitantes en 1990/)
 
   await page.getByRole('button', { name: es.topbar.themes.light }).click()
   await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
   await expect(mapa(page)).toHaveAttribute('data-overlays', /^poblacion:[1-9]\d+$/)
-  const { x, y } = await centro(page)
   await page.mouse.click(x, y)
   await expect(mapa(page)).toHaveAttribute('data-selected', 'IND')
 
