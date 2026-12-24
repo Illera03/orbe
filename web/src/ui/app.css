@@ -1067,7 +1067,15 @@ body {
   }
 
   .dock > .legend {
-    flex: 1 0 auto;
+    flex: none;
+  }
+
+  .dock > .year {
+    flex: 2;
+  }
+
+  .legend__bar {
+    min-width: calc(var(--space-12) * 2);
   }
 
   .overlays[data-expanded] {
