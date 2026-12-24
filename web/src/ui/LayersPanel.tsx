@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useOverlayStore } from '../map/overlays'
 import { initLayers, useAppStore } from '../state/store'
 import { useActiveOverlays } from './activeOverlays'
 import { LayerSymbol } from './LayerSymbol'
@@ -11,7 +12,9 @@ import { LayerSymbol } from './LayerSymbol'
 export function LayersPanel() {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const active = useActiveOverlays()
+  const hidden = useOverlayStore((s) => s.failed)
+  // Las que no se ven porque falló su descarga no cuentan como activas.
+  const active = useActiveOverlays().filter((o) => !hidden.includes(o.id))
 
   return (
     <section className="layers">
@@ -54,6 +57,7 @@ export function LayerOptions() {
   const setOverlayVariant = useAppStore((s) => s.setOverlayVariant)
   const loadAttempt = useAppStore((s) => s.loadAttempt)
   const failed = useAppStore((s) => s.loadErrors.includes('layers'))
+  const hidden = useOverlayStore((s) => s.failed)
 
   // Si falla, avisa LoadError; su «Reintentar» sube `loadAttempt` y vuelve a pedirlas.
   useEffect(() => {
@@ -69,6 +73,7 @@ export function LayerOptions() {
           const checked = overlays.includes(id)
           const main = id === indicatorId
           const data = 'kind' in option ? option.data : null
+          const notice = checked && hidden.includes(id)
           return (
             <li key={id}>
               <label className="layers__option">
@@ -76,7 +81,7 @@ export function LayerOptions() {
                   type="checkbox"
                   checked={checked}
                   disabled={main}
-                  aria-describedby={`layer-desc-${id}`}
+                  aria-describedby={`layer-desc-${id}${notice ? ` layer-notice-${id}` : ''}`}
                   onChange={() => toggleOverlay(id)}
                 />
                 <LayerSymbol of={option} />
@@ -85,6 +90,11 @@ export function LayerOptions() {
               <p id={`layer-desc-${id}`} className="catalog__description">
                 {main ? t('layers.isMain') : description[language]}
               </p>
+              {notice && (
+                <p id={`layer-notice-${id}`} className="layers__notice">
+                  {t(data?.type === 'live' ? 'layers.unavailable' : 'values.failed')}
+                </p>
+              )}
               {checked && data?.type === 'live' && (
                 <select
                   className="select layers__variant"

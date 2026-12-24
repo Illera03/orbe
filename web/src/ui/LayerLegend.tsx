@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { bubbleMax } from '../map/bubbles'
+import { useOverlayStore } from '../map/overlays'
 import { loadIndicator, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
-import type { ActiveOverlay } from './activeOverlays'
+import { useActiveOverlays, type ActiveOverlay } from './activeOverlays'
 import { yearFormat } from './fields'
 import { LayerSymbol, Sizes } from './LayerSymbol'
 import { bubbleRefs, layerRefs } from './sizeRefs'
@@ -16,7 +17,10 @@ export function LayerLegend({ overlays }: { overlays: ActiveOverlay[] }) {
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
   const [expanded, setExpanded] = useState(false)
-  const names = new Intl.ListFormat(language, { type: 'unit' }).format(overlays.map((o) => o.name[language]))
+  const failed = useOverlayStore((s) => s.failed)
+  const names = new Intl.ListFormat(language, { type: 'unit' }).format(
+    overlays.map((o) => (failed.includes(o.id) ? t('layers.nameOff', { name: o.name[language] }) : o.name[language])),
+  )
   return (
     <div className="overlays" data-expanded={expanded || undefined}>
       <button
@@ -40,25 +44,51 @@ export function LayerLegend({ overlays }: { overlays: ActiveOverlay[] }) {
   )
 }
 
-function LegendItem({ overlay: { name, variant, year, meta, layer } }: { overlay: ActiveOverlay }) {
+/**
+ * Dice una vez a los lectores de pantalla qué capas en vivo se han ocultado: el texto no cambia con cada reintento. Va
+ * siempre montado y fuera de la leyenda, que en móvil puede estar plegada u oculta; de las demás avisa LoadError.
+ */
+export function LiveLayerStatus() {
+  const { t } = useTranslation()
+  const language = useAppStore((s) => s.language)
+  const failed = useOverlayStore((s) => s.failed)
+  const names = useActiveOverlays().flatMap((o) => (o.variant && failed.includes(o.id) ? [o.name[language]] : []))
+  return (
+    <p className="visually-hidden" role="status">
+      {names.length > 0 && t('layers.announce', { names: new Intl.ListFormat(language).format(names) })}
+    </p>
+  )
+}
+
+function LegendItem({ overlay: { id, name, variant, year, meta, layer } }: { overlay: ActiveOverlay }) {
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
   const mainYear = useAppStore((s) => s.year)
+  const failed = useOverlayStore((s) => s.failed.includes(id))
+  const live = useOverlayStore((s) => s.live)
   const size = layer?.style.size?.property
   // Las burbujas solo dicen su año si no es el del deslizador.
   const shownYear = year !== undefined && (layer || year !== mainYear) ? t('layers.dataFrom', { year: yearFormat(language)(year) }) : null
-  const detail = [variant?.name[language], shownYear].filter(Boolean).join(' · ')
+  const updated = live?.[id]?.updated
+  const time = updated && new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit' }).format(updated)
+  const freshness = variant && live && (time ? t('layers.updated', { time }) : t('values.pending'))
+  const detail = [variant?.name[language], shownYear, freshness].filter(Boolean).join(' · ')
   return (
     <li className="overlays__item">
       <LayerSymbol of={layer ?? meta} />
       <span className="overlays__name">
         {name[language]}
-        {detail && <span className="overlays__detail"> {detail}</span>}
+        {failed ? (
+          <span className="overlays__notice">{t(variant ? 'layers.unavailable' : 'values.failed')}</span>
+        ) : (
+          detail && <span className="overlays__detail"> {detail}</span>
+        )}
       </span>
       {meta ? (
         <BubbleSizes meta={meta} />
       ) : (
-        size && (
+        size &&
+        !failed && (
           <span className="overlays__sizes">
             <span className="overlays__detail">{layer.fields.find((f) => f.property === size)?.label[language]}</span>
             <Sizes of={layer} refs={layerRefs(layer, language)} />

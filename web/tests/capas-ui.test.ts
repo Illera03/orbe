@@ -7,13 +7,14 @@ import { bubbleDiameter } from '../src/map/bubbles'
 import es from '../src/i18n/es.json'
 import en from '../src/i18n/en.json'
 import type { IndicatorMeta, Layer, LayerField } from '../src/state/data'
+import { useOverlayStore } from '../src/map/overlays'
 import { useAppStore, type AppState } from '../src/state/store'
 import { layerColor } from '../src/theme/tokens'
 import { activeOverlays } from '../src/ui/activeOverlays'
 import { FeatureCard } from '../src/ui/FeatureCard'
 import { describeFeature, fieldFormatter, yearFormat } from '../src/ui/fields'
-import { LayerLegend } from '../src/ui/LayerLegend'
-import { LayerOptions } from '../src/ui/LayersPanel'
+import { LayerLegend, LiveLayerStatus } from '../src/ui/LayerLegend'
+import { LayerOptions, LayersPanel } from '../src/ui/LayersPanel'
 import { bubbleRefs, layerRefs } from '../src/ui/sizeRefs'
 import { SourceCard } from '../src/ui/SourceCard'
 import { featureRows, tableViews } from '../src/ui/table'
@@ -202,6 +203,29 @@ describe('contrato: una capa nueva sale en la interfaz solo con sus datos', () =
   it('leyenda: las burbujas dicen su año solo si no es el del deslizador', () => {
     expect(legend({ overlays: ['gente'] })).not.toContain('datos de')
     expect(legend({ overlays: ['gente'], year: 1950 })).toContain('datos de 1960')
+  })
+
+  it('en vivo: hora de los datos y, si no se ve, el aviso en su lugar en leyenda, panel y lector de pantalla', () => {
+    const map = useOverlayStore.getInitialState()
+    const active = { overlays: ['vivos', 'faros'] }
+    try {
+      Object.assign(map, { live: {} })
+      expect(legend(active)).toContain(es.values.pending)
+      Object.assign(map, { live: { vivos: { features: [], updated: Date.UTC(2026, 11, 24, 9, 5) } } })
+      expect(legend(active)).toContain('actualizado a las 10:05')
+      expect(html(LiveLayerStatus, {}, active)).toMatch(/role="status"><\/p>/)
+
+      Object.assign(map, { live: {}, failed: ['vivos', 'faros'] })
+      const legendHtml = legend(active)
+      for (const s of ['Vivos (no disponible)', es.layers.unavailable, es.values.failed]) expect(legendHtml).toContain(s)
+      for (const s of ['≤ 10', 'actualizado', es.values.pending]) expect(legendHtml).not.toContain(s)
+      expect(html(LayerOptions, {}, active)).toContain(`<p id="layer-notice-vivos" class="layers__notice">${es.layers.unavailable}`)
+      expect(html(LayersPanel, {}, active)).not.toContain('activa')
+      // De las que no son en vivo ya avisa LoadError.
+      expect(html(LiveLayerStatus, {}, active)).toContain('no responde: Vivos.')
+    } finally {
+      Object.assign(map, { live: null, failed: [] })
+    }
   })
 
   it('fuentes: enlace, licencia legible y atribución, con y sin indicador', () => {

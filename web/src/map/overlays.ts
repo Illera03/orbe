@@ -29,22 +29,25 @@ export interface OverlayFeature {
 
 interface OverlayState {
   hovered: OverlayFeature | null
-  /** Se quita al pulsar fuera, al retirar su capa o con `useOverlayStore.setState({ selected: null })`. */
+  /**
+   * Se quita al pulsar fuera, al retirar u ocultarse su capa o con `useOverlayStore.setState({ selected: null })`. Un
+   * refresco no lo toca aunque el elemento ya no venga: sus datos llevan su propia fecha y no se cierra lo que se lee.
+   */
   selected: OverlayFeature | null
-  /** Burbujas y capas `geojson` y `live` activas cuya última descarga falló; las de PMTiles las reintenta MapLibre por tesela. */
+  /** Burbujas y capas `geojson` y `live` activas que no se ven porque falló su descarga; las de PMTiles las reintenta MapLibre por tesela. */
   failed: string[]
+  /** Lo que se ve de cada capa `live` y cuándo llegó (`Date.now()`); `null` sin mapa que las descargue (sin WebGL). */
+  live: Record<string, { features: GeoJSON.Feature[]; updated: number } | undefined> | null
 }
 
-const EMPTY: OverlayState = { hovered: null, selected: null, failed: [] }
+const EMPTY: OverlayState = { hovered: null, selected: null, failed: [], live: null }
 export const useOverlayStore = create<OverlayState>()(() => EMPTY)
 
-let reload: ((id: string) => Promise<void>) | null = null
-
 /**
- * Vuelve a descargar unas burbujas o una capa `geojson` o `live` activas, sin quitar del mapa lo que haya. Nunca rechaza: si falla, el
- * id queda en `failed` y se conservan los datos anteriores.
+ * Descargas de las capas `live`, en ms. Tras un fallo, un reintento rápido; si también falla, la espera se dobla desde
+ * `backoff` hasta el refresco normal de la capa. `timeout` cubre la respuesta entera, también con una conexión lenta.
  */
-export const reloadOverlay = (id: string): Promise<void> => reload?.(id) ?? Promise.resolve()
+export const LIVE = { timeout: 20_000, quickRetry: 3_000, backoff: 15_000 }
 
 const PREFIX = 'overlay-'
 /** Clave de feature-state con el diámetro de la burbuja de cada país. */
@@ -188,12 +191,17 @@ function onVisibleSide(map: MaplibreMap, coordinates: GeoJSON.Position): boolean
   return front.distanceTo(new LngLat(lng, lat)) < 111_000
 }
 
-async function fetchGeojson(url: string, signal: AbortSignal): Promise<GeoJSON.FeatureCollection> {
-  const r = await fetch(url, { signal })
-  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`)
-  const data = (await r.json()) as GeoJSON.FeatureCollection
-  if (!Array.isArray(data?.features)) throw new Error(`${url}: no es una FeatureCollection`)
-  return data
+async function fetchLive(url: string, request: AbortController): Promise<GeoJSON.FeatureCollection> {
+  const timeout = setTimeout(() => request.abort(), LIVE.timeout)
+  try {
+    const r = await fetch(url, { signal: request.signal })
+    if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`)
+    const data = (await r.json()) as GeoJSON.FeatureCollection
+    if (!Array.isArray(data?.features)) throw new Error(`${url}: no es una FeatureCollection`)
+    return data
+  } finally {
+    clearTimeout(timeout)
+  }
 }
 
 interface Entry {
@@ -201,6 +209,10 @@ interface Entry {
   /** Dirección de la variante efectiva; solo en las `live`. */
   url?: string
   request?: AbortController
+  /** En las `live`: cuándo toca la próxima descarga (falta mientras hay una en curso), su temporizador y los fallos seguidos. */
+  due?: number
+  timer?: ReturnType<typeof setTimeout>
+  failures?: number
   /** Falta hasta que llega la descarga; las de PMTiles no la necesitan. */
   data?: GeoJSON.FeatureCollection
   /** Lo mismo que `data`, en las burbujas; `drawn` es lo que hay ahora en el mapa. */
@@ -310,46 +322,90 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
     }
   }
 
-  const setFailed = (id: string, failed: boolean) =>
+  /** Las `live` vuelven solas y las burbujas ya las cuenta la leyenda: el aviso con «Reintentar» (D73) es de las `geojson`. */
+  const setFailed = ({ layer }: Entry, failed: boolean) => {
+    const { id } = layer
     useOverlayStore.setState((s) => {
       if (s.failed.includes(id) === failed) return s
       return { failed: failed ? [...s.failed, id] : s.failed.filter((f) => f !== id) }
     })
+    if (isBubbles(layer) || layer.data.type !== 'geojson') return
+    const { reportLoadError, resolveLoadError } = useAppStore.getState()
+    ;(failed ? reportLoadError : resolveLoadError)(`overlay:${id}`)
+  }
+
+  const setLive = ({ layer: { id } }: Entry, shown?: { features: GeoJSON.Feature[]; updated: number }) =>
+    useOverlayStore.setState((s) => ({ live: { ...s.live, [id]: shown } }))
+
+  /** Pone el único temporizador de una capa `live` para su `due`; con la pestaña oculta, espera a que vuelva. */
+  const schedule = (entry: Entry) => {
+    clearTimeout(entry.timer)
+    if (entry.due === undefined || document.hidden) return
+    entry.timer = setTimeout(() => void load(entry), Math.max(0, entry.due - Date.now()))
+  }
+
+  const loadLive = async (entry: Entry, url: string, refresh: number) => {
+    clearTimeout(entry.timer)
+    entry.due = undefined
+    const request = (entry.request = new AbortController())
+    // Mientras llegaba se quitó la capa, cambió la variante o se pidió otra vez.
+    const stale = () => entry.request !== request
+    let wait = refresh
+    try {
+      const next = await fetchLive(url, request)
+      if (stale()) return
+      entry.data = next
+      entry.failures = 0
+      setFailed(entry, false)
+      setLive(entry, { features: next.features, updated: Date.now() })
+      if (ready() && isMounted(entry)) map.getSource<GeoJSONSource>(sourceId(entry))?.setData(next)
+      else sync()
+    } catch (error) {
+      if (stale()) return
+      console.error(error)
+      const failures = (entry.failures = (entry.failures ?? 0) + 1)
+      wait = Math.min(refresh, failures === 1 ? LIVE.quickRetry : LIVE.backoff * 2 ** (failures - 2))
+      // Lo que ya se ve aguanta un corte breve; después se oculta para no pasar por reciente.
+      if (!entry.data || failures > 1) {
+        entry.data = undefined
+        unmount(entry)
+        setFailed(entry, true)
+      }
+    }
+    entry.due = Date.now() + wait
+    schedule(entry)
+  }
 
   const load = async (entry: Entry) => {
     const { layer } = entry
-    const { id } = layer
-    if (!isBubbles(layer) && layer.data.type === 'pmtiles') return
+    const data = isBubbles(layer) ? null : layer.data
+    if (data?.type === 'pmtiles') return
     entry.request?.abort()
+    if (data?.type === 'live') return loadLive(entry, entry.url!, data.refreshSeconds * 1000)
     const { signal } = (entry.request = new AbortController())
     try {
       if (isBubbles(layer)) {
         const bubbles = await loadBubbles(layer)
         if (signal.aborted) return
         entry.bubbles = bubbles
-        setFailed(id, false)
-        sync()
-        return
+      } else if (data) {
+        const next = await loadData<GeoJSON.FeatureCollection>(data.file)
+        if (signal.aborted) return
+        entry.data = next
       }
-      const { data } = layer
-      const next = await (data.type === 'live' ? fetchGeojson(entry.url!, signal) : loadData<GeoJSON.FeatureCollection>(data.file))
-      // Mientras llegaba se quitó la capa, cambió la variante o se pidió otra vez.
-      if (signal.aborted) return
-      entry.data = next
-      setFailed(id, false)
-      if (ready() && isMounted(entry)) map.getSource<GeoJSONSource>(sourceId(entry))?.setData(next)
-      else sync()
+      setFailed(entry, false)
+      sync()
     } catch (error) {
       if (signal.aborted) return
       console.error(error)
-      setFailed(id, true)
+      setFailed(entry, true)
     }
   }
 
-  const remove = (entry: Entry) => {
-    entry.request?.abort()
+  /** Quita del mapa lo que haya de la capa, y con ello su elemento señalado o elegido. */
+  const unmount = (entry: Entry) => {
     const { id } = entry.layer
-    setFailed(id, false)
+    if (entry.url) setLive(entry)
     const { hovered, selected } = useOverlayStore.getState()
     if (hovered?.layer === id) hover(null)
     if (selected?.layer === id) useOverlayStore.setState({ selected: null })
@@ -358,6 +414,14 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
     for (const l of layerIds(entry)) if (map.getLayer(l)) map.removeLayer(l)
     if (map.getSource(source)) map.removeSource(source)
     if (map.hasImage(source)) map.removeImage(source)
+  }
+
+  const remove = (entry: Entry) => {
+    entry.request?.abort()
+    entry.request = undefined
+    clearTimeout(entry.timer)
+    setFailed(entry, false)
+    unmount(entry)
   }
 
   const update = () => {
@@ -451,20 +515,31 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
     )
       update()
     if (s.year !== prev.year) entries.forEach(draw)
-    // «Reintentar» (`loadAttempt`) vuelve a pedir las burbujas que fallaron.
-    if (s.loadAttempt !== prev.loadAttempt)
-      for (const entry of entries) if (isBubbles(entry.layer) && !entry.bubbles) void load(entry)
+    // «Reintentar» (`loadAttempt`) vuelve a pedir lo que falló.
+    if (s.loadAttempt !== prev.loadAttempt) {
+      const { failed } = useOverlayStore.getState()
+      for (const entry of entries) if (failed.includes(entry.layer.id)) void load(entry)
+    }
   })
   const unsubscribeYear = shownYear.subscribe(() => entries.forEach(draw))
-  const reloadActive = async (id: string) => {
-    const entry = entries.find((e) => e.layer.id === id)
-    if (entry) await load(entry)
+  // Oculta, para los temporizadores; a la vista, los repone: lo que ya tocaba se pide en el acto.
+  const onVisibility = () => entries.forEach(schedule)
+  const onOnline = () => {
+    for (const entry of entries) {
+      if (!entry.failures) continue
+      entry.due = Date.now()
+      schedule(entry)
+    }
   }
-  reload = reloadActive
+  document.addEventListener('visibilitychange', onVisibility)
+  addEventListener('online', onOnline)
+  useOverlayStore.setState({ live: {} })
   update()
   return () => {
     unsubscribe()
     unsubscribeYear()
+    document.removeEventListener('visibilitychange', onVisibility)
+    removeEventListener('online', onOnline)
     map.off('styledata', onStyle)
     map.off('mousemove', onMove)
     map.off('mouseout', onOut)
@@ -472,7 +547,6 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
     map.off('idle', onIdle)
     entries.forEach(remove)
     entries = []
-    if (reload === reloadActive) reload = null
     canvas.classList.remove('map__canvas--hit')
     delete el.dataset.overlays
     useOverlayStore.setState(EMPTY)

@@ -431,6 +431,11 @@ body {
   accent-color: var(--color-accent);
 }
 
+.layers__notice {
+  margin: 0 var(--space-2) var(--space-1);
+  font-size: var(--font-size-xs);
+}
+
 .layers__variant {
   display: block;
   width: calc(100% - var(--space-2));
@@ -822,6 +827,10 @@ body {
 
 .overlays__detail {
   color: var(--color-text-muted);
+}
+
+.overlays__notice {
+  display: block;
 }
 
 .overlays__sizes {
