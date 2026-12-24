@@ -9,7 +9,7 @@ type Loaded = { id: string; data: IndicatorData; lib: typeof import('../map/colo
 /**
  * Datos del indicador activo, o de uno superpuesto (`overlay`), para el tooltip y la clasificación: valores del año activo por alfa-3 y países con
  * su nombre en el idioma activo. Todo sale de la caché de `loadData` y del mismo trozo que ya pide la coropleta.
- * El fallo de uno superpuesto lo cuenta la leyenda (LayerLegend).
+ * El fallo de uno superpuesto lo cuenta el mapa (overlays.ts).
  */
 export function useIndicatorValues(overlay?: ActiveOverlay) {
   const language = useAppStore((s) => s.language)

@@ -236,8 +236,14 @@ function activeEntries(): Entry[] {
   })
 }
 
-/** Año de unas burbujas: el que se ve en el mapa (el del store hasta que se pinta) o, sin indicador principal, su último. */
-const bubbleYear = (meta: IndicatorMeta) => shownYear.getState().year ?? useAppStore.getState().year ?? meta.latestYear
+/**
+ * Año de unas burbujas: el que se ve en el mapa (el del store hasta que se pinta) o, sin indicador principal, su último.
+ * Fuera de los suyos se queda en el del extremo, para no redibujar lo mismo.
+ */
+function bubbleYear({ years, latestYear }: IndicatorMeta): number {
+  const year = shownYear.getState().year ?? useAppStore.getState().year ?? latestYear
+  return Math.min(Math.max(year, years[0]), years[1])
+}
 
 /**
  * Conecta las capas superpuestas al store: descarga, monta y retira las de `overlays`, y las repone si un cambio de tema
@@ -322,14 +328,14 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
     }
   }
 
-  /** Las `live` vuelven solas y las burbujas ya las cuenta la leyenda: el aviso con «Reintentar» (D73) es de las `geojson`. */
+  /** Las `live` vuelven solas; el resto saca el aviso con «Reintentar» (D73). */
   const setFailed = ({ layer }: Entry, failed: boolean) => {
     const { id } = layer
     useOverlayStore.setState((s) => {
       if (s.failed.includes(id) === failed) return s
       return { failed: failed ? [...s.failed, id] : s.failed.filter((f) => f !== id) }
     })
-    if (isBubbles(layer) || layer.data.type !== 'geojson') return
+    if (!isBubbles(layer) && layer.data.type === 'live') return
     const { reportLoadError, resolveLoadError } = useAppStore.getState()
     ;(failed ? reportLoadError : resolveLoadError)(`overlay:${id}`)
   }

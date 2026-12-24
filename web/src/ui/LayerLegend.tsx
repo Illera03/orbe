@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { bubbleMax } from '../map/bubbles'
 import { useOverlayStore } from '../map/overlays'
@@ -60,6 +60,13 @@ export function LiveLayerStatus() {
   )
 }
 
+const dayNow = () => new Date().toDateString()
+/** Al volver a la pestaña puede ser otro día. */
+const onVisible = (change: () => void) => {
+  document.addEventListener('visibilitychange', change)
+  return () => document.removeEventListener('visibilitychange', change)
+}
+
 function LegendItem({ overlay: { id, name, variant, year, meta, layer } }: { overlay: ActiveOverlay }) {
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
@@ -70,7 +77,15 @@ function LegendItem({ overlay: { id, name, variant, year, meta, layer } }: { ove
   // Las burbujas solo dicen su año si no es el del deslizador.
   const shownYear = year !== undefined && (layer || year !== mainYear) ? t('layers.dataFrom', { year: yearFormat(language)(year) }) : null
   const updated = live?.[id]?.updated
-  const time = updated && new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit' }).format(updated)
+  const today = useSyncExternalStore(onVisible, dayNow, dayNow)
+  const time =
+    updated &&
+    new Intl.DateTimeFormat(language, {
+      hour: 'numeric',
+      minute: '2-digit',
+      // Tras horas con la pestaña oculta pueden ser de otro día hasta que llegan los nuevos.
+      ...(new Date(updated).toDateString() !== today && { day: 'numeric', month: 'short' }),
+    }).format(updated)
   const freshness = variant && live && (time ? t('layers.updated', { time }) : t('values.pending'))
   const detail = [variant?.name[language], shownYear, freshness].filter(Boolean).join(' · ')
   return (
@@ -84,11 +99,10 @@ function LegendItem({ overlay: { id, name, variant, year, meta, layer } }: { ove
           detail && <span className="overlays__detail"> {detail}</span>
         )}
       </span>
-      {meta ? (
+      {failed ? null : meta ? (
         <BubbleSizes meta={meta} />
       ) : (
-        size &&
-        !failed && (
+        size && (
           <span className="overlays__sizes">
             <span className="overlays__detail">{layer.fields.find((f) => f.property === size)?.label[language]}</span>
             <Sizes of={layer} refs={layerRefs(layer, language)} />
@@ -101,24 +115,19 @@ function LegendItem({ overlay: { id, name, variant, year, meta, layer } }: { ove
 
 function BubbleSizes({ meta }: { meta: IndicatorMeta }) {
   const language = useAppStore((s) => s.language)
-  const loadAttempt = useAppStore((s) => s.loadAttempt)
-  const reportLoadError = useAppStore((s) => s.reportLoadError)
-  const resolveLoadError = useAppStore((s) => s.resolveLoadError)
   const [max, setMax] = useState(0)
 
-  // Los mismos datos que el mapa, de la caché. Su fallo lo cuenta el aviso global hasta que cargan o se quita la capa.
+  // Los mismos datos que el mapa, de la caché. De su fallo avisa el mapa (overlays.ts), y entonces esto se desmonta.
   useEffect(() => {
-    const kind = `overlay:${meta.id}` as const
     let live = true
     loadIndicator(meta).then(
       (data) => live && setMax(bubbleMax(data)),
-      () => live && reportLoadError(kind),
+      () => {},
     )
     return () => {
       live = false
-      resolveLoadError(kind)
     }
-  }, [meta, loadAttempt, reportLoadError, resolveLoadError])
+  }, [meta])
 
   return (
     <span className="overlays__sizes">

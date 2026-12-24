@@ -57,7 +57,7 @@ test('fuente que cae después de cargar: se oculta, la tabla lo dice y todo vuel
   const estado = await simular(page, false)
   await page.goto(`./?indicador=esperanza-vida&capas=${viva.id}&cam=0,20,1.5,0,0`)
   await expect(mapa(page)).toHaveAttribute('data-overlays', `${viva.id}:1`, LENTO)
-  await expect(leyenda(page)).toContainText(/actualizado a las \d/)
+  await expect(leyenda(page)).toContainText(/actualizado: \d/)
 
   estado.caida = true
   await expect(leyenda(page)).toContainText(es.layers.unavailable, LENTO)

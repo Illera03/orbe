@@ -70,7 +70,8 @@ export function Tooltip() {
     )
   }
   const country = hovered ? (main.countries ?? countries)?.find((c) => c.a3 === hovered) : undefined
-  if (!country || (main.meta && !main.values)) return null
+  // Si el principal no ha cargado, su línea falta (`Value`) y los superpuestos siguen.
+  if (!country || (main.meta && !main.values && !indicators.length)) return null
 
   return (
     <div ref={box} className="tooltip panel" aria-hidden="true">

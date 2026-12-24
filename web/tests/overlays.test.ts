@@ -421,6 +421,19 @@ describe('attachOverlays', () => {
       expect(pending.map((p) => p.url.at(-1))).toEqual(['a', 'a', 'b', 'b'])
     })
 
+    it('una descarga cortada al quitarla o cambiar de variante no cuenta como fallo', async () => {
+      const first = pending.at(-1)!
+      store().setOverlayVariant('vivos', 'b')
+      const second = pending.at(-1)!
+      first.abort()
+      await wait(0)
+      expect([failed(), vi.getTimerCount()]).toEqual([[], 1])
+      store().toggleOverlay('vivos')
+      second.abort()
+      await wait(0)
+      expect([failed(), vi.getTimerCount()]).toEqual([[], 0])
+    })
+
     it('un corte breve no la oculta; uno largo sí, y vuelve sola con esperas crecientes', async () => {
       await answer('uno')
       await wait(REFRESH)
@@ -630,14 +643,27 @@ describe('attachOverlays', () => {
       expect(m.sizes.size).toBe(2)
     })
 
-    it('si falla la descarga lo apunta y «Reintentar» la repite', async () => {
-      store().setIndicator('pob')
+    it.each(['principal', 'superpuestas'])('%s: si falla la descarga avisa y «Reintentar» la repite', async (as) => {
+      if (as === 'principal') store().setIndicator('pob')
+      else store().toggleOverlay('pob')
       request(meta.file).fail()
-      await flush()
       await vi.waitFor(() => expect(useOverlayStore.getState().failed).toEqual(['pob']))
+      expect(store().loadErrors).toEqual(['overlay:pob'])
       store().retryLoad()
       await arrive()
-      expect(useOverlayStore.getState().failed).toEqual([])
+      expect([useOverlayStore.getState().failed, store().loadErrors]).toEqual([[], []])
+    })
+
+    it('fuera de sus años no se vuelven a dibujar', async () => {
+      store().toggleOverlay('pob')
+      await arrive()
+      shownYear.setState({ year: 1999 })
+      const redrawn = vi.spyOn(m.sources.get('overlay-pob')!, 'setData')
+      const resized = vi.spyOn(m.map, 'setFeatureState')
+      for (const year of [1998, 1990.5, 1980, 2000]) shownYear.setState({ year })
+      expect([redrawn.mock.calls.length, resized.mock.calls.length]).toEqual([0, 0])
+      shownYear.setState({ year: 2001 })
+      expect(redrawn).toHaveBeenCalledOnce()
     })
 
     it('señalan y eligen su país, salvo la que no tiene dato, la oculta o con otro elemento en el mismo sitio', async () => {

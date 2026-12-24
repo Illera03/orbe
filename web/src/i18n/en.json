@@ -111,7 +111,7 @@
     "dataFrom": "{{year}} data",
     "loading": "Loading layers…",
     "error": "The layers could not be loaded.",
-    "updated": "updated at {{time}}",
+    "updated": "updated: {{time}}",
     "unavailable": "The source is not responding. The layer will come back on its own.",
     "nameOff": "{{name}} (unavailable)",
     "announce": "Layers hidden because their source is not responding: {{names}}. They will come back on their own."

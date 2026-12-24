@@ -2,7 +2,7 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bubbleDiameter } from '../src/map/bubbles'
 import es from '../src/i18n/es.json'
 import en from '../src/i18n/en.json'
@@ -212,7 +212,10 @@ describe('contrato: una capa nueva sale en la interfaz solo con sus datos', () =
       Object.assign(map, { live: {} })
       expect(legend(active)).toContain(es.values.pending)
       Object.assign(map, { live: { vivos: { features: [], updated: Date.UTC(2026, 11, 24, 9, 5) } } })
-      expect(legend(active)).toContain('actualizado a las 10:05')
+      vi.useFakeTimers({ now: Date.UTC(2026, 11, 24, 20) })
+      expect(legend(active)).toContain('actualizado: 10:05')
+      vi.setSystemTime(Date.UTC(2026, 11, 25, 8))
+      expect(legend(active)).toMatch(/actualizado: 24 dic,? 10:05/)
       expect(html(LiveLayerStatus, {}, active)).toMatch(/role="status"><\/p>/)
 
       Object.assign(map, { live: {}, failed: ['vivos', 'faros'] })
@@ -224,6 +227,7 @@ describe('contrato: una capa nueva sale en la interfaz solo con sus datos', () =
       // De las que no son en vivo ya avisa LoadError.
       expect(html(LiveLayerStatus, {}, active)).toContain('no responde: Vivos.')
     } finally {
+      vi.useRealTimers()
       Object.assign(map, { live: null, failed: [] })
     }
   })
