@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { bubbleMax } from '../map/bubbles'
 import { useOverlayStore } from '../map/overlays'
@@ -17,13 +17,22 @@ export function LayerLegend({ overlays }: { overlays: ActiveOverlay[] }) {
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
   const [expanded, setExpanded] = useState(false)
+  const toggle = useRef<HTMLButtonElement>(null)
   const failed = useOverlayStore((s) => s.failed)
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape' || !expanded) return
+    e.preventDefault() // un Esc cierra una sola cosa (la ficha escucha en document)
+    setExpanded(false)
+    toggle.current?.focus()
+  }
   const names = new Intl.ListFormat(language, { type: 'unit' }).format(
     overlays.map((o) => (failed.includes(o.id) ? t('layers.nameOff', { name: o.name[language] }) : o.name[language])),
   )
   return (
-    <div className="overlays" data-expanded={expanded || undefined}>
+    <div className="overlays" data-expanded={expanded || undefined} onKeyDown={onKeyDown}>
       <button
+        ref={toggle}
+        id="overlays-toggle"
         type="button"
         className="overlays__toggle"
         aria-expanded={expanded}
@@ -35,7 +44,8 @@ export function LayerLegend({ overlays }: { overlays: ActiveOverlay[] }) {
           <path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      <ul id="overlays-list" className="overlays__list">
+      {/* Desplegada puede tener que desplazarse: Safari solo lo permite con teclado si admite el foco. */}
+      <ul id="overlays-list" className="overlays__list" aria-labelledby="overlays-toggle" tabIndex={expanded ? 0 : undefined}>
         {overlays.map((o) => (
           <LegendItem key={o.id} overlay={o} />
         ))}

@@ -472,6 +472,7 @@ body {
 .layers__toggle:focus-visible,
 .layers__option input:focus-visible,
 .overlays__toggle:focus-visible,
+.overlays__list:focus-visible,
 .feature a:focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: var(--focus-offset);
@@ -1089,6 +1090,11 @@ body {
 
   .overlays[data-expanded] {
     flex-basis: 100%;
+  }
+
+  /* Asoma la segunda capa: se ve que hay más y queda mapa. */
+  .overlays__list {
+    max-height: 20vh;
   }
 }
 

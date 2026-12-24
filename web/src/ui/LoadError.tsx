@@ -2,9 +2,9 @@ import { Component, lazy, Suspense, type ComponentType, type ReactNode } from 'r
 import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../state/store'
 
-/** Donde dejar el foco cuando desaparece lo que lo tenía: la ficha si está abierta y, si no, el mapa. */
+/** Donde dejar el foco cuando desaparece lo que lo tenía: la ficha (de país o de un elemento) si está abierta y, si no, el mapa. */
 export function focusFallback(): void {
-  const target = document.getElementById('country-title') ?? document.querySelector<HTMLElement>('#map canvas')
+  const target = document.querySelector<HTMLElement>('#country-title, #feature-title') ?? document.querySelector<HTMLElement>('#map canvas')
   target?.focus({ preventScroll: true })
 }
 

@@ -79,6 +79,8 @@ export function TopBar() {
   const views = tableViews(meta, overlays)
   const [tableOpen, setTableOpen] = useState(false)
   const tableButton = useRef<HTMLButtonElement>(null)
+  // «Atrás» puede dejar la tabla sin nada que enseñar: se cierra, o se abriría sola con el siguiente indicador.
+  if (tableOpen && !views.length) setTableOpen(false)
   const closeTable = () => {
     setTableOpen(false)
     tableButton.current?.focus()
@@ -104,7 +106,7 @@ export function TopBar() {
           <path {...stroke} d="M4 6h9M17 6h3M4 12h9M17 12h3M4 18h9M17 18h3" />
         </svg>
       </button>
-      {tableOpen && views.length > 0 && (
+      {tableOpen && (
         <LazyBoundary>
           <DataTable views={views} onClose={closeTable} />
         </LazyBoundary>

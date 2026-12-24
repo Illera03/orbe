@@ -23,6 +23,20 @@ test.describe('tabla en escritorio', () => {
     await expect(page.getByRole('button', { name: es.table.open })).toBeDisabled()
   })
 
+  test('si «atrás» la deja sin indicador, se cierra y no vuelve sola con el siguiente', async ({ page }) => {
+    await page.goto('./')
+    const opcion = page.getByRole('region', { name: es.catalog.title }).getByRole('button', { name: vida.name.es })
+    await opcion.click()
+    await page.getByRole('button', { name: es.table.open }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await page.goBack()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(page.locator('#map canvas')).toBeFocused()
+    await opcion.click()
+    await expect(page.getByRole('button', { name: es.table.open })).toBeEnabled()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+
   test('se abre con teclado, ordena por país con aria-sort y se cierra con Escape', async ({ page, browserName }) => {
     // WebKit en macOS solo lleva el Tab a los botones con Alt (acceso total por teclado desactivado).
     const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'

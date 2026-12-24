@@ -7,6 +7,7 @@ import { loadData, loadIndicator, type IndicatorData, type IndicatorMeta } from 
 import { useAppStore } from '../state/store'
 import { loadCountries, type Country } from './countryIndex'
 import { yearFormat, type FieldValue } from './fields'
+import { focusFallback } from './LoadError'
 import { featureRows, tableRows, valueFormat, type FeatureSort, type Sort, type SortKey, type TableView } from './table'
 
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const
@@ -27,6 +28,12 @@ export default function DataTable({ views, onClose }: { views: TableView[]; onCl
   useEffect(() => {
     const d = dialog.current
     if (d && !d.open) d.showModal()
+    // Si se quita sin que el usuario la cierre, el botón que la abrió está desactivado y no puede recibir el foco.
+    return () => {
+      requestAnimationFrame(() => {
+        if (!document.activeElement || document.activeElement === document.body) focusFallback()
+      })
+    }
   }, [])
 
   return (
