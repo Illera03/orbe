@@ -55,8 +55,8 @@ export default function DataTable({ views, onClose }: { views: TableView[]; onCl
 interface Column {
   key: string
   label: string
+  /** A la derecha y sin partir. */
   numeric?: boolean
-  nowrap?: boolean
   sort?: 'asc' | 'desc'
   onSort: () => void
 }
@@ -65,8 +65,8 @@ type Cells = { key: string; cells: (FieldValue | null)[] }[]
 /** Tabla ordenable; la primera celda de cada fila es su encabezado. */
 function Grid({ caption, columns, rows, children }: { caption: string; columns: Column[]; rows: Cells; children?: ReactNode }) {
   const { t } = useTranslation()
-  const className = ({ numeric, nowrap }: Column, value: FieldValue | null) =>
-    [numeric && 'table__numeric', nowrap && 'table__nowrap', !value && 'table__nodata'].filter(Boolean).join(' ') || undefined
+  const className = ({ numeric }: Column, value: FieldValue | null) =>
+    [numeric && 'table__numeric', !value && 'table__nodata'].filter(Boolean).join(' ') || undefined
   return (
     <>
       <table className="table__grid">
@@ -148,7 +148,6 @@ function IndicatorTable({ meta, year: fixedYear }: { meta: IndicatorMeta; year?:
     key,
     label: t(`table.${key}`),
     numeric: key === 'value',
-    nowrap: true,
     sort: sort.key === key ? sort.dir : undefined,
     onSort: () =>
       setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'value' ? meta.order : 'asc' })),
@@ -219,7 +218,6 @@ function LayerTable({ view: { name, layer, variant, year } }: { view: Extract<Ta
         key: field.label.es,
         label: field.label[language],
         numeric: field.format === 'number' || field.format === 'year',
-        nowrap: field.format !== 'text',
         sort: sort?.field === field ? sort.dir : undefined,
         onSort: () =>
           setSort((s) => ({ field, dir: s?.field === field ? (s.dir === 'asc' ? 'desc' : 'asc') : field.format === 'text' ? 'asc' : 'desc' })),

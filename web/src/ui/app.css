@@ -433,8 +433,8 @@ body {
 
 .layers__variant {
   display: block;
-  width: calc(100% - var(--space-4));
-  margin: 0 var(--space-2) var(--space-2);
+  width: calc(100% - var(--space-2));
+  margin: 0 var(--space-1) var(--space-1);
 }
 
 /* Símbolos de la leyenda y del panel: a la medida exacta que calcula LayerSymbol. */
@@ -762,9 +762,24 @@ body {
   border-radius: var(--radius-sm);
 }
 
-/* Tamaños de referencia: filas de alto justo para la burbuja mayor (40 px y su borde). */
+/* Burbujas: alto justo para la mayor de referencia (40 px y su borde), con la unidad sobre «Sin dato». */
 .legend:has(.sizes) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-2);
   height: var(--size-control-touch);
+}
+
+.legend > .sizes {
+  grid-row: 1 / 3;
+}
+
+.legend:has(.sizes) .legend__unit,
+.legend:has(.sizes) .legend__nodata {
+  justify-self: end;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sizes {
@@ -803,7 +818,6 @@ body {
 
 .overlays__name {
   flex: 1;
-  min-width: calc(var(--space-12) * 2);
 }
 
 .overlays__detail {
@@ -811,6 +825,7 @@ body {
 }
 
 .overlays__sizes {
+  flex-basis: 100%;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -1115,6 +1130,7 @@ body {
 
 .table__grid .table__numeric {
   text-align: right;
+  white-space: nowrap;
 }
 
 .table__sort {
@@ -1142,10 +1158,6 @@ body {
   font-variant-numeric: var(--font-numeric-table);
 }
 
-.table__nowrap {
-  white-space: nowrap;
-}
-
 /* Qué se ve en la tabla, con algo superpuesto. En la fila del cierre. */
 .table__view {
   display: flex;
@@ -1158,6 +1170,7 @@ body {
 /* Lista nativa con el contorno de los demás controles. */
 .select {
   box-sizing: border-box;
+  text-overflow: ellipsis;
   min-width: 0;
   max-width: 100%;
   height: var(--size-control);
