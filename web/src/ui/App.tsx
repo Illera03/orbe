@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GlobeMap } from '../map/GlobeMap'
+import { useOverlayStore } from '../map/overlays'
 import { initLayers, useAppStore } from '../state/store'
 import { startUrlSync } from '../state/urlSync'
 import { CatalogPanel } from './CatalogPanel'
 import { Dock } from './Dock'
+import { FeatureCard } from './FeatureCard'
 import { lazyChunk, LazyBoundary, LoadError } from './LoadError'
 import { Ranking } from './Ranking'
 import { SourceCard } from './SourceCard'
@@ -16,7 +18,8 @@ const CountrySheet = lazyChunk(() => import('./CountrySheet'))
 
 // Disposición (app.css): columna izquierda con catálogo y ficha de fuente; leyenda y año abajo en el centro (Dock).
 // Clasificación a la derecha (Ranking) y botón de tabla en la barra superior. Ficha de país (CountrySheet) a la
-// derecha en lugar de la clasificación, o abajo en móvil; va fuera de <main> porque es una región complementaria.
+// derecha en lugar de la clasificación, o abajo en móvil, y en su mismo sitio la de un elemento de una capa
+// (FeatureCard); van fuera de <main> porque son regiones complementarias.
 export function App() {
   const { t } = useTranslation()
   useEffect(startUrlSync, [])
@@ -27,7 +30,24 @@ export function App() {
     if (hasCatalog) void initLayers()
   }, [hasCatalog, loadAttempt])
   const selected = useAppStore((s) => s.selectedCountry)
-  const open = !!selected
+  const feature = useOverlayStore((s) => s.selected)
+  const open = !!selected || !!feature
+
+  // Una sola ficha a la vez, en el mismo sitio: elegir un elemento cierra la del país (con su entrada en el historial,
+  // para que «atrás» la recupere) y elegir un país, la del elemento.
+  useEffect(() => {
+    const offFeature = useOverlayStore.subscribe((s, prev) => {
+      if (s.selected && s.selected !== prev.selected && useAppStore.getState().selectedCountry)
+        useAppStore.getState().setSelectedCountry(null)
+    })
+    const offCountry = useAppStore.subscribe((s, prev) => {
+      if (s.selectedCountry && s.selectedCountry !== prev.selectedCountry) useOverlayStore.setState({ selected: null })
+    })
+    return () => {
+      offFeature()
+      offCountry()
+    }
+  }, [])
 
   const title = `${t('app.title')} · ${t('app.tagline')}`
   useEffect(() => {
@@ -41,7 +61,8 @@ export function App() {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return
-      useAppStore.getState().setSelectedCountry(null)
+      if (useOverlayStore.getState().selected) useOverlayStore.setState({ selected: null })
+      else useAppStore.getState().setSelectedCountry(null)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -65,6 +86,7 @@ export function App() {
           <CountrySheet a3={selected} />
         </LazyBoundary>
       )}
+      {feature && <FeatureCard feature={feature} />}
     </>
   )
 }

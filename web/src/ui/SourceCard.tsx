@@ -1,14 +1,15 @@
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { IndicatorMeta } from '../state/data'
-import { useAppStore, type Language } from '../state/store'
+import { useAppStore } from '../state/store'
+import { useActiveOverlays, type ActiveOverlay } from './activeOverlays'
+import { yearFormat } from './fields'
 
-/** Ficha del indicador activo; nada sin indicador. */
+/** Fuentes del indicador activo y de todo lo superpuesto; nada sin ninguno. */
 export function SourceCard() {
-  const language = useAppStore((s) => s.language)
-  const year = useAppStore((s) => s.year)
   const meta = useAppStore((s) => s.catalog?.indicators.find((i) => i.id === s.indicatorId))
-  return meta ? <SourceCardView meta={meta} year={year} language={language} /> : null
+  const overlays = useActiveOverlays()
+  return meta || overlays.length ? <SourceCardView meta={meta} overlays={overlays} /> : null
 }
 
 export function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
@@ -26,34 +27,39 @@ export function LicenseLink({ license }: { license: IndicatorMeta['license'] }) 
   const { t } = useTranslation()
   return (
     <>
-      <ExternalLink href={license.url}>{license.id}</ExternalLink>
+      {/* `US-PD` es un id propio: SPDX no tiene uno para el dominio público de EE. UU. */}
+      <ExternalLink href={license.url}>{license.id === 'US-PD' ? t('source.usPublicDomain') : license.id}</ExternalLink>
       {!license.commercial && <strong className="source__nc">{t('source.nonCommercial')}</strong>}
     </>
   )
 }
 
 /**
- * Nombre, fuente, año, unidad y licencia con su atribución. Nombre, unidad y textos de la fuente salen del catálogo.
+ * Nombre, fuente, año, unidad y licencia con su atribución y, debajo, lo mismo en breve de cada capa o indicador superpuesto. Nombre, unidad y textos de la fuente salen del catálogo.
  * Escritorio: la ficha va entera y no se pliega. Móvil (app.css): una fila de 44 px con nombre, año y licencia
  * siempre visibles; la fuente y la atribución quedan a un clic con «Fuente» (SPEC, principio 2). Hasta
  * 479 px (el botón de la clasificación ocupa la misma fila), «Fuente» es solo icono y «Quitar indicador» pasa a la ficha desplegada.
  */
-export function SourceCardView({ meta, year, language }: { meta: IndicatorMeta; year: number | null; language: Language }) {
+function SourceCardView({ meta, overlays }: { meta?: IndicatorMeta; overlays: ActiveOverlay[] }) {
   const { t } = useTranslation()
+  const language = useAppStore((s) => s.language)
+  const year = useAppStore((s) => s.year)
   const clearIndicator = useAppStore((s) => s.clearIndicator)
   const [expanded, setExpanded] = useState(false)
-  const license = <LicenseLink license={meta.license} />
+  const license = meta && <LicenseLink license={meta.license} />
 
   return (
     <section className="source panel" aria-labelledby="source-title" data-expanded={expanded || undefined}>
       <div className="source__head">
         <h2 id="source-title" className="source__title">
-          {meta.name[language]}
+          {meta ? meta.name[language] : t('source.layers')}
         </h2>
-        <p className="source__brief">
-          <span>{year}</span>
-          <span>{license}</span>
-        </p>
+        {meta && (
+          <p className="source__brief">
+            <span>{year}</span>
+            <span>{license}</span>
+          </p>
+        )}
         <button
           type="button"
           className="source__more"
@@ -66,34 +72,55 @@ export function SourceCardView({ meta, year, language }: { meta: IndicatorMeta; 
             <path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
-        <button type="button" className="source__clear" aria-label={t('source.clear')} title={t('source.clear')} onClick={clearIndicator}>
-          <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </button>
+        {meta && (
+          <button type="button" className="source__clear" aria-label={t('source.clear')} title={t('source.clear')} onClick={clearIndicator}>
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </button>
+        )}
       </div>
       <div id="source-details" className="source__details">
-        <dl className="source__facts">
-          <div>
-            <dt>{t('source.source')}</dt>
-            <dd>
-              <ExternalLink href={meta.source.url}>{meta.source.name}</ExternalLink>
-            </dd>
-          </div>
-          <div>
-            <dt>{t('source.year')}</dt>
-            <dd>{year}</dd>
-          </div>
-          <div>
-            <dt>{t('source.unit')}</dt>
-            <dd>{meta.unit[language]}</dd>
-          </div>
-          <div>
-            <dt>{t('source.license')}</dt>
-            <dd>{license}</dd>
-          </div>
-        </dl>
-        <p className="source__attribution" lang="en">{meta.license.attribution}</p>
+        {meta && (
+          <>
+            <dl className="source__facts">
+              <div>
+                <dt>{t('source.source')}</dt>
+                <dd>
+                  <ExternalLink href={meta.source.url}>{meta.source.name}</ExternalLink>
+                </dd>
+              </div>
+              <div>
+                <dt>{t('source.year')}</dt>
+                <dd>{year}</dd>
+              </div>
+              <div>
+                <dt>{t('source.unit')}</dt>
+                <dd>{meta.unit[language]}</dd>
+              </div>
+              <div>
+                <dt>{t('source.license')}</dt>
+                <dd>{license}</dd>
+              </div>
+            </dl>
+            <p className="source__attribution" lang="en">{meta.license.attribution}</p>
+          </>
+        )}
+        {overlays.length > 0 && (
+          <ul className="source__layers" aria-label={meta && t('source.layers')}>
+            {overlays.map((o) => (
+              <li key={o.id}>
+                <strong>{o.name[language]}</strong>
+                {o.year !== undefined && ` · ${t('layers.dataFrom', { year: yearFormat(language)(o.year) })}`}
+                <br />
+                <ExternalLink href={o.source.url}>{o.source.name}</ExternalLink> · <LicenseLink license={o.license} />
+                <span className="source__attribution" lang="en">
+                  {o.license.attribution}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </section>
   )

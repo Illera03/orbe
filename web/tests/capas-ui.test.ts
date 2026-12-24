@@ -1,0 +1,220 @@
+import { createElement, type FunctionComponent } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import i18n from 'i18next'
+import { initReactI18next } from 'react-i18next'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { bubbleDiameter } from '../src/map/bubbles'
+import es from '../src/i18n/es.json'
+import en from '../src/i18n/en.json'
+import type { IndicatorMeta, Layer, LayerField } from '../src/state/data'
+import { useAppStore, type AppState } from '../src/state/store'
+import { layerColor } from '../src/theme/tokens'
+import { activeOverlays } from '../src/ui/activeOverlays'
+import { FeatureCard } from '../src/ui/FeatureCard'
+import { describeFeature, fieldFormatter, yearFormat } from '../src/ui/fields'
+import { LayerLegend } from '../src/ui/LayerLegend'
+import { LayerOptions } from '../src/ui/LayersPanel'
+import { bubbleRefs, layerRefs } from '../src/ui/sizeRefs'
+import { SourceCard } from '../src/ui/SourceCard'
+import { featureRows, tableViews } from '../src/ui/table'
+
+process.env.TZ = 'Europe/Madrid'
+
+const license = { id: 'US-PD', url: 'https://ejemplo.test/licencia', attribution: 'Servicio de Faros', commercial: true }
+// Capa que no existe: si algo de la interfaz dependiera de una capa concreta, no saldría.
+const faros: Layer = {
+  id: 'faros',
+  name: { es: 'Faros', en: 'Lighthouses' },
+  description: { es: 'Faros en servicio.', en: 'Lighthouses in service.' },
+  kind: 'points',
+  year: 2024,
+  data: { type: 'geojson', file: 'layers/faros.json' },
+  style: { color: 'heritage', icon: 'M2 22L12 2L22 22Z', size: { property: 'alto', domain: [10, 90], range: [8, 24] } },
+  fields: [
+    { property: 'alto', label: { es: 'Altura', en: 'Height' }, format: 'number', decimals: 1, unit: { es: 'm', en: 'm' } },
+    { property: { es: 'nombre', en: 'name' }, label: { es: 'Nombre', en: 'Name' }, format: 'text', title: true },
+    { property: 'obra', label: { es: 'Construcción', en: 'Built' }, format: 'year' },
+    { property: 'visto', label: { es: 'Última luz', en: 'Last lit' }, format: 'datetime' },
+    { property: 'nota', label: { es: 'Nota', en: 'Note' }, format: 'text', lang: 'en' },
+  ],
+  source: { name: 'Registro de faros', url: 'https://ejemplo.test/faros', accessed: '2026-12-01' },
+  license,
+}
+const vivos = {
+  ...faros,
+  id: 'vivos',
+  name: { es: 'Vivos', en: 'Live' },
+  year: undefined,
+  data: {
+    type: 'live',
+    refreshSeconds: 60,
+    defaultVariant: 'a',
+    variants: ['a', 'b'].map((id) => ({ id, name: { es: `Opción ${id}`, en: `Option ${id}` }, url: `https://ejemplo.test/${id}` })),
+  },
+} as Layer
+const meta = (id: string, layer: IndicatorMeta['layer']) =>
+  ({
+    id, layer, name: { es: `N ${id}`, en: `N ${id}` }, description: { es: `D ${id}`, en: `D ${id}` }, unit: { es: 'habitantes', en: 'people' },
+    decimals: 0, years: [1960, 2020], latestYear: 2020, source: { name: `F ${id}`, url: 'https://ejemplo.test/f' }, license: { ...license, id: 'CC-BY-4.0' },
+  }) as IndicatorMeta
+const catalog = { generated: '', indicators: [meta('gente', 'bubbles'), meta('vida', 'choropleth')] }
+
+const torre = { nombre: 'Torre de Hércules', name: 'Tower of Hercules', alto: 55, obra: -20, visto: Date.UTC(2026, 11, 24, 9, 5), nota: 'Still in use' }
+
+beforeAll(async () => {
+  await i18n.use(initReactI18next).init({
+    resources: { es: { translation: es }, en: { translation: en } },
+    lng: 'es',
+    interpolation: { escapeValue: false },
+  })
+})
+
+describe('formato de los campos', () => {
+  const field = (extra: Partial<LayerField>): LayerField => ({ property: 'v', label: { es: 'V', en: 'V' }, format: 'text', ...extra })
+  const text = (extra: Partial<LayerField>, v: unknown, language: 'es' | 'en' = 'es') =>
+    fieldFormatter(field(extra), language, i18n.t)({ v })?.text ?? null
+
+  it('número con sus decimales, el idioma y la unidad', () => {
+    expect(text({ format: 'number', decimals: 1 }, 5)).toBe('5,0')
+    expect(text({ format: 'number', decimals: 1, unit: { es: 'km', en: 'km' } }, 12345.67, 'en')).toBe('12,345.7 km')
+    expect(text({ format: 'number' }, 0)).toBe('0')
+  })
+
+  it('año sin separador de millares y, si es negativo, con la era', () => {
+    expect(text({ format: 'year' }, 1999)).toBe('1999')
+    expect(yearFormat('es')(-753)).toMatch(/^753\s?a\.\s?C\.$/)
+    expect(yearFormat('en')(-1)).toBe('1 BC')
+    expect(yearFormat('en')(-9650)).toBe('9650 BC')
+  })
+
+  it('fecha y hora en la zona del usuario, que se dice', () => {
+    const v = Date.UTC(2026, 11, 24, 9, 5)
+    expect(text({ format: 'datetime' }, v)).toMatch(/24 dic 2026, 10:05.*(CET|GMT\+1)/)
+    expect(text({ format: 'datetime' }, v, 'en')).toMatch(/Dec 24, 2026, 10:05\sAM.*(CET|GMT\+1)/)
+  })
+
+  it('sin valor o con uno que no es de su tipo, nada', () => {
+    for (const v of [null, undefined, '']) expect(text({}, v)).toBeNull()
+    expect(text({ format: 'number' }, 'alto')).toBeNull()
+    expect(text({ format: 'datetime' }, 1e20)).toBeNull()
+  })
+
+  it('título aparte, propiedad por idioma, `lang` y sin las filas vacías', () => {
+    expect(describeFeature(faros, { ...torre, visto: null }, 'en', i18n.t)).toEqual({
+      title: { text: 'Tower of Hercules' },
+      rows: [
+        { label: 'Height', value: { text: '55.0 m' } },
+        { label: 'Built', value: { text: '20 BC' } },
+        { label: 'Note', value: { text: 'Still in use', lang: 'en' } },
+      ],
+    })
+  })
+})
+
+describe('tamaños de referencia', () => {
+  it('burbujas: valores redondos, de menor a mayor, con el diámetro del mapa', () => {
+    const max = 1.45e9
+    const refs = bubbleRefs(max, 'es', 0)
+    expect(refs.map((r) => r.label)).toEqual(['20\u00a0M', '100\u00a0M', '500\u00a0M'])
+    expect(refs.map((r) => r.size)).toEqual([20e6, 100e6, 500e6].map((v) => bubbleDiameter(v, max)))
+    for (const m of [3, 47, 999, 2.3e13]) {
+      const sizes = bubbleRefs(m, 'en', 0).map((r) => r.size)
+      expect(sizes.length).toBeGreaterThan(0)
+      expect(Math.max(...sizes)).toBeLessThanOrEqual(40)
+    }
+    expect(bubbleRefs(0, 'es', 0)).toEqual([])
+  })
+
+  it('capas: extremos y centro del dominio', () => {
+    expect(layerRefs(faros, 'es')).toEqual([
+      { size: 8, label: '≤ 10' },
+      { size: 16, label: '50' },
+      { size: 24, label: '≥ 90' },
+    ])
+    expect(layerRefs({ ...faros, style: { color: 'heritage' } }, 'es')).toEqual([])
+  })
+})
+
+describe('lo superpuesto', () => {
+  const state = { overlays: ['nada', 'gente', 'vivos'], overlayVariants: { vivos: 'b' }, catalog, layers: [faros, vivos], year: 1950 }
+
+  it('se resuelve en orden, con su variante y el año que enseña el mapa', () => {
+    const [gente, enVivo, ...resto] = activeOverlays(state)
+    expect(resto).toEqual([])
+    expect([gente.id, gente.year]).toEqual(['gente', 1960])
+    expect(activeOverlays({ ...state, year: null })[0].year).toBe(2020)
+    expect([enVivo.id, enVivo.variant?.id, enVivo.year]).toEqual(['vivos', 'b', undefined])
+  })
+
+  it('en la tabla entran el principal, los superpuestos y las capas menos los flujos', () => {
+    const flujos = { ...faros, id: 'flujos', kind: 'flows', data: { type: 'flows', file: 'x' } } as Layer
+    const all = activeOverlays({ ...state, overlays: ['flujos', 'faros', 'gente'], layers: [faros, flujos] })
+    expect(tableViews(catalog.indicators[1], all).map((v) => v.id)).toEqual(['vida', 'faros', 'gente'])
+    expect(tableViews(undefined, [])).toEqual([])
+  })
+
+  it('la tabla ordena por el valor, no por el texto, y deja al final lo que no lo tiene', () => {
+    const features = [{ properties: { alto: 9 } }, { properties: { alto: null } }, { properties: { alto: 100 } }, { properties: null }]
+    const alto = faros.fields[0]
+    const texts = (dir: 'asc' | 'desc' | null) =>
+      featureRows(features, [alto], 'es', i18n.t, dir && { field: alto, dir }).map(([c]) => c?.text ?? null)
+    expect(texts(null)).toEqual(['9,0 m', null, '100,0 m', null])
+    expect(texts('asc')).toEqual(['9,0 m', '100,0 m', null, null])
+    expect(texts('desc')).toEqual(['100,0 m', '9,0 m', null, null])
+  })
+})
+
+describe('contrato: una capa nueva sale en la interfaz solo con sus datos', () => {
+  // En el servidor Zustand pinta el estado inicial.
+  const html = <P extends object>(component: FunctionComponent<P>, props: P, state: Partial<AppState> = {}) => {
+    Object.assign(useAppStore.getInitialState(), { catalog, layers: [faros, vivos], overlays: ['faros'], indicatorId: 'vida', year: 2000, language: 'es', theme: 'dark', ...state })
+    return renderToStaticMarkup(createElement(component, props))
+  }
+  const legend = (state: Partial<AppState> = {}) => {
+    const all = { catalog, layers: [faros, vivos], overlays: ['faros'], overlayVariants: {}, year: 2000, ...state }
+    return html(LayerLegend, { overlays: activeOverlays(all) }, state)
+  }
+  beforeEach(() => i18n.changeLanguage('es'))
+
+  it('panel: casilla de cada capa y de cada indicador en burbujas, y la variante de las activas', () => {
+    const panel = html(LayerOptions, {}, { overlays: ['faros', 'vivos'] })
+    expect(panel.match(/type="checkbox"/g)).toHaveLength(3)
+    expect(panel.match(/checked=""/g)).toHaveLength(2)
+    for (const s of ['Faros en servicio.', 'N gente', 'Opción a', 'Opción b', faros.style.icon!]) expect(panel).toContain(s)
+    expect(panel).not.toContain('N vida')
+    expect(html(LayerOptions, {})).not.toContain('<select')
+  })
+
+  it('panel: el principal no se puede superponer', () => {
+    const panel = html(LayerOptions, {}, { indicatorId: 'gente' })
+    expect(panel.match(/disabled=""/g)).toHaveLength(1)
+    expect(panel).toContain(es.layers.isMain)
+  })
+
+  it('leyenda: símbolo con el color del token, nombre, año fijo y tamaños', async () => {
+    const legendHtml = legend()
+    for (const s of ['Faros', 'datos de 2024', 'Altura', '≤ 10', '≥ 90', faros.style.icon!, layerColor('dark', 'heritage')]) expect(legendHtml).toContain(s)
+    expect(legend({ overlays: ['vivos'], overlayVariants: { vivos: 'b' } })).toContain('Opción b')
+    await i18n.changeLanguage('en')
+    expect(legend({ language: 'en' })).toContain('2024 data')
+  })
+
+  it('leyenda: las burbujas dicen su año solo si no es el del deslizador', () => {
+    expect(legend({ overlays: ['gente'] })).not.toContain('datos de')
+    expect(legend({ overlays: ['gente'], year: 1950 })).toContain('datos de 1960')
+  })
+
+  it('fuentes: enlace, licencia legible y atribución, con y sin indicador', () => {
+    for (const indicatorId of ['vida', null]) {
+      const card = html(SourceCard, {}, { indicatorId })
+      for (const s of ['href="https://ejemplo.test/faros"', 'Registro de faros', 'Dominio público (EE. UU.)', 'Servicio de Faros', 'datos de 2024'])
+        expect(card).toContain(s)
+      expect(card).not.toContain('US-PD')
+    }
+  })
+
+  it('ficha del elemento: título, filas, `lang` y fuente', () => {
+    const card = html(FeatureCard, { feature: { layer: 'faros', properties: torre, lngLat: [0, 0], point: { x: 0, y: 0 } } })
+    for (const s of ['Torre de Hércules', 'Altura', '55,0 m', '<dd lang="en">Still in use</dd>', 'Registro de faros']) expect(card).toContain(s)
+  })
+})

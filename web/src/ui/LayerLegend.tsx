@@ -1,0 +1,99 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { bubbleMax } from '../map/bubbles'
+import { loadIndicator, type IndicatorMeta } from '../state/data'
+import { useAppStore } from '../state/store'
+import type { ActiveOverlay } from './activeOverlays'
+import { yearFormat } from './fields'
+import { LayerSymbol, Sizes } from './LayerSymbol'
+import { bubbleRefs, layerRefs } from './sizeRefs'
+
+/**
+ * Leyenda de lo superpuesto: símbolo, nombre, variante o año y tamaños. En pantallas estrechas (app.css) es una sola
+ * fila con los nombres, que se despliega; en el resto la lista está siempre a la vista.
+ */
+export function LayerLegend({ overlays }: { overlays: ActiveOverlay[] }) {
+  const { t } = useTranslation()
+  const language = useAppStore((s) => s.language)
+  const [expanded, setExpanded] = useState(false)
+  const names = new Intl.ListFormat(language, { type: 'unit' }).format(overlays.map((o) => o.name[language]))
+  return (
+    <div className="overlays" data-expanded={expanded || undefined}>
+      <button
+        type="button"
+        className="overlays__toggle"
+        aria-expanded={expanded}
+        aria-controls="overlays-list"
+        onClick={() => setExpanded((x) => !x)}
+      >
+        <span className="overlays__names">{t('dock.layers', { names })}</span>
+        <svg className="overlays__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <ul id="overlays-list" className="overlays__list">
+        {overlays.map((o) => (
+          <LegendItem key={o.id} overlay={o} />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function LegendItem({ overlay: { name, variant, year, meta, layer } }: { overlay: ActiveOverlay }) {
+  const { t } = useTranslation()
+  const language = useAppStore((s) => s.language)
+  const mainYear = useAppStore((s) => s.year)
+  const size = layer?.style.size?.property
+  // Las burbujas solo dicen su año si no es el del deslizador.
+  const shownYear = year !== undefined && (layer || year !== mainYear) ? t('layers.dataFrom', { year: yearFormat(language)(year) }) : null
+  const detail = [variant?.name[language], shownYear].filter(Boolean).join(' · ')
+  return (
+    <li className="overlays__item">
+      <LayerSymbol of={layer ?? meta} />
+      <span className="overlays__name">
+        {name[language]}
+        {detail && <span className="overlays__detail"> {detail}</span>}
+      </span>
+      {meta ? (
+        <BubbleSizes meta={meta} />
+      ) : (
+        size && (
+          <span className="overlays__sizes">
+            <span className="overlays__detail">{layer.fields.find((f) => f.property === size)?.label[language]}</span>
+            <Sizes of={layer} refs={layerRefs(layer, language)} />
+          </span>
+        )
+      )}
+    </li>
+  )
+}
+
+function BubbleSizes({ meta }: { meta: IndicatorMeta }) {
+  const language = useAppStore((s) => s.language)
+  const loadAttempt = useAppStore((s) => s.loadAttempt)
+  const reportLoadError = useAppStore((s) => s.reportLoadError)
+  const resolveLoadError = useAppStore((s) => s.resolveLoadError)
+  const [max, setMax] = useState(0)
+
+  // Los mismos datos que el mapa, de la caché. Su fallo lo cuenta el aviso global hasta que cargan o se quita la capa.
+  useEffect(() => {
+    const kind = `overlay:${meta.id}` as const
+    let live = true
+    loadIndicator(meta).then(
+      (data) => live && setMax(bubbleMax(data)),
+      () => live && reportLoadError(kind),
+    )
+    return () => {
+      live = false
+      resolveLoadError(kind)
+    }
+  }, [meta, loadAttempt, reportLoadError, resolveLoadError])
+
+  return (
+    <span className="overlays__sizes">
+      <span className="overlays__detail">{meta.unit[language]}</span>
+      <Sizes of={meta} refs={bubbleRefs(max, language, meta.decimals)} />
+    </span>
+  )
+}

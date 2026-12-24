@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-23",
+  "generated": "2026-12-24",
   "indicators": [
     {
       "id": "esperanza-vida",
@@ -67,7 +67,7 @@
       "decimals": 0,
       "measure": "total",
       "category": "demografia",
-      "layer": "choropleth",
+      "layer": "bubbles",
       "scale": {
         "kind": "sequential",
         "transform": "log",
