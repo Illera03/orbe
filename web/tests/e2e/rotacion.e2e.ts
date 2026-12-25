@@ -3,50 +3,53 @@ import type { Page } from '@playwright/test'
 import { expect, pararRotacion, test } from './mapa'
 
 const es = JSON.parse(readFileSync(new URL('../../src/i18n/es.json', import.meta.url), 'utf8'))
-const centro = { x: 560, y: 320, width: 160, height: 160 }
+const mapa = (page: Page) => page.locator('#map')
 
-// Gira si el centro del lienzo cambia en medio segundo; se para si no cambia en un segundo.
-async function gira(page: Page, ms: number) {
-  const antes = await page.screenshot({ clip: centro })
-  await page.waitForTimeout(ms)
-  return !(await page.screenshot({ clip: centro })).equals(antes)
-}
-
-// Espera a que el globo esté pintado (países visibles) antes de mirar si gira.
+/** Deja el globo girando y con fotogramas de sobra: el giro no espera a las teselas ni a la red. */
 async function entrar(page: Page) {
   await page.goto('./')
-  await expect(page.locator('#map canvas')).toBeVisible()
-  await page.waitForResponse((r) => r.url().includes('countries.pmtiles'), { timeout: 30_000 })
-  await page.waitForTimeout(1500)
+  await expect(mapa(page)).toHaveAttribute('data-spinning', '')
+  await page.evaluate(async () => {
+    for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame)
+  })
+}
+
+/** Longitud del centro con el mapa en reposo; la de partida es 0 (`createMap`). */
+async function longitud(page: Page) {
+  const quieto = page.locator('#map[data-idle]')
+  return Number((await quieto.getAttribute('data-camera', { timeout: 30_000 }))!.split(',')[0])
+}
+
+/** Sigue donde estaba un segundo después: `data-camera` se reescribe en cada reposo y falta `data-idle` si se mueve. */
+async function quieta(page: Page) {
+  const antes = await longitud(page)
+  await page.waitForTimeout(1000)
+  expect(await longitud(page)).toBe(antes)
 }
 
 test.describe('rotación de entrada', () => {
   test.use({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'no-preference', girar: true })
 
-  test('gira al entrar y se para del todo al arrastrar', async ({ page }) => {
+  test('se para del todo al arrastrar', async ({ page }) => {
     await entrar(page)
-    const mapa = page.locator('#map')
-    await expect(mapa).toHaveAttribute('data-spinning', '')
-    expect(await gira(page, 500)).toBe(true)
     await page.mouse.move(640, 400)
     await page.mouse.down()
     await page.mouse.move(600, 380, { steps: 5 })
     await page.mouse.up()
-    await expect(mapa).not.toHaveAttribute('data-spinning')
+    await expect(mapa(page)).not.toHaveAttribute('data-spinning')
     // Tras la inercia del arrastre, quieto: no vuelve a girar.
-    await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
-    expect(await gira(page, 1000)).toBe(false)
+    await quieta(page)
   })
 
-  test('se para con una tecla sobre el mapa', async ({ page }) => {
+  test('gira al entrar y se para con una tecla sobre el mapa', async ({ page }) => {
     await entrar(page)
     await pararRotacion(page)
+    expect(await longitud(page)).toBeGreaterThan(0)
   })
 
   test('se para al buscar', async ({ page }) => {
     await page.goto('./')
-    const mapa = page.locator('#map')
-    await expect(mapa).toHaveAttribute('data-spinning', '')
+    await expect(mapa(page)).toHaveAttribute('data-spinning', '')
     const caja = page.getByRole('combobox', { name: es.search.label })
     await caja.focus()
     // `fill` enfoca y luego pide al navegador que inserte el texto; WebKit perdió una vez esa orden y la página no
@@ -58,14 +61,13 @@ test.describe('rotación de entrada', () => {
     })
     await expect(caja).toHaveValue('japon')
     await page.getByRole('option', { name: 'Japón' }).click()
-    await expect(mapa).not.toHaveAttribute('data-spinning')
+    await expect(mapa(page)).not.toHaveAttribute('data-spinning')
   })
 
   test('se para con el botón de plano', async ({ page }) => {
     await entrar(page)
-    const mapa = page.locator('#map')
     await page.getByRole('group', { name: es.topbar.projection }).getByRole('button', { name: es.topbar.projections.mercator }).click()
-    await expect(mapa).not.toHaveAttribute('data-spinning')
+    await expect(mapa(page)).not.toHaveAttribute('data-spinning')
   })
 })
 
@@ -76,7 +78,8 @@ test.describe('con movimiento reducido', () => {
     await page.goto('./')
     await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
     await expect(page.locator('#map')).not.toHaveAttribute('data-spinning')
-    expect(await gira(page, 1000)).toBe(false)
+    expect(await longitud(page)).toBe(0)
+    await quieta(page)
   })
 })
 
