@@ -41,7 +41,7 @@ SOURCES = [
 FRAMES = {"KIR": (172.5, -3.0, 177.2, 3.6), "PCN": (-130.8, -25.2, -124.7, -23.8), "TCA": (-72.5, 21.1, -71.0, 22.0)}
 MIN_SEEN = 0.9  # parte del país que debe caber en el encuadre de countries.json; si no, se calcula con las islas de 1:10m
 # Provincias que se quedan fuera (ne_id): están fuera del encuadre y dibujarlas dejaría ilegible el resto, o no son una provincia
-# más. Las demás salen siempre, aunque el encuadre las deje fuera (Hawái). Un test compara la lista con la fuente.
+# más. La ficha las nombra (`omitted`). Las demás salen siempre, aunque el encuadre las deje fuera (Hawái). Un test compara la lista con la fuente.
 EXCLUDED = {
     1159311355, 1159311599, 1159315647, 1159315617, 1159315621,  # Francia: Guayana, Martinica, Guadalupe, Reunión y Mayotte
     1159315527, 1159316513, 1159316511,  # Países Bajos: Bonaire, San Eustaquio y Saba
@@ -51,9 +51,10 @@ EXCLUDED = {
     1159315469,  # Noruega: Bouvet
     1159315603, 1159313269,  # Australia: Macquarie (de Tasmania) y Lord Howe (de Nueva Gales del Sur)
     1159315503, 1159315483,  # Nueva Zelanda: Tokelau y Kermadec (sin habitantes)
-    1159315645,  # China: Paracelso, en disputa y sin dibujar en el mapa principal
+    1159315645,  # China: Paracelso (ver PARACEL)
     1159315561, 1159315631, 1159315543, 1159315611,  # islotes sin nombre de Anguila, Colombia, Venezuela y Kiribati
 }
+PARACEL = 1159315645  # en disputa y sin dibujar en el mapa principal: ni se dibujan ni se nombran
 FAR_SHARE = 0.01  # de una provincia fuera del encuadre, solo las islas con al menos esta parte de la mayor
 MARGIN = 0.02  # grados: el bbox sale de 1:50m y redondeado
 MAX_GZIP = 30 * 1024
@@ -317,12 +318,15 @@ def main() -> None:
         whole[country(f["properties"]["adm0_a3"])] += polygons(f["geometry"])
     frames = {a3: FRAMES.get(a3) or frame_of(c["bbox"], whole[a3]) for a3, c in countries.items()}
     print("encuadre propio:", {a3: f for a3, f in frames.items() if f != countries[a3]["bbox"]})
+    omitted = defaultdict(list)
     provinces, far = defaultdict(list), defaultdict(list)  # `far`: cajas de las islas que salen fuera del encuadre
     for f in raw:
         a3 = country(f["properties"]["adm0_a3"])
         if a3 not in countries:
             continue
-        if f["properties"]["ne_id"] in EXCLUDED:
+        if (ne_id := f["properties"]["ne_id"]) in EXCLUDED:
+            if ne_id != PARACEL and (props := province_name(f["properties"])):
+                omitted[a3].append(props["name"])
             continue
         polys = sorted(polygons(f["geometry"]), key=lambda poly: -abs(ring_area(poly[0])))
         inside = [poly for poly in polys if in_frame(*middle(poly[0]), frames[a3])]
@@ -367,6 +371,8 @@ def main() -> None:
                 {k: c[k] for k in ("name", "lon", "lat", "population", "capital") if c.get(k)}
                 for c in pick_cities(found, frames[a3], span)
             ]
+            if omitted[a3]:
+                shape["omitted"] = sorted(omitted[a3], key=lambda name: name["es"])
             text = dumps(shape) + "\n"
             sizes[a3] = len(gzip.compress(text.encode(), mtime=0))
             if sizes[a3] <= MAX_GZIP:

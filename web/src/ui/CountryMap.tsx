@@ -65,6 +65,7 @@ export function CountryMap({ name, data, sectionRef }: { name: string; data: Loa
   const map = typeof data === 'string' ? null : data.map
   const cities = map?.cities ?? []
   const provinces = map?.provinces.features.flatMap((p) => p.properties.name?.[language] ?? []) ?? []
+  const omitted = map?.omitted?.map((p) => p[language]) ?? []
   const list = new Intl.ListFormat(language)
   const parts = [t(provinces.length > 1 ? 'country.map.divisions' : 'country.map.outline'), ...(cities.length ? [t('country.map.mainCities')] : [])]
   return (
@@ -102,10 +103,12 @@ export function CountryMap({ name, data, sectionRef }: { name: string; data: Loa
             </ul>
           </details>
         )}
-        {provinces.length > 1 && (
+        {(provinces.length > 1 || omitted.length > 0) && (
           <details>
             <summary>{t('country.map.provinces', { total: provinces.length })}</summary>
             <p>{list.format(provinces.sort(new Intl.Collator(language).compare))}</p>
+            {/* Dentro de la lista plegada: si apareciera fuera, movería lo de debajo al llegar los datos. */}
+            {omitted.length > 0 && <p className="country__muted">{t('country.map.omitted', { names: list.format(omitted.sort(new Intl.Collator(language).compare)) })}</p>}
           </details>
         )}
       </div>

@@ -88,7 +88,7 @@ def test_fichero_publicado(path):
     raw = path.read_bytes()
     assert len(gzip.compress(raw, mtime=0)) <= cm.MAX_GZIP
     data = json.loads(raw)
-    assert set(data) == {"rotate", "provinces", "outline", "cities"}
+    assert set(data) - {"omitted"} == {"rotate", "provinces", "outline", "cities"}
     project = cm.projector(-data["rotate"][0], -data["rotate"][1])
     assert data["provinces"]["features"] and data["outline"]["coordinates"]
     for f in data["provinces"]["features"]:
@@ -110,6 +110,15 @@ def test_ninguna_provincia_falta_sin_estar_excluida():
         published = Counter(f["properties"].get("name", {}).get("en") for f in json.loads(path.read_bytes())["provinces"]["features"])
         expected = Counter(name for i, name in source[path.stem].items() if int(i) not in cm.EXCLUDED)
         assert published == expected, (path.stem, expected - published, published - expected)
+
+
+def test_provincias_omitidas_con_nombre():
+    omitted = {p.stem: [n["es"] for n in data["omitted"]] for p in FILES if "omitted" in (data := json.loads(p.read_bytes()))}
+    assert omitted["FRA"] == ["Guadalupe", "Guayana Francesa", "Martinica", "Mayotte", "Reunión"]
+    assert omitted["NLD"] == ["Bonaire", "Saba", "San Eustaquio"]
+    # Ni las Paracelso (CHN) ni los islotes sin nombre (AIA, COL, VEN, KIR).
+    assert set(omitted) == {"ATF", "AUS", "FRA", "MUS", "NLD", "NOR", "NZL", "SHN"}
+    assert sum(map(len, omitted.values())) == len(cm.EXCLUDED) - 5
 
 
 def test_capital_en_todos_los_que_la_tienen():

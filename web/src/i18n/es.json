@@ -224,7 +224,8 @@
       "cities": "Ciudades principales ({{total}})",
       "capital": "capital",
       "population": "población: {{value}}",
-      "provinces": "Provincias, estados o regiones ({{total}})"
+      "provinces": "Provincias, estados o regiones ({{total}})",
+      "omitted": "No se dibujan por su lejanía: {{names}}."
     },
     "sources": "Fuentes y licencias"
   },
