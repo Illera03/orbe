@@ -1,6 +1,7 @@
 # data/geo
 
-Geometría de países de producción y tabla de encuadres.
+Geometría de países y provincias de producción y tabla de encuadres. Lo que sigue vale para los países; las provincias
+tienen su apartado.
 
 - Fuente: [Natural Earth](https://www.naturalearthdata.com/) 1:50m Admin 0 – Countries, v5.1.2
   (`ne_50m_admin_0_countries.geojson` del repositorio
@@ -39,6 +40,21 @@ Lista de 237 países con código ISO, ordenada por `a3`, una entrada por línea:
   del encuadre y se usa el centro de este: Territorio Británico del Océano Índico (`IOT`), Macao (`MAC`) y el Vaticano (`VAT`).
 - El PMTiles se genera sin rutas locales en sus metadatos (`name` y `description` fijos) y es reproducible byte a byte.
 
+## provinces.pmtiles
+
+Líneas de provincia y fronteras de países para dibujar al acercarse (D85). No es una capa de `pipeline/layers.yaml`: la pinta el mapa.
+
+- Fuente: Natural Earth 1:10m v5.1.2 (`ne_10m_admin_1_states_provinces_lines` y `ne_10m_admin_0_boundary_lines_land`).
+  Dominio público, con los mismos términos que arriba. Fecha de consulta y generación: 2026-12-25.
+- Zoom 4 a 7, `--simplification=4`. Unos 2,4 MB que se leen por rangos (D86); la tesela mayor ocupa 36 KB.
+
+| `sourceLayer` | Contenido | Propiedades |
+|---|---|---|
+| `provinces` | Límites interiores entre provincias, sin costa ni frontera del país | `a3`: el país, como en `countries.json`; vacío si Natural Earth no lo da |
+| `borders` | Fronteras terrestres entre países, sin costa | `disputed: true` si no es una frontera internacional reconocida (en disputa, línea de control, indefinida…); si lo es, no lleva la propiedad |
+
+Las entidades sin fila en `countries.json` llevan en `a3` el código de Natural Earth (ver «Casos especiales»).
+
 ## Casos especiales
 
 - Kosovo: Natural Earth da `KOS`; se publica `XKX` / `XK`, el código de usuario que usan el Banco Mundial e `Intl.DisplayNames`.
@@ -53,5 +69,6 @@ Necesita uv y tippecanoe:
 
 ```bash
 uv run --directory pipeline python geo/build_countries.py
+uv run --directory pipeline python geo/build_provinces.py   # también regenera las dos variantes de data/poc/
 uv run --directory pipeline pytest
 ```

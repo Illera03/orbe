@@ -1,7 +1,7 @@
-"""Prueba de riesgo de M4 (#146): provincias (admin-1) y fronteras 1:10m de Natural Earth en PMTiles.
+"""Genera data/geo/provinces.pmtiles: líneas de provincia (admin-1) y fronteras de países 1:10m de Natural Earth (D85).
 
 Requisitos: uv y tippecanoe >= 2.79. Uso:
-  uv run --directory pipeline python geo/build_provinces.py             # las dos variantes de data/poc/
+  uv run --directory pipeline python geo/build_provinces.py             # la definitiva y las dos de data/poc/
   uv run --directory pipeline python geo/build_provinces.py <carpeta>   # todas, para comparar tamaños
 """
 
@@ -17,7 +17,8 @@ from pathlib import Path
 
 SRC = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/{}.geojson"
 DATA = Path(__file__).resolve().parents[2] / "data"
-PUBLISHED = {"provincias-poligonos": "poly-z7-s4", "provincias-lineas": "lines-z7-s4"}
+# La definitiva (D85) y las dos variantes de la prueba, que se retiran al cerrar M4.
+PUBLISHED = {"geo/provinces": "lines-z7-s4", "poc/provincias-poligonos": "poly-z7-s4", "poc/provincias-lineas": "lines-z7-s4"}
 # Códigos propios de Natural Earth -> countries.json. Baikonur y Guantánamo van con el país que las contiene, como en 1:50m.
 A3_FIX = {"SDS": "SSD", "PSX": "PSE", "SAH": "ESH", "KOS": "XKX", "ALD": "ALA", "KAB": "KAZ", "USG": "CUB"}
 # Sin fila en countries.json (sin código ISO, o islotes que 1:50m no dibuja): se pintan, pero no son un país seleccionable.
@@ -103,9 +104,9 @@ def main() -> None:
         if compare is None:
             for name, variant in PUBLISHED.items():
                 kind, zoom, simplify = variant.split("-")
-                path = build(work, f"{name}.pmtiles", [kind, "borders"], int(zoom[1:]), int(simplify[1:]))
+                path = build(work, f"{Path(name).name}.pmtiles", [kind, "borders"], int(zoom[1:]), int(simplify[1:]))
                 print(name, stats(path))
-                shutil.copy(path, DATA / "poc" / path.name)
+                shutil.copy(path, DATA / f"{name}.pmtiles")
             return
         compare.mkdir(parents=True, exist_ok=True)
         for kind in ("poly", "poly-names", "lines", "borders"):
