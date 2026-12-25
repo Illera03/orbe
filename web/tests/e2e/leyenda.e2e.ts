@@ -21,6 +21,8 @@ test.describe('leyenda y año en escritorio', () => {
   test.use({ viewport: { width: 1280, height: 800 }, locale: 'es-ES', colorScheme: 'dark' })
 
   test('el año se cambia con teclado y el mapa lo pinta', async ({ page }) => {
+    // Siete reposos seguidos del mapa: sin el mapa base no esperan a teselas de la red externa.
+    await page.route('**/tiles.openfreemap.org/planet/**', (r) => r.abort())
     await page.goto('./?indicador=esperanza-vida')
     const dock = page.getByRole('region', { name: es.dock.title })
     const año = dock.getByRole('slider', { name: es.dock.year })

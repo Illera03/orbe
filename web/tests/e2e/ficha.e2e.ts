@@ -38,8 +38,11 @@ async function elegirEnMapa(page: Page, pulsar: (x: number, y: number) => Promis
 /** Elige en el buscador la primera opción para `consulta`, que debe ser `nombre`. */
 async function buscar(page: Page, consulta: string, nombre: string, etiqueta = es.search.label) {
   const caja = page.getByRole('combobox', { name: etiqueta })
-  await caja.fill(consulta)
-  await expect(page.getByRole('option').first()).toHaveText(nombre)
+  // WebKit pierde a veces la orden de escribir (#149): se repite. La escritura misma la prueba buscador.e2e.ts.
+  await expect(async () => {
+    await caja.fill(consulta)
+    await expect(page.getByRole('option').first()).toHaveText(nombre, { timeout: 5_000 })
+  }).toPass()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   return caja
