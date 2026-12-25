@@ -53,7 +53,25 @@ Líneas de provincia y fronteras de países para dibujar al acercarse (D85). No 
 | `provinces` | Límites interiores entre provincias, sin costa ni frontera del país | `a3`: el país, como en `countries.json`; vacío si Natural Earth no lo da |
 | `borders` | Fronteras terrestres entre países, sin costa | `disputed: true` si no es una frontera internacional reconocida (en disputa, línea de control, indefinida…); si lo es, no lleva la propiedad |
 
+Natural Earth también traza límites por el mar (entre Valencia e Ibiza, por ejemplo). `build_provinces.py` quita los tramos
+que no son borde de ninguna provincia y caen fuera de todas; los de ríos, lagos y los estuarios de `ESTUARIES` se quedan.
+
 Las entidades sin fila en `countries.json` llevan en `a3` el código de Natural Earth (ver «Casos especiales»).
+
+## data/countries/map/ (mapa interior de la ficha)
+
+Un `<ISO3>.json` por cada país de `countries.json`, de 30 KB con gzip como mucho; `data/countries/map.json` lleva las fuentes
+y licencias de todos, con el formato de `sources` en `facts.json`. Se dibujan con Observable Plot y la proyección
+`{ type: 'azimuthal-equal-area', rotate: mapa.rotate, domain: mapa.provinces }`.
+
+- `rotate`: `[-longitud, -latitud]` del centro del país; evita el corte del antimeridiano.
+- `provinces`: `FeatureCollection` de `MultiPolygon`, con el exterior en sentido horario (el de d3-geo, contrario al de la
+  RFC 7946). `properties.name` es `{es, en}`; falta en las seis provincias a las que Natural Earth no da nombre.
+- `outline`: `MultiLineString` con la costa y la frontera del país, sin los límites entre provincias.
+- `cities`: hasta diez, `{name: {es, en}, lon, lat, population, capital}`, con las capitales primero. `capital` solo aparece si
+  es `true` (las mismas de `facts.json`) y `population`, si se conoce. Vacía en la Antártida (`ATA`) y Heard y McDonald (`HMD`).
+- Fuentes: Natural Earth 1:10m v5.1.2 (`ne_10m_admin_1_states_provinces`, dominio público) y GeoNames `cities1000`
+  (CC BY 4.0), consultadas el 2026-12-25. Encuadre: el `bbox` de arriba, salvo en 16 archipiélagos y territorios pequeños.
 
 ## Casos especiales
 
@@ -70,5 +88,6 @@ Necesita uv y tippecanoe:
 ```bash
 uv run --directory pipeline python geo/build_countries.py
 uv run --directory pipeline python geo/build_provinces.py   # también regenera las dos variantes de data/poc/
+uv run --directory pipeline python -m geo.build_country_maps     # data/countries/map/; descarga unos 260 MB
 uv run --directory pipeline pytest
 ```

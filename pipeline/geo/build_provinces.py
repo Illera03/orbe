@@ -6,6 +6,7 @@ Requisitos: uv y tippecanoe >= 2.79. Uso:
 """
 
 import json
+import math
 import re
 import shutil
 import statistics
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+from collections import defaultdict
 from pathlib import Path
 
 SRC = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/{}.geojson"
@@ -25,6 +27,16 @@ A3_FIX = {"SDS": "SSD", "PSX": "PSE", "SAH": "ESH", "KOS": "XKX", "ALD": "ALA", 
 NOT_IN_TABLE = {"SOL", "CYN", "KAS", "IOA", "ATC", "ESB", "WSB", "GIB", "UMI", "CSI", "PGA", "CLP"}
 # Tesela habitual para comparar: el centro de España a z6.
 TYPICAL = (6, 31, 24)
+# Estuarios de EE. UU. que Natural Earth da como mar y sí llevan el límite entre estados: ne_id de la línea -> (O, S, E, N) del río.
+ESTUARIES = {
+    1746750493: (-77.1, 38.7, -77.0, 39.0),  # Potomac en Washington
+    1746750495: (-77.4, 37.9, -76.32, 38.8),  # Potomac hasta la bahía de Chesapeake
+    1746750497: (-75.7, 39.4, -75.4, 39.9),  # Delaware hasta su bahía
+    1746750499: (-75.5, 39.7, -75.0, 40.1),  # Delaware en Filadelfia
+    1746750507: (-74.1, 40.6, -73.9, 41.0),  # Hudson
+    1746750509: (-87.6, 30.28, -87.3, 30.5),  # Perdido
+    1746750517: (-124.02, 46.1, -123.1, 46.3),  # Columbia
+}
 
 
 def load(name: str) -> list[dict]:
@@ -46,6 +58,60 @@ def country(a3: str | None) -> str:
 def iso(code: str) -> str:
     """ISO 3166-2, o vacío si Natural Earth se lo inventa (termina en ~ o no tiene la forma)."""
     return code if re.fullmatch(r"[A-Z]{2}-[A-Z0-9]{1,3}", code or "") else ""
+
+
+def polygons(geom: dict) -> list:
+    return [geom["coordinates"]] if geom["type"] == "Polygon" else geom["coordinates"]
+
+
+def locator(shapes):
+    """`f(lon, lat)`: etiquetas de los polígonos que contienen el punto. `shapes` son pares (etiqueta, anillos)."""
+    rows = defaultdict(list)
+    for label, rings in shapes:
+        for ring in rings:
+            for (x1, y1, *_), (x2, y2, *_) in zip(ring, ring[1:]):
+                for k in range(math.floor(min(y1, y2) * 4), math.floor(max(y1, y2) * 4) + 1):
+                    rows[k].append((x1, y1, x2, y2, label))
+
+    def at(x: float, y: float) -> set:
+        odd = set()
+        for x1, y1, x2, y2, label in rows.get(math.floor(y * 4), ()):
+            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
+                odd ^= {label}
+        return odd
+
+    return at
+
+
+def on_land(lines: list[dict], provinces: list[dict]) -> tuple[list[dict], int, int]:
+    """Las líneas sin sus tramos por el mar, cuántas eran enteras de mar y cuántas se han recortado.
+
+    Un tramo va por el mar si no es borde de ninguna provincia y su punto medio cae fuera de todas. Los polígonos de
+    Natural Earth cubren ríos y lagos interiores, así que esos límites se quedan.
+    """
+    shapes = [(None, rings) for f in provinces for rings in polygons(f["geometry"])]
+    edges = {frozenset((tuple(a), tuple(b))) for _, rings in shapes for r in rings for a, b in zip(r, r[1:])}
+    # Etiqueta por polígono: los que se tocan no se anulan entre sí.
+    at = locator((i, rings) for i, (_, rings) in enumerate(shapes))
+    out, removed, cut = [], 0, 0
+    for f in lines:
+        w, s, e, n = ESTUARIES.get(f["properties"].get("ne_id"), (0, 0, 0, 0))
+        parts, sea = [], False
+        for line in [f["geometry"]["coordinates"]] if f["geometry"]["type"] == "LineString" else f["geometry"]["coordinates"]:
+            run = []
+            for a, b in zip(line, line[1:]):
+                x, y = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2
+                if frozenset((tuple(a), tuple(b))) in edges or (w < x < e and s < y < n) or at(x, y):
+                    if not run:
+                        parts.append(run := [a])
+                    run.append(b)
+                else:
+                    run, sea = [], True
+        removed += not parts
+        cut += bool(parts and sea)
+        if parts:
+            out.append(f | {"geometry": {"type": "MultiLineString", "coordinates": parts}} if sea else f)
+    return out, removed, cut
 
 
 def build(work: Path, out: str, layers: list[str], zmax: int, simplify: int) -> Path:
@@ -85,6 +151,8 @@ def main() -> None:
         load(n)
         for n in ("ne_10m_admin_1_states_provinces", "ne_10m_admin_1_states_provinces_lines", "ne_10m_admin_0_boundary_lines_land")
     )
+    lines, removed, cut = on_land(lines, provinces)
+    print(f"límites por el mar: {removed} líneas quitadas y {cut} recortadas")
     table = {c["a3"] for c in json.loads((DATA / "geo" / "countries.json").read_text(encoding="utf-8"))}
     found = {country(f["properties"]["adm0_a3"]) for f in provinces}
     assert len(provinces) > 4500 and found - table == NOT_IN_TABLE, found - table
