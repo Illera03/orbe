@@ -7,8 +7,11 @@ Al regenerarlo, actualiza `source.accessed` en layers.yaml.
 import csv
 import io
 import json
+import math
+import re
 import subprocess
 import sys
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -19,6 +22,46 @@ SRC = "https://download.geonames.org/export/dump/{}.zip"
 OUT = Path(__file__).resolve().parents[2] / "data" / "layers"
 # Barrios (PPLX) y lugares históricos, abandonados o destruidos: no son ciudades de hoy.
 EXCLUDED = {"PPLX", "PPLH", "PPLCH", "PPLQ", "PPLW"}
+MIN_POPULATION = 1_000  # salvo capitales: fuera «Thomas Magena home» (0); quedan sedes de gobierno como Brades
+# Fichas duplicadas y distritos numerados: «Redford DUPLICATE OF https://…», «Paris 15 Vaugirard», «Seen (Kreis 3)».
+JUNK = re.compile(r"duplicate|https?:|\(Kreis \d+\)", re.I)
+NUMBERED = re.compile(r"(.+?) \d\d\b")
+# Tres fichas idénticas de Cachemira con 1.439.567 habitantes: una población imposible.
+WRONG = {"1431383", "1431384", "13734198"}
+# Distritos de más de 100.000 habitantes que GeoNames da como ciudades (ids por ciudad, revisados a mano el 2026-12-25 con las
+# clases de Wikidata). Solo partes de la propia ciudad, ya contadas en su población, no los municipios de su área metropolitana.
+DISTRICTS = {
+    "Ciudad de México": """3526683 3514674 3530139 3515428 3827409 3514450 3532497 3526700 3827408 3827406 3515463
+        3523760 3530049""",
+    "Estambul": """747323 742394 751324 7627067 738377 738329 747340 7628420 7628416 741763 6947637
+        747158 739549 737071 750662 6947639""",
+    "Esmirna y Ankara": """7701384 320857 308988 306641 320257 6955677""",
+    "Bangkok": """7026720 7026886 7027003 1619485 7026785 7026787 1608236 1619532 7026776 6694101 6845329
+        7026837 1607782 1605403 1619460 7026999 7026898 7027001 7026833 6908641 1610858 1605843
+        8355932""",
+    "Hanói": """8616121 1564064 13405933 8616127 8616118 8616113 7289846 1566566 13680023 8616124""",
+    "Ciudad Ho Chi Minh": """9645085 9645084 9645072 9645086 9645071 9645073 1581461""",
+    "Shanghái": """1798524 1800480 1816917 1798439 1787375 1787957 1815611 1808090 8307452""",
+    "Tokio": """8469289 8469284 8715035 8469285 13353696 13353695""",
+    "Taipéi": """1671467""",
+    "Hong Kong": """1931681 1818953 1818304 1819607 1818379 1819757""",
+    "Singapur": """1880159 1880283 1880348 1880574 1881953 1881955 1882155 1882316 1884365 1884367 1884382
+        1884386 1884737 7289760""",
+    "Kuala Lumpur": """1735162 1777077 11054399 12750606 13118233 13118362""",
+    "Daca": """1199503 1209106 9827976 11876505 13589478""",
+    "Pionyang y Bagdad": """1874533 7802746""",
+    "Luanda": """2239888 10627325 13546341 13546342 13546343""",
+    "Conakry y Lagos": """2422488 2566633""",
+    "Nueva York": """5110302 5133273 5125771 5110266 5139568""",
+    "Montreal": """13546323 13546324 13546319 13546322 13546316 13546317""",
+    "Ottawa": """5962204 6087029 8556295""",
+    "La Habana y Río de Janeiro": """3568342 7290718""",
+    "Londres": """2646003 2634341 2655775 2656333 11777624 2636503 2651817 2646277 2649997 2647425 2635608
+        2634838 2651621""",
+    "Varsovia": """755330 757065 764484 776029 776103 776251 6545326 6545348""",
+    "Madrid, Roma, Bratislava y Moscú": """3124964 3125239 3183539 3058213 511510 569273""",
+}
+SAME_KM = 10  # dos fichas con el mismo nombre y región a menos distancia son la misma ciudad
 GAP, MAX_ZOOM = 40, 8  # px entre ciudades y zoom en el que ya salen todas
 CAPITAL_BONUS = 4  # al repartir los zooms, una capital cuenta como una ciudad con cuatro veces su población
 
@@ -43,8 +86,35 @@ def alternate_names(rows, main: dict[str, str]) -> dict[tuple[str, str], str]:
     return {k: rank[-1] for k, rank in best.items()}
 
 
+def plain(name: str) -> str:
+    name = unicodedata.normalize("NFKD", name.casefold())
+    return re.sub(r"\bcity\b|[^\w\s]|\s", "", name)
+
+
+def km(a: list[str], b: list[str]) -> float:
+    (y1, x1), (y2, x2) = ((float(c[4]), float(c[5])) for c in (a, b))
+    return 111.2 * math.hypot(y1 - y2, (x1 - x2) * math.cos(math.radians(y1)))
+
+
+def real_cities(cities: list[list[str]]) -> list[list[str]]:
+    """Sin barrios ni distritos, fichas de borrador ni repetidas; de dos iguales queda la capital o la más poblada."""
+    known = {(c[8], c[1]) for c in cities}
+    skip = WRONG.union(*(ids.split() for ids in DISTRICTS.values()))
+    kept, seen = [], {}
+    for c in sorted(cities, key=lambda c: (c[7] != "PPLC", -int(c[14]), int(c[0]))):
+        numbered = NUMBERED.match(c[1])
+        if (c[7] in EXCLUDED or c[0] in skip or JUNK.search(c[1]) or (numbered and (c[8], numbered[1]) in known)
+                or (int(c[14]) < MIN_POPULATION and c[7] != "PPLC")):
+            continue
+        same = seen.setdefault((c[8], c[10], plain(c[1])), [])
+        if all(km(c, other) > SAME_KM for other in same):
+            same.append(c)
+            kept.append(c)
+    return kept
+
+
 def features(cities: list[list[str]], names: dict[tuple[str, str], str]) -> list[dict]:
-    rows = [(c[0], c[1], float(c[5]), float(c[4]), c[7] == "PPLC", int(c[14])) for c in cities if c[7] not in EXCLUDED]
+    rows = [(c[0], c[1], float(c[5]), float(c[4]), c[7] == "PPLC", int(c[14])) for c in real_cities(cities)]
     rows.sort(key=lambda r: (-r[5] * (CAPITAL_BONUS if r[4] else 1), int(r[0])))
     zooms = min_zooms([(r[2], r[3]) for r in rows], GAP, MAX_ZOOM)
     return [
