@@ -7,11 +7,11 @@ import io
 import json
 import re
 import sys
-import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
 from sources import cldr
+from sources.web import get
 
 URL = (
     "https://www.un.org/development/desa/pd/sites/www.un.org.development.desa.pd/files/"
@@ -22,12 +22,6 @@ YEAR = "2024"
 # Códigos de zona del Excel: desde 900 son agregados (mundo, continentes, grupos de renta), salvo «Others», origen sin detallar.
 WORLD, OTHERS = 900, 2003
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
-
-
-def fetch(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "data-pipeline/1.0"})
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        return resp.read()
 
 
 def rows(xlsx: bytes) -> list[tuple[int, int, int]]:
@@ -79,7 +73,7 @@ def flows(table: list[tuple[int, int, int]], codes: dict[int, str]) -> tuple[lis
 
 
 def layer(valid: set[str]) -> list[list]:
-    mappings = json.loads(fetch(cldr.URL.format(version=cldr.VERSION, name="cldr-core/supplemental/codeMappings")))
-    pairs, others, no_country = flows(rows(fetch(URL)), numeric_codes(mappings, valid))
+    mappings = get(cldr.URL.format(version=cldr.VERSION, name="cldr-core/supplemental/codeMappings"), parse=json.loads)
+    pairs, others, no_country = flows(get(URL, parse=rows, timeout=120), numeric_codes(mappings, valid))
     print(f"[undesa] fuera: {others} personas de origen sin detallar y {no_country} de territorios sin fila propia", file=sys.stderr)
     return pairs
