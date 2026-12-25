@@ -1,6 +1,7 @@
 import type { AddProtocolAction } from 'maplibre-gl'
 import { describe, expect, it, vi } from 'vitest'
-import { lazyPmtilesTiles, preloadPmtiles, RangeOrWholeSource } from '../src/map/pmtiles'
+import type * as maplibregl from 'maplibre-gl'
+import { lazyPmtilesTiles, preloadPmtiles, RangeOrWholeSource, recoverSources, RETRY_MS } from '../src/map/pmtiles'
 
 let load: AddProtocolAction
 vi.mock('maplibre-gl', () => ({ addProtocol: (_name: string, action: AddProtocolAction) => (load = action) }))
@@ -37,10 +38,62 @@ describe('lazyPmtilesTiles', () => {
     expect(tiles).toMatch(/^pmtiles:\/\/.*l\.pmtiles\/\{z\}\/\{x\}\/\{y\}$/)
     await flush()
     expect(fetch).not.toHaveBeenCalled()
-    const tile = () => load({ url: tiles.replace('{z}/{x}/{y}', '4/8/5'), type: 'arrayBuffer' }, new AbortController())
-    await expect(tile()).rejects.toThrow('red caída')
-    await expect(tile()).rejects.toThrow('red caída')
-    expect(fetch).toHaveBeenCalledTimes(2)
+    vi.useFakeTimers()
+    const tile = (abort = new AbortController()) => load({ url: tiles.replace('{z}/{x}/{y}', '4/8/5'), type: 'arrayBuffer' }, abort)
+    // Cada petición se repite una vez, y las dos piden de nuevo la cabecera.
+    for (const times of [2, 4]) {
+      const failed = expect(tile()).rejects.toThrow('red caída')
+      await vi.advanceTimersByTimeAsync(RETRY_MS - 1)
+      expect(fetch).toHaveBeenCalledTimes(times - 1)
+      await vi.advanceTimersByTimeAsync(1)
+      await failed
+      expect(fetch).toHaveBeenCalledTimes(times)
+    }
+    // Una tesela que ya no hace falta no se repite.
+    const abort = new AbortController()
+    const gone = expect(tile(abort)).rejects.toThrow()
+    await vi.advanceTimersByTimeAsync(1)
+    abort.abort()
+    await vi.advanceTimersByTimeAsync(RETRY_MS)
+    await gone
+    expect(fetch).toHaveBeenCalledTimes(5)
+    vi.useRealTimers()
+  })
+})
+
+describe('recoverSources', () => {
+  it('al volver la red o al mover el mapa repite lo que falló, una vez, y una fuente sin describir entera', () => {
+    const network = new EventTarget()
+    vi.stubGlobal('addEventListener', network.addEventListener.bind(network))
+    vi.stubGlobal('removeEventListener', network.removeEventListener.bind(network))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const on: Record<string, (e?: unknown) => void> = {}
+    const setUrl = vi.fn()
+    const refreshTiles = vi.fn()
+    const map = {
+      style: {}, refreshTiles,
+      getSource: (id: string) => (id === 'quitada' ? undefined : { url: `pmtiles://${id}`, setUrl }),
+      on: (type: string, fn: () => void) => (on[type] = fn),
+      off: (type: string) => delete on[type],
+    } as unknown as maplibregl.Map
+    const stop = recoverSources(map)
+    const error = new Error('red caída')
+    const tile = (x: number) => ({ tileID: { canonical: { z: 5, x, y: 1 } } })
+    on.error({ error, sourceId: 'provinces', tile: tile(1) })
+    on.error({ error, sourceId: 'provinces', tile: tile(2) })
+    on.error({ error, sourceId: 'quitada', tile: tile(3) })
+    on.error({ error, sourceId: 'countries' })
+    on.error({ error })
+    network.dispatchEvent(new Event('online'))
+    expect(refreshTiles.mock.calls).toEqual([['provinces', [{ z: 5, x: 1, y: 1 }, { z: 5, x: 2, y: 1 }]]])
+    expect(setUrl.mock.calls).toEqual([['pmtiles://countries']])
+    on.moveend()
+    expect(refreshTiles).toHaveBeenCalledOnce()
+    on.error({ error, sourceId: 'provinces', tile: tile(1) })
+    on.moveend()
+    expect(refreshTiles).toHaveBeenCalledTimes(2)
+    stop()
+    expect(on).toEqual({})
   })
 })
 
