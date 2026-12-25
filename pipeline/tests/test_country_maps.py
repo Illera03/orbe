@@ -2,6 +2,8 @@
 
 import gzip
 import json
+from collections import Counter
+from pathlib import Path
 
 import pytest
 
@@ -98,6 +100,16 @@ def test_fichero_publicado(path):
     assert all(-180 <= x <= 180 and -90 <= y <= 90 for part in data["outline"]["coordinates"] for x, y in part)
     assert len(data["cities"]) <= cm.MAX_CITIES
     assert all(c["name"]["es"] and c["name"]["en"] for c in data["cities"])
+
+
+def test_ninguna_provincia_falta_sin_estar_excluida():
+    # Provincias de la fuente por país, {ne_id: nombre en inglés}, de ne_10m_admin_1_states_provinces v5.1.2.
+    source = json.loads((Path(__file__).parent / "fixtures" / "provinces_ne.json").read_text(encoding="utf-8"))
+    assert cm.EXCLUDED <= {int(i) for names in source.values() for i in names}
+    for path in FILES:
+        published = Counter(f["properties"].get("name", {}).get("en") for f in json.loads(path.read_bytes())["provinces"]["features"])
+        expected = Counter(name for i, name in source[path.stem].items() if int(i) not in cm.EXCLUDED)
+        assert published == expected, (path.stem, expected - published, published - expected)
 
 
 def test_capital_en_todos_los_que_la_tienen():
