@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { loadCountryMap, type CountryMapData } from '../state/data'
 import { useAppStore } from '../state/store'
 import { LazyBoundary, lazyChunk } from './LoadError'
-import { numberFormat } from './rankingOrder'
 
 const MapCanvas = lazyChunk(async () => ({ default: (await import('./PlotCanvas')).MapCanvas }))
 
@@ -95,7 +94,7 @@ export function CountryMap({ name, data, sectionRef }: { name: string; data: Loa
                   {c.population !== undefined && (
                     <span className="country__muted">
                       {', '}
-                      {t('country.map.population', { value: numberFormat(language, 0).format(c.population) })}
+                      {t('country.map.population', { value: new Intl.NumberFormat(language).format(c.population) })}
                     </span>
                   )}
                 </li>
