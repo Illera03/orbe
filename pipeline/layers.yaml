@@ -271,7 +271,7 @@
 # - Los del 2026-12-04 (copia del 2026-12-22): «Except where otherwise indicated, content on the GVP Website is made available
 #   under the Creative Commons Zero (CC0) Public Domain Dedication license terms.» y «Although no attribution or notification is
 #   required under CC0, we request that users support our ongoing work by acknowledging GVP as the content source».
-# `commercial: false` se mantiene por prudencia.
+# `commercial: false` se mantiene por prudencia y, sin confirmar los términos en vivo, el id no es CC0-1.0 sino `GVP-terms`.
 # La versión de la cita no viene en los datos: sale de https://volcano.si.edu/gvp_votw.cfm (copia del 2026-12-23) y se cambia
 # a mano, con su fecha y su DOI, cuando la actualización mensual traiga cambios en esta capa.
 - id: volcanes
@@ -311,7 +311,7 @@
     name: Global Volcanism Program, Smithsonian Institution
     url: https://volcano.si.edu/
   license:
-    id: CC0-1.0
+    id: GVP-terms
     url: https://volcano.si.edu/gvp_termsofuse.cfm
     attribution: "Global Volcanism Program, 2026. [Database] Volcanoes of the World (v. 5.4.1; 15 Nov 2026). Distributed by Smithsonian Institution, compiled by Venzke, E. https://doi.org/10.5479/si.GVP.VOTW5-2026.5.4"
     commercial: false
