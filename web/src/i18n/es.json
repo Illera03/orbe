@@ -118,6 +118,7 @@
     "flow": "{{origin}} → {{destination}}",
     "flowsWorld": "Los {{max}} mayores del mundo",
     "flowsCountry": "Hasta {{max}} con destino en el país elegido y {{max}} con origen en él",
+    "flowsNone": "No hay datos del país elegido",
     "flowsArrow": "La flecha apunta al destino.",
     "origin": "Origen",
     "destination": "Destino"

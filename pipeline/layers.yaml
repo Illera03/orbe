@@ -17,7 +17,8 @@
 #   color      Nombre de un token de web/src/theme/tokens.ts, nunca un color.
 #   icon       Opcional: trazado SVG (atributo `d`) sobre un lienzo de 24×24.
 #   size       Opcional: diámetro de los puntos o grosor de las líneas y flujos, en px. `domain` [mín, máx] de `property`
-#              va linealmente a `range` [mín, máx]; fuera del dominio se queda en el extremo.
+#              va linealmente a `range` [mín, máx]; fuera del dominio se queda en el extremo. En `flows` no hay `domain`:
+#              `range` va de 0 al mayor de los flujos que se ven.
 #   minzoom    Opcional: zoom desde el que se ve cada elemento. `steps` son pares [valor de `property`, zoom] con valores
 #              crecientes; vale el último par cuyo valor no supera al del elemento (por debajo del primero, el primero).
 # fields       Lo que enseña el tooltip, en orden.
@@ -131,7 +132,7 @@
     type: flows
   style:
     color: migration
-    size: { property: value, domain: [1000000, 9000000], range: [1.5, 8] }
+    size: { property: value, range: [1.5, 8] }
   fields:
     - property: value
       label: { es: Personas, en: People }

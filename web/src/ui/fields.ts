@@ -60,9 +60,9 @@ function flowTitle({ origin, destination }: Properties, language: Language, t: T
   return { text: t('layers.flow', { origin: name(origin), destination: name(destination) }) }
 }
 
-/** Qué flujos se ven, según haya o no un país elegido. */
-export const flowScope = (country: string | null, t: TFunction) =>
-  country ? t('layers.flowsCountry', { max: FLOW_LIMIT.country }) : t('layers.flowsWorld', { max: FLOW_LIMIT.world })
+/** Qué flujos se ven, según haya o no un país elegido; `none`, si ese país no tiene ninguno. */
+export const flowScope = (country: string | null, none: boolean, t: TFunction) =>
+  country && none ? t('layers.flowsNone') : country ? t('layers.flowsCountry', { max: FLOW_LIMIT.country }) : t('layers.flowsWorld', { max: FLOW_LIMIT.world })
 
 /** Título y filas de un elemento, en el orden de `fields`; las filas sin valor no salen. */
 export function describeFeature(layer: Pick<Layer, 'fields' | 'kind'>, properties: Properties, language: Language, t: TFunction) {

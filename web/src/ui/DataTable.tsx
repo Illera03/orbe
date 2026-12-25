@@ -4,12 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { valuesForYear } from '../map/colorScale'
 import { loadFlows } from '../map/flows'
 import { useOverlayStore } from '../map/overlays'
-import { loadData, loadIndicator, type IndicatorData, type IndicatorMeta, type LayerField } from '../state/data'
+import { loadData, loadIndicator, type IndicatorData, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import { loadCountries, type Country } from './countryIndex'
-import { flowScope, regionNames, yearFormat, type FieldValue } from './fields'
+import { flowScope, yearFormat, type FieldValue } from './fields'
 import { focusFallback } from './LoadError'
-import { featureRows, tableRows, valueFormat, type FeatureSort, type Sort, type SortKey, type TableView } from './table'
+import { featureRows, layerFields, nameFlows, tableRows, valueFormat, type FeatureSort, type Sort, type SortKey, type TableView } from './table'
 
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const
 
@@ -214,24 +214,14 @@ function LayerTable({ view: { id, name, layer, variant, year } }: { view: Extrac
   }, [data, url, country])
 
   const flows = data.type === 'flows'
-  const fields = useMemo(() => {
-    const ends = (['origin', 'destination'] as const).map((property): LayerField => {
-      const label = t(`layers.${property}`)
-      return { property, label: { es: label, en: label }, format: 'text' }
-    })
-    return [...(flows ? ends : []), ...[...layer.fields].sort((a, b) => Number(!!b.title) - Number(!!a.title))]
-  }, [layer, flows, t])
-  const named = useMemo(() => {
-    if (!flows || !features) return features ?? NONE
-    const region = regionNames(language)
-    return features.map(({ properties: p }) => ({ properties: { ...p, origin: region(p?.origin), destination: region(p?.destination) } }))
-  }, [features, flows, language])
+  const fields = useMemo(() => layerFields(layer, t), [layer, t])
+  const named = useMemo(() => (flows ? nameFlows(features ?? NONE, language) : (features ?? NONE)), [features, flows, language])
   const rows = useMemo(() => featureRows(named, fields, language, t, sort), [named, fields, language, t, sort])
   const caption = [
     name[language],
     variant?.name[language],
     year !== undefined && t('layers.dataFrom', { year: yearFormat(language)(year) }),
-    flows && flowScope(country, t),
+    flows && flowScope(country, features?.length === 0, t),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -258,7 +248,7 @@ function LayerTable({ view: { id, name, layer, variant, year } }: { view: Extrac
       }))}
       rows={rows.map((cells, i) => ({ key: String(i), cells }))}
     >
-      {!features ? <Status failed={failed} error={fromMap ? t('layers.unavailable') : undefined} /> : !features.length && <p className="table__status">{t('table.empty')}</p>}
+      {!features ? <Status failed={failed} error={fromMap ? t('layers.unavailable') : undefined} /> : !features.length && !flows && <p className="table__status">{t('table.empty')}</p>}
     </Grid>
   )
 }

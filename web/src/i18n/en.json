@@ -118,6 +118,7 @@
     "flow": "{{origin}} → {{destination}}",
     "flowsWorld": "The {{max}} largest in the world",
     "flowsCountry": "Up to {{max}} to the selected country and {{max}} from it",
+    "flowsNone": "No data for the selected country",
     "flowsArrow": "Arrows point to the destination.",
     "origin": "Origin",
     "destination": "Destination"

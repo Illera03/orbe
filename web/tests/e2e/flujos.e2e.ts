@@ -81,6 +81,37 @@ test.describe('flujos en escritorio', () => {
     await expect(tabla.getByRole('row').nth(1)).toHaveText('ArgeliaFrancia3.000.000')
     await axe(page)
   })
+
+  test('sin datos de un país, la leyenda lo dice', async ({ page }) => {
+    await page.route(`**/data/${capa.data.file}`, (r) => r.fulfill({ json: FLUJOS }))
+    await page.goto(`./?capas=${capa.id}&pais=XKX`)
+    const leyenda = page.getByRole('region', { name: es.dock.legend })
+    await expect(leyenda).toContainText(es.layers.flowsNone, LENTO)
+    await expect(leyenda).not.toContainText('Hasta 15')
+  })
+})
+
+test.describe('flujos: toques', () => {
+  test.use({ viewport: { width: 1280, height: 800 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+
+  test('en tierra, a un lado del arco se elige el país, en una sola entrada del historial', async ({ page }) => {
+    // 150 px por encima del centro, para no caer en la hoja: el arco sobre el norte de Argelia, a unos 32° N.
+    const centro = await abrir(page, '&pais=FRA&proyeccion=plano', [2.7, 15])
+    const [x, y] = [centro.x, centro.y - 150]
+    const arco = page.getByRole('complementary', { name: ARCO })
+    const entradas = () => page.evaluate(() => history.length)
+    await page.touchscreen.tap(x, y)
+    await expect(arco).toBeVisible()
+    const antes = await entradas()
+    // Dentro del margen táctil del arco, pero sobre Argelia y fuera de lo que se dibuja; lejos del otro toque, para que no sea un doble toque.
+    await page.touchscreen.tap(x + 11, y + 40)
+    await expect(page.locator('#map')).toHaveAttribute('data-selected', 'DZA')
+    await expect(arco).toHaveCount(0)
+    expect(await entradas()).toBe(antes + 1)
+    await page.goBack()
+    await expect(arco).toBeVisible()
+    await expect(page.locator('#map')).toHaveAttribute('data-selected', 'FRA')
+  })
 })
 
 test.describe('flujos en móvil', () => {

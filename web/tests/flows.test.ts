@@ -28,13 +28,23 @@ describe('flowFeatures', () => {
   it('va del origen al destino, con sus alfa-2 y el valor, y se salta un país desconocido', () => {
     const { features } = flowFeatures([['MAR', 'ESP', 5], ['XXX', 'ESP', 4]], countries)
     expect(features).toHaveLength(1)
-    expect(features[0].properties).toEqual({ origin: 'MA', destination: 'ES', value: 5 })
+    expect(features[0].properties).toEqual({ origin: 'MA', destination: 'ES', value: 5, share: 1 })
     const [from, to] = ['MAR', 'ESP'].map((a3) => countries.find((c) => c.a3 === a3)!.point)
     const { coordinates } = features[0].geometry
     for (const k of [0, 1]) {
       expect(coordinates[0][k]).toBeCloseTo(from[k])
       expect(coordinates.at(-1)![k]).toBeCloseTo(to[k])
     }
+  })
+
+  it('el grosor es la fracción del mayor a la vista', () => {
+    const { features } = flowFeatures([['MAR', 'ESP', 8], ['FRA', 'ESP', 2]], countries)
+    expect(features.map((f) => f.properties.share)).toEqual([1, 0.25])
+    expect(flowFeatures([], countries).features).toEqual([])
+  })
+
+  it('cada arco lleva puntos de sobra para verse curvo', () => {
+    expect(line([['BRA', 'JPN', 1]])).toHaveLength(65)
   })
 
   it('cruza el antimeridiano por el lado corto y sin saltos', () => {

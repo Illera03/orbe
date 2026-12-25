@@ -10,10 +10,12 @@ export type Flow = [origin: string, destination: string, value: number]
 export const FLOW_LIMIT = { world: 50, country: 15 } as const
 
 /** Propiedades de cada arco; los países, en alfa-2 para nombrarlos con `Intl.DisplayNames`. */
-export interface FlowProperties {
+export type FlowProperties = {
   origin: string
   destination: string
   value: number
+  /** Fracción del mayor de los que se ven (de 0 a 1): da el grosor. */
+  share: number
 }
 
 /** Cuánto se abren los dos arcos de una pareja con ambos sentidos a la vista: de otro modo irían uno sobre otro. */
@@ -42,6 +44,7 @@ export function visibleFlows(flows: readonly Flow[], country: string | null): Fl
 export function flowFeatures(flows: readonly Flow[], countries: readonly Country[]): GeoJSON.FeatureCollection<GeoJSON.LineString, FlowProperties> {
   const byCode = new Map(countries.map((c) => [c.a3, c]))
   const shown = new Set(flows.map(([from, to]) => from + to))
+  const max = Math.max(...flows.map((f) => f[2]))
   return {
     type: 'FeatureCollection',
     features: flows.flatMap(([from, to, value]) => {
@@ -50,7 +53,7 @@ export function flowFeatures(flows: readonly Flow[], countries: readonly Country
       return [
         {
           type: 'Feature',
-          properties: { origin: a.a2, destination: b.a2, value },
+          properties: { origin: a.a2, destination: b.a2, value, share: value / max },
           geometry: { type: 'LineString', coordinates: arcBetween(a, b, shown.has(to + from) ? PAIR_BOW : 0) },
         },
       ]

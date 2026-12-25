@@ -97,7 +97,8 @@ export interface LayerStyle {
   color: string
   /** Atributo `d` de un trazado SVG sobre un lienzo de 24×24. */
   icon?: string
-  size?: { property: string; domain: [number, number]; range: [number, number] }
+  /** Sin `domain` en los flujos: su tamaño va de 0 al mayor de los que se ven. */
+  size?: { property: string; domain?: [number, number]; range: [number, number] }
   minzoom?: { property: string; steps: [value: number, zoom: number][] }
 }
 
