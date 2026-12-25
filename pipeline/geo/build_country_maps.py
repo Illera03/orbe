@@ -40,6 +40,21 @@ SOURCES = [
 # toda la población) y no por Kiritimati, y en Turcas y Caicos y en Pitcairn falta la isla capital, que 1:50m no dibuja.
 FRAMES = {"KIR": (172.5, -3.0, 177.2, 3.6), "PCN": (-130.8, -25.2, -124.7, -23.8), "TCA": (-72.5, 21.1, -71.0, 22.0)}
 MIN_SEEN = 0.9  # parte del país que debe caber en el encuadre de countries.json; si no, se calcula con las islas de 1:10m
+# Provincias que se quedan fuera (ne_id): están fuera del encuadre y dibujarlas dejaría ilegible el resto, o no son una provincia
+# más. Las demás salen siempre, aunque el encuadre las deje fuera (Hawái). Un test compara la lista con la fuente.
+EXCLUDED = {
+    1159311355, 1159311599, 1159315647, 1159315617, 1159315621,  # Francia: Guayana, Martinica, Guadalupe, Reunión y Mayotte
+    1159315527, 1159316513, 1159316511,  # Países Bajos: Bonaire, San Eustaquio y Saba
+    1159315481, 1159315959,  # Santa Elena: Tristán de Acuña y Ascensión
+    1159315815, 1159316587,  # Mauricio: Agaléga y Rodrigues
+    1159317947, 1159317941, 1159317943,  # Tierras Australes Francesas: Dispersas, Crozet, San Pablo y Nueva Ámsterdam
+    1159315469,  # Noruega: Bouvet
+    1159315603, 1159313269,  # Australia: Macquarie (de Tasmania) y Lord Howe (de Nueva Gales del Sur)
+    1159315503, 1159315483,  # Nueva Zelanda: Tokelau y Kermadec (sin habitantes)
+    1159315645,  # China: Paracelso, en disputa y sin dibujar en el mapa principal
+    1159315561, 1159315631, 1159315543, 1159315611,  # islotes sin nombre de Anguila, Colombia, Venezuela y Kiribati
+}
+FAR_SHARE = 0.01  # de una provincia fuera del encuadre, solo las islas con al menos esta parte de la mayor
 MARGIN = 0.02  # grados: el bbox sale de 1:50m y redondeado
 MAX_GZIP = 30 * 1024
 SIZE = 350  # px del lado mayor del mapa en la ficha: de aquí salen las tolerancias
@@ -302,16 +317,19 @@ def main() -> None:
         whole[country(f["properties"]["adm0_a3"])] += polygons(f["geometry"])
     frames = {a3: FRAMES.get(a3) or frame_of(c["bbox"], whole[a3]) for a3, c in countries.items()}
     print("encuadre propio:", {a3: f for a3, f in frames.items() if f != countries[a3]["bbox"]})
-    provinces = defaultdict(list)
+    provinces, far = defaultdict(list), defaultdict(list)  # `far`: cajas de las islas que salen fuera del encuadre
     for f in raw:
         a3 = country(f["properties"]["adm0_a3"])
         if a3 not in countries:
             continue
+        if f["properties"]["ne_id"] in EXCLUDED:
+            continue
         polys = sorted(polygons(f["geometry"]), key=lambda poly: -abs(ring_area(poly[0])))
         inside = [poly for poly in polys if in_frame(*middle(poly[0]), frames[a3])]
-        # Con su isla mayor fuera, la provincia no sale: del noroeste de Hawái solo entraría un islote.
-        if inside and (inside[0] is polys[0] or a3 in FRAMES):
-            provinces[a3].append((province_name(f["properties"]), inside))
+        if not inside or (inside[0] is not polys[0] and a3 not in FRAMES):
+            inside = [poly for poly in polys if abs(ring_area(poly[0])) >= FAR_SHARE * abs(ring_area(polys[0][0]))]
+            far[a3] += [[side(p[i] for p in poly[0]) for side, i in ((min, 0), (min, 1), (max, 0), (max, 1))] for poly in inside]
+        provinces[a3].append((province_name(f["properties"]), inside))
 
     def read(body):
         with zipfile.ZipFile(io.BytesIO(body)) as z:
@@ -329,7 +347,7 @@ def main() -> None:
         # haber. Las capitales entran siempre: Nicosia queda justo al otro lado de la línea.
         if c[0] in SKIP or c[7] == SKIP_CLASS:
             continue
-        if a3 and in_frame(lon, lat, frames[a3]) and (c[7] == "PPLC" or owner(lon, lat) <= {a3}):
+        if a3 and any(in_frame(lon, lat, f) for f in (frames[a3], *far[a3])) and (c[7] == "PPLC" or owner(lon, lat) <= {a3}):
             cities[a3].append({"id": c[0], "pplc": c[7] == "PPLC", "seat": c[7].startswith(("PPLA", "PPLC")),
                                "lon": lon, "lat": lat, "population": int(c[14]),
                                "name": {"es": names.get((c[0], "es"), c[1]), "en": names.get((c[0], "en"), c[1])}})
