@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-24",
+  "generated": "2026-12-25",
   "layers": [
     {
       "id": "terremotos",
@@ -94,6 +94,277 @@
         "id": "US-PD",
         "url": "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits",
         "attribution": "U.S. Geological Survey",
+        "commercial": true
+      }
+    },
+    {
+      "id": "ciudades",
+      "name": {
+        "es": "Ciudades",
+        "en": "Cities"
+      },
+      "description": {
+        "es": "Ciudades de más de 15.000 habitantes y capitales. El tamaño indica la población. Al acercarte aparecen las más pequeñas.",
+        "en": "Cities with more than 15,000 people, plus capitals. Size shows population. Zoom in to see smaller ones."
+      },
+      "kind": "points",
+      "data": {
+        "type": "pmtiles",
+        "sourceLayer": "cities",
+        "file": "layers/ciudades.pmtiles"
+      },
+      "style": {
+        "color": "city",
+        "size": {
+          "property": "population",
+          "domain": [
+            15000,
+            10000000
+          ],
+          "range": [
+            5,
+            16
+          ]
+        }
+      },
+      "fields": [
+        {
+          "property": {
+            "es": "name_es",
+            "en": "name_en"
+          },
+          "label": {
+            "es": "Ciudad",
+            "en": "City"
+          },
+          "format": "text",
+          "title": true
+        },
+        {
+          "property": "population",
+          "label": {
+            "es": "Población",
+            "en": "Population"
+          },
+          "format": "number",
+          "decimals": 0
+        },
+        {
+          "property": "status",
+          "label": {
+            "es": "Categoría",
+            "en": "Status"
+          },
+          "format": "text"
+        }
+      ],
+      "source": {
+        "name": "GeoNames, cities15000",
+        "url": "https://www.geonames.org/",
+        "accessed": "2026-12-25"
+      },
+      "license": {
+        "id": "CC-BY-4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
+        "attribution": "GeoNames (geonames.org), CC BY 4.0",
+        "commercial": true
+      }
+    },
+    {
+      "id": "aeropuertos",
+      "name": {
+        "es": "Aeropuertos",
+        "en": "Airports"
+      },
+      "description": {
+        "es": "Aeropuertos con vuelos regulares de pasajeros. De lejos se ven los más grandes; al acercarte aparecen los demás.",
+        "en": "Airports with regular passenger flights. The largest show first; zoom in to see the rest."
+      },
+      "kind": "points",
+      "data": {
+        "type": "geojson",
+        "file": "layers/aeropuertos.json"
+      },
+      "style": {
+        "color": "airport",
+        "icon": "M12 1C13.2 1 14 2.4 14 4.2V9L23 14.6V17.2L14 14.6V19.2L17.2 21.4V23.4L12 22L6.8 23.4V21.4L10 19.2V14.6L1 17.2V14.6L10 9V4.2C10 2.4 10.8 1 12 1Z",
+        "minzoom": {
+          "property": "zoom",
+          "steps": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              7,
+              7
+            ]
+          ]
+        }
+      },
+      "fields": [
+        {
+          "property": "name",
+          "label": {
+            "es": "Aeropuerto",
+            "en": "Airport"
+          },
+          "format": "text",
+          "lang": "en",
+          "title": true
+        },
+        {
+          "property": "iata",
+          "label": {
+            "es": "Código IATA",
+            "en": "IATA code"
+          },
+          "format": "text"
+        },
+        {
+          "property": "city",
+          "label": {
+            "es": "Municipio",
+            "en": "Municipality"
+          },
+          "format": "text",
+          "lang": "en"
+        }
+      ],
+      "source": {
+        "name": "OurAirports",
+        "url": "https://ourairports.com/data/",
+        "accessed": "2026-12-25"
+      },
+      "license": {
+        "id": "Public Domain",
+        "url": "https://ourairports.com/data/",
+        "attribution": "OurAirports",
+        "commercial": true
+      }
+    },
+    {
+      "id": "patrimonio",
+      "name": {
+        "es": "Patrimonio mundial",
+        "en": "World Heritage"
+      },
+      "description": {
+        "es": "Lugares de la Lista del Patrimonio Mundial de la UNESCO, según Wikidata. Un sitio repartido en varios lugares sale una sola vez.",
+        "en": "Places on the UNESCO World Heritage List, according to Wikidata. A site spread over several places appears only once."
+      },
+      "kind": "points",
+      "data": {
+        "type": "geojson",
+        "file": "layers/patrimonio.json"
+      },
+      "style": {
+        "color": "heritage",
+        "icon": "M12 1.5L22.5 7.5V10H1.5V7.5ZM3.5 11.5H7V18H3.5ZM10.25 11.5H13.75V18H10.25ZM17 11.5H20.5V18H17ZM1.5 19.5H22.5V22.5H1.5Z",
+        "minzoom": {
+          "property": "zoom",
+          "steps": [
+            [
+              0,
+              0
+            ],
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              7,
+              7
+            ]
+          ]
+        }
+      },
+      "fields": [
+        {
+          "property": {
+            "es": "name_es",
+            "en": "name_en"
+          },
+          "label": {
+            "es": "Sitio",
+            "en": "Site"
+          },
+          "format": "text",
+          "title": true
+        },
+        {
+          "property": "year",
+          "label": {
+            "es": "Inscrito en",
+            "en": "Inscribed"
+          },
+          "format": "year"
+        },
+        {
+          "property": {
+            "es": "type_es",
+            "en": "type_en"
+          },
+          "label": {
+            "es": "Tipo",
+            "en": "Type"
+          },
+          "format": "text"
+        }
+      ],
+      "source": {
+        "name": "Wikidata",
+        "url": "https://www.wikidata.org/wiki/Property:P757",
+        "accessed": "2026-12-25"
+      },
+      "license": {
+        "id": "CC0-1.0",
+        "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "Wikidata (CC0 1.0)",
         "commercial": true
       }
     }
