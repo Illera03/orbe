@@ -63,6 +63,8 @@ identificador de la UNESCO y enlazar a su ficha no supone republicar sus datos.
   7 Aug 2026). Distributed by Smithsonian Institution, compiled by Venzke, E.
   https://doi.org/10.5479/si.GVP.VOTW5-2026.5.4". Además: "You may not remove any copyright, trademark, or
   other proprietary notices including attribution information".
+- **Actualización (2026-12-25):** los términos cambiaron el 4-12-2026 y ahora citan CC0 «except where otherwise
+  indicated» (copia de archive.org del 22-12-2026, sin confirmar en vivo). Se mantienen las condiciones de abajo: D108.
 - **Veredicto: apto con condiciones** (cita formal con DOI y enlace) mientras Orbe no tenga uso comercial.
   Antes de monetizar, **consultar a Jorge** y pedir confirmación escrita al GVP.
 
