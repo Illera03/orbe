@@ -105,7 +105,7 @@ export function MapCanvas({ map, language, onProvince }: { map: CountryMapFile; 
           projection: { type: 'azimuthal-equal-area', rotate: map.rotate, domain: map.provinces },
           marks: [
             geo(map.provinces, {
-              ariaLabel: (p: CountryMapFile['provinces']['features'][number]) => p.properties.name[language],
+              ariaLabel: (p: CountryMapFile['provinces']['features'][number]) => p.properties.name?.[language],
               fill: 'var(--color-panel-border)',
               stroke: 'var(--color-control-border)',
               strokeOpacity: 0.5,

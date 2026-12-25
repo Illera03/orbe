@@ -215,7 +215,7 @@
     },
     "map": {
       "title": "Country map",
-      "hint": "Tap or hover over an area to see its name.",
+      "hint": "Tap or point at an area to see its name.",
       "alt": "{{name}}: map showing {{parts}}.",
       "outline": "its outline",
       "divisions": "its provinces, states or regions",

@@ -65,7 +65,7 @@ export function CountryMap({ name, data, sectionRef }: { name: string; data: Loa
 
   const map = typeof data === 'string' ? null : data.map
   const cities = map?.cities ?? []
-  const provinces = map?.provinces.features.map((p) => p.properties.name[language]) ?? []
+  const provinces = map?.provinces.features.flatMap((p) => p.properties.name?.[language] ?? []) ?? []
   const list = new Intl.ListFormat(language)
   const parts = [t(provinces.length > 1 ? 'country.map.divisions' : 'country.map.outline'), ...(cities.length ? [t('country.map.mainCities')] : [])]
   return (
@@ -83,31 +83,33 @@ export function CountryMap({ name, data, sectionRef }: { name: string; data: Loa
       <p className="country__map-name country__muted" aria-hidden="true">
         {province ? <strong>{province}</strong> : provinces.length > 1 && t('country.map.hint')}
       </p>
-      {cities.length > 0 && (
-        <details>
-          <summary>{t('country.map.cities', { total: cities.length })}</summary>
-          <ul>
-            {cities.map((c) => (
-              <li key={`${c.lon},${c.lat}`}>
-                {c.name[language]}
-                {c.capital && ` (${t('country.map.capital')})`}
-                {c.population !== undefined && (
-                  <span className="country__muted">
-                    {', '}
-                    {t('country.map.population', { value: numberFormat(language, 0).format(c.population) })}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {provinces.length > 1 && (
-        <details>
-          <summary>{t('country.map.provinces', { total: provinces.length })}</summary>
-          <p>{list.format(provinces.sort(new Intl.Collator(language).compare))}</p>
-        </details>
-      )}
+      <div className="country__map-lists">
+        {cities.length > 0 && (
+          <details>
+            <summary>{t('country.map.cities', { total: cities.length })}</summary>
+            <ul>
+              {cities.map((c) => (
+                <li key={`${c.lon},${c.lat}`}>
+                  {c.name[language]}
+                  {c.capital && ` (${t('country.map.capital')})`}
+                  {c.population !== undefined && (
+                    <span className="country__muted">
+                      {', '}
+                      {t('country.map.population', { value: numberFormat(language, 0).format(c.population) })}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        {provinces.length > 1 && (
+          <details>
+            <summary>{t('country.map.provinces', { total: provinces.length })}</summary>
+            <p>{list.format(provinces.sort(new Intl.Collator(language).compare))}</p>
+          </details>
+        )}
+      </div>
     </section>
   )
 }

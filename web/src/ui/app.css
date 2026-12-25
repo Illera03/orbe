@@ -1823,7 +1823,7 @@ body {
   pointer-events: none;
 }
 
-/* Mapa interior: alto reservado para el dibujo y para el nombre señalado; las dos listas llegan plegadas. */
+/* Mapa interior: alto reservado para el dibujo y para el nombre señalado. */
 .country__map-box {
   height: calc(var(--space-12) * 5.5);
   margin-top: var(--space-3);
@@ -1864,6 +1864,11 @@ body {
 
 .country__map summary {
   font-size: var(--font-size-xs);
+}
+
+/* Dos listas plegadas: al llegar los datos, las gráficas de debajo no se mueven. */
+.country__map-lists {
+  min-height: calc((var(--font-size-xs) * var(--font-line-base) + var(--space-1) * 2) * 2);
 }
 
 .country__map ul,
@@ -1962,6 +1967,10 @@ body {
   .country__map summary,
   .country__sources summary {
     padding: var(--space-3) 0;
+  }
+
+  .country__map-lists {
+    min-height: calc((var(--font-size-xs) * var(--font-line-base) + var(--space-3) * 2) * 2);
   }
 
   .country__close {

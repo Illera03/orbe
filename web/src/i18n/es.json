@@ -215,7 +215,7 @@
     },
     "map": {
       "title": "Mapa del país",
-      "hint": "Toca una zona o pasa el cursor por ella para ver su nombre.",
+      "hint": "Toca o señala una zona para ver su nombre.",
       "alt": "{{name}}: mapa con {{parts}}.",
       "outline": "su contorno",
       "divisions": "sus provincias, estados o regiones",

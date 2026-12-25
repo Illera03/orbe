@@ -181,7 +181,8 @@ export interface City {
 export interface CountryMapFile {
   /** Rotación de la proyección que centra el país. */
   rotate: [number, number]
-  provinces: FeatureCollection<MultiPolygon, { name: Localized }>
+  /** Sin nombre, el terreno que la fuente no asigna a ninguna (Antártida, una isla rusa). */
+  provinces: FeatureCollection<MultiPolygon, { name?: Localized }>
   outline: MultiLineString
   cities: City[]
 }
