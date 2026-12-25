@@ -40,6 +40,24 @@ describe('placeLabels', () => {
     expect(labels[1]).not.toBeNull()
   })
 
+  it('en EE. UU. caben Nueva York, junto a Washington y al borde, y todas las demás', () => {
+    // Posiciones y anchos del mapa a 350 px, de más a menos importante.
+    const usa: [name: string, x: number, y: number, width: number][] = [
+      ['Washington', 327, 145, 67],
+      ['Nueva York', 331, 132, 62],
+      ['Los Ángeles', 186, 208, 68],
+      ['Chicago', 288, 150, 43],
+      ['Houston', 278, 214, 43],
+      ['Jacksonville', 329, 191, 74],
+      ['Seattle', 172, 145, 43],
+      ['Denver', 233, 177, 37],
+      ['El Paso', 233, 215, 43],
+      ['Honolulu', 16, 229, 50],
+    ]
+    const labels = placeLabels(usa.map(([name, x, y, width]) => ({ x, y, width, capital: name === 'Washington' })), { width: 350, height: 264 })
+    expect(usa.filter((_, i) => !labels[i]).map(([name]) => name)).toEqual([])
+  })
+
   it('la capital sale siempre, dentro del marco si cabe', () => {
     const narrow = { width: 80, height: 60 }
     const [capital, other] = placeLabels([{ x: 30, y: 30, width: 78, capital: true }, { x: 32, y: 32, width: 78 }], narrow)
