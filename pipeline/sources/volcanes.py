@@ -24,7 +24,8 @@ def parse(payload: dict) -> dict:
     out = []
     for f, z in zip(rows, zooms):
         p = f["properties"]
-        props = {"name": p["Volcano_Name"], "country": p["Country"], "elevation": p["Elevation"], "last": p["Last_Eruption_Year"]}
+        # El año 0 no existe: la fuente lo da en una fecha aproximada y saldría como «0».
+        props = {"name": p["Volcano_Name"], "country": p["Country"], "elevation": p["Elevation"], "last": p["Last_Eruption_Year"] or None}
         out.append({
             "type": "Feature",
             "geometry": {"type": "Point", "coordinates": [round(c, 3) for c in f["geometry"]["coordinates"]]},

@@ -17,6 +17,11 @@ def test_volcanes():
         volcanes.parse({"numberMatched": 9, "features": rows})
 
 
+def test_volcanes_sin_anio_cero():
+    data = volcanes.parse({"numberMatched": 1, "features": [volcano(1, 0)]})
+    assert "last" not in data["features"][0]["properties"]
+
+
 def test_volcanes_respuesta_vacia(monkeypatch):
     monkeypatch.setattr(volcanes, "get", lambda url, parse: {"numberMatched": 0, "features": []})
     with pytest.raises(ValueError, match="0 volcanes"):
