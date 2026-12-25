@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as maplibregl from 'maplibre-gl'
-import type { StyleSpecification } from 'maplibre-gl'
+import type { LayerSpecification, LineLayerSpecification, StyleSpecification } from 'maplibre-gl'
+import { expression, latest, type StylePropertySpecification } from '@maplibre/maplibre-gl-style-spec'
 import {
   animateProjection,
   bboxOutline,
@@ -22,7 +23,7 @@ import {
   projectionSpec,
   setActiveMap,
 } from '../src/map/globe'
-import { shared } from '../src/theme/tokens'
+import { mapLayers, shared } from '../src/theme/tokens'
 import { mapColors } from '../src/theme/map'
 
 const reduce = { value: false }
@@ -46,22 +47,29 @@ const base: StyleSpecification = {
   ],
 }
 
+// De abajo arriba.
+const PROPIAS = [
+  'countries-nodata', 'countries-fill', 'provinces-line', 'countries-line', 'borders-line', 'borders-disputed',
+  'countries-selected-halo', 'countries-selected',
+]
+
 describe('globeStyle', () => {
-  const style = globeStyle(base, 'dark', 'pmtiles://x', 'globe', 'es')
+  const style = globeStyle(base, 'dark', 'pmtiles://x', 'pmtiles://p/{z}/{x}/{y}', 'globe', 'es')
 
   it('añade los países bajo las etiquetas, con el borde del tema', () => {
-    expect(style.layers.map((l) => l.id)).toEqual(['bg', 'countries-nodata', 'countries-fill', 'countries-line', 'countries-selected-halo', 'countries-selected', 'place', 'shield'])
-    expect(style.layers[3]).toMatchObject({ paint: { 'line-color': mapColors('dark').countryBorder } })
-    expect(style.layers[4]).toMatchObject({ layout: { 'line-join': 'round' }, paint: { 'line-color': mapColors('dark').countrySelectedHalo } })
-    expect(style.layers[5]).toMatchObject({ layout: { 'line-join': 'round' }, paint: { 'line-color': mapColors('dark').countrySelected } })
+    expect(style.layers.map((l) => l.id)).toEqual(['bg', ...PROPIAS, 'place', 'shield'])
+    const layer = (id: string) => style.layers.find((l) => l.id === id)
+    expect(layer('countries-line')).toMatchObject({ paint: { 'line-color': mapColors('dark').countryBorder } })
+    expect(layer('countries-selected-halo')).toMatchObject({ layout: { 'line-join': 'round' }, paint: { 'line-color': mapColors('dark').countrySelectedHalo } })
+    expect(layer('countries-selected')).toMatchObject({ layout: { 'line-join': 'round' }, paint: { 'line-color': mapColors('dark').countrySelected } })
     expect(style.sources.countries).toMatchObject({ type: 'vector', url: 'pmtiles://x', promoteId: 'ISO_A3' })
   })
 
   it('con límites en el mapa base, la coropleta va sobre las carreteras y bajo los límites (dark)', () => {
     const line = (id: string, src: string) => ({ id, type: 'line', source: 'openmaptiles', 'source-layer': src }) as const
     const dark = { ...base, layers: [base.layers[0], base.layers[2], line('road', 'transportation'), line('border', 'boundary'), base.layers[1]] }
-    const ids = globeStyle(dark, 'dark', 'pmtiles://x', 'globe', 'es').layers.map((l) => l.id)
-    expect(ids).toEqual(['bg', 'shield', 'road', 'countries-nodata', 'countries-fill', 'countries-line', 'countries-selected-halo', 'countries-selected', 'border', 'place'])
+    const ids = globeStyle(dark, 'dark', 'pmtiles://x', 'pmtiles://p/{z}/{x}/{y}', 'globe', 'es').layers.map((l) => l.id)
+    expect(ids).toEqual(['bg', 'shield', 'road', ...PROPIAS, 'border', 'place'])
   })
 
   it('globo, atribución completa de OSM y sin cámara que mueva el mapa al cambiar de tema', () => {
@@ -73,12 +81,12 @@ describe('globeStyle', () => {
 })
 
 describe('etiquetas', () => {
-  const style = globeStyle(base, 'dark', 'pmtiles://x', 'globe', 'en')
+  const style = globeStyle(base, 'dark', 'pmtiles://x', 'pmtiles://p/{z}/{x}/{y}', 'globe', 'en')
 
   it('los nombres van en el idioma del estado global, con la transliteración latina y el local de respaldo', () => {
     expect(style.state?.[LANGUAGE_STATE]).toEqual({ default: 'en' })
     expect(style.state?.[PROJECTION_STATE]).toEqual({ default: 'globe' })
-    expect(style.layers[6]).toMatchObject({
+    expect(style.layers.find((l) => l.id === 'place')).toMatchObject({
       layout: {
         'text-field': [
           'coalesce',
@@ -99,7 +107,7 @@ describe('etiquetas', () => {
   })
 
   it('las referencias de carretera no cambian', () => {
-    expect(style.layers[7]).toEqual(base.layers[2])
+    expect(style.layers.find((l) => l.id === 'shield')).toEqual(base.layers[2])
   })
 })
 
@@ -118,9 +126,35 @@ describe('fitGlobeZoom', () => {
 })
 
 describe('fronteras', () => {
-  it('la línea propia (1:50m) se apaga entre z6 y z7, donde manda el mapa base', () => {
-    const line = globeStyle(base, 'light', 'pmtiles://x', 'globe', 'es').layers.find((l) => l.id === 'countries-line')
-    expect(line).toMatchObject({ maxzoom: 7, paint: { 'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, 1, 7, 0] } })
+  const boundary = (id: string, filter: unknown) =>
+    ({ id, type: 'line', source: 'openmaptiles', 'source-layer': 'boundary', filter, paint: { 'line-opacity': 1 } }) as unknown as LayerSpecification
+  const withLimits = {
+    ...base,
+    layers: [...base.layers, boundary('state', ['==', ['get', 'admin_level'], 4]), boundary('country', ['==', ['get', 'admin_level'], 2])],
+  }
+  const { layers, sources } = globeStyle(withLimits, 'light', 'pmtiles://x', 'pmtiles://p/{z}/{x}/{y}', 'globe', 'es')
+  /** Opacidad de cada línea a un zoom; 0 fuera de los suyos. */
+  const opacity = (id: string, zoom: number) => {
+    const l = layers.find((x) => x.id === id)! as LineLayerSpecification
+    if (zoom < (l.minzoom ?? 0) || zoom >= (l.maxzoom ?? 24)) return 0
+    const exp = expression.createPropertyExpression(l.paint!['line-opacity'], 'line-opacity', latest.paint_line['line-opacity'] as StylePropertySpecification)
+    if (exp.result !== 'success') throw new Error(JSON.stringify(exp.value))
+    return exp.value.evaluate({ zoom })
+  }
+
+  it('cada límite lo dibuja una sola fuente: 1:50m hasta z4, 1:10m de z5 a z8 y el mapa base desde z9', () => {
+    const seen = (zoom: number) => ['countries-line', 'provinces-line', 'borders-line', 'borders-disputed', 'state', 'country'].map((id) => opacity(id, zoom))
+    for (const z of [0, 3.9, 4]) expect(seen(z)).toEqual([1, 0, 0, 0, 0, 0])
+    for (const z of [5, 6.5, 8]) expect(seen(z)).toEqual([0, 1, 1, 1, 0, 0])
+    for (const z of [9, 14]) expect(seen(z)).toEqual([0, 0, 0, 0, 1, 1])
+  })
+
+  it('las 1:10m no se piden hasta z4 (sin TileJSON) y las no reconocidas van a trazos', () => {
+    expect(sources.provinces).toEqual({ type: 'vector', tiles: ['pmtiles://p/{z}/{x}/{y}'], minzoom: 4, maxzoom: 7, attribution: 'Natural Earth' })
+    const byId = (id: string) => layers.find((l) => l.id === id)
+    expect(byId('borders-disputed')).toMatchObject({ filter: ['has', 'disputed'], paint: { 'line-dasharray': mapLayers.disputedDash } })
+    expect(byId('borders-line')).toMatchObject({ filter: ['!', ['has', 'disputed']] })
+    expect(byId('borders-line')!.paint).not.toHaveProperty('line-dasharray')
   })
 })
 
@@ -130,7 +164,7 @@ describe('proyección', () => {
       type: ['interpolate', ['linear'], ['zoom'], 5, 'vertical-perspective', 6, 'mercator'],
     })
     expect(projectionSpec('mercator')).toEqual({ type: 'mercator' })
-    expect(globeStyle(base, 'light', 'pmtiles://x', 'mercator', 'es').projection).toEqual({ type: 'mercator' })
+    expect(globeStyle(base, 'light', 'pmtiles://x', 'pmtiles://p/{z}/{x}/{y}', 'mercator', 'es').projection).toEqual({ type: 'mercator' })
     expect([1.5, 5.5, 8].map((z) => globeness('globe', z))).toEqual([1, 0.5, 0])
     expect(globeness('mercator', 1.5)).toBe(0)
   })
