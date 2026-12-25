@@ -213,6 +213,18 @@
       "alt": "{{name}}: {{first}} en {{firstYear}} y {{last}} en {{lastYear}}.",
       "altSingle": "{{name}}: {{first}} en {{firstYear}}, único año con dato."
     },
+    "map": {
+      "title": "Mapa del país",
+      "hint": "Toca una zona o pasa el cursor por ella para ver su nombre.",
+      "alt": "{{name}}: mapa con {{parts}}.",
+      "outline": "su contorno",
+      "divisions": "sus provincias, estados o regiones",
+      "mainCities": "sus ciudades principales",
+      "cities": "Ciudades principales ({{total}})",
+      "capital": "capital",
+      "population": "población: {{value}}",
+      "provinces": "Provincias, estados o regiones ({{total}})"
+    },
     "sources": "Fuentes y licencias"
   },
   "loadError": {
