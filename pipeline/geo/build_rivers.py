@@ -69,8 +69,8 @@ NAMES = {
     "Ergun": ("Argún", "Argun"),
     "Shebele": ("Shebelle", "Shebelle"),
     "Shabeelle": ("Shebelle", "Shebelle"),
-    "Courantyne": ("Corentyne", "Courantyne"),
-    "Corantijn": ("Corentyne", "Courantyne"),
+    "Courantyne": ("Corentín", "Courantyne"),
+    "Corantijn": ("Corentín", "Courantyne"),
     "Cubango": ("Okavango", "Okavango"),
     "Verkhniy Yenisey": ("Yeniséi superior", "Upper Yenisey"),
     "Yenisey": ("Yeniséi", "Yenisey"),
@@ -84,7 +84,6 @@ NAMES = {
     "Danube": ("Danubio", "Danube"),
     # Nombre propio en español o en inglés
     "Adige": ("Adigio", "Adige"),
-    "Aras": ("Aras", "Aras"),
     "Black Volta": ("Volta Negro", "Black Volta"),
     "White Volta": ("Volta Blanco", "White Volta"),
     "Caledonian Canal": ("Canal de Caledonia", "Caledonian Canal"),
@@ -96,11 +95,9 @@ NAMES = {
     "Hindiyah Channel": ("Canal de Hindiya", "Hindiya Channel"),
     "Cauvery": ("Kaveri", "Kaveri"),
     "Dniester": ("Dniéster", "Dniester"),
-    "Donets": ("Donéts", "Donets"),
     "Dordogne": ("Dordoña", "Dordogne"),
     "Elbe": ("Elba", "Elbe"),
     "Garonne": ("Garona", "Garonne"),
-    "Ganges": ("Ganges", "Ganges"),
     "Godävari": ("Godavari", "Godavari"),
     "Ghäghara": ("Ghaghara", "Ghaghara"),
     "Mahäna Nadï": ("Mahanadi", "Mahanadi"),
@@ -109,7 +106,6 @@ NAMES = {
     "Jordan": ("Jordán", "Jordan"),
     "Loire": ("Loira", "Loire"),
     "Main": ("Meno", "Main"),
-    "Marne": ("Marne", "Marne"),
     "Mississippi": ("Misisipi", "Mississippi"),
     "Missouri": ("Misuri", "Missouri"),
     "Mosel": ("Mosela", "Moselle"),
@@ -121,7 +117,6 @@ NAMES = {
     "Severnaya Dvina": ("Dviná Septentrional", "Northern Dvina"),
     "Zapadnaya Dvina": ("Dviná Occidental", "Western Dvina"),
     "Oder": ("Óder", "Oder"),
-    "Ohio": ("Ohio", "Ohio"),
     "Oued Sebou": ("Sebú", "Sebou"),
     "Ob": ("Obi", "Ob"),
     "Olenekskaya Protoka": ("Lena (brazo Olenékskaya)", "Lena (Olenyokskaya Branch)"),
@@ -131,7 +126,6 @@ NAMES = {
     "Red": ("Rojo", "Red"),
     "Black": ("Negro", "Black"),
     "White": ("Blanco", "White"),
-    "Yellowstone": ("Yellowstone", "Yellowstone"),
     "Rio Grande": ("Bravo", "Rio Grande"),
     "Schelde": ("Escalda", "Scheldt"),
     "Seine": ("Sena", "Seine"),
@@ -144,7 +138,7 @@ NAMES = {
     "Di’er Songhua": ("Segundo Songhua", "Second Songhua"),
     "Syr  Darya": ("Sir Daria", "Syr Darya"),
     "Amu  Darya": ("Amu Daria", "Amu Darya"),
-    "Zarafshon": ("Zeravshán", "Zeravshan"),
+    "Zarafshon": ("Zeravshan", "Zeravshan"),
     "Thames": ("Támesis", "Thames"),
     "Tiber": ("Tíber", "Tiber"),
     "Ticino": ("Tesino", "Ticino"),
@@ -155,11 +149,8 @@ NAMES = {
     "Nemunas": ("Niemen", "Neman"),
     "Vilija": ("Neris", "Neris"),
     "Pripyat": ("Prípiat", "Pripyat"),
-    "Ural": ("Ural", "Ural"),
-    "Pearl": ("Pearl", "Pearl"),
     # Letras perdidas o erratas de Natural Earth
     "Glma": ("Glomma", "Glomma"),
-    "Vorma": ("Vorma", "Vorma"),
     "Gta lv": ("Göta älv", "Göta älv"),
     "Klarlven": ("Klarälven", "Klarälven"),
     "Lule lv": ("Lule älv", "Lule älv"),
@@ -203,13 +194,15 @@ def river(p: dict, west: float) -> dict | None:
     if not name:
         return None
     # Errores de Natural Earth: un tramo del Þjórsá (Islandia) lleva el nombre del Drava, uno del Snake el del Columbia, y
-    # el Tongariro, un río corto de Nueva Zelanda, el rango de los mayores.
+    # el Tongariro, un río corto de Nueva Zelanda, el rango de los mayores. El delta del Irawadi saldría antes que su río.
     if name == "Drau" and west < 0:
         name = "Thjórsá"
     if name == "Columbia" and rank == 4:
         name = "Snake"
     if name == "Tongariro":
         rank = 9
+    if name == "Irrawaddy Delta":
+        rank = 4
     es, en = NAMES.get(name, (name, name))
     return {"name_es": es, "name_en": en, "importance": min(9, max(1, 10 - rank))}
 

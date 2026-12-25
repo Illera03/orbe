@@ -36,6 +36,7 @@ def test_errores_de_natural_earth():
     assert br.river({"name_en": "Drau", "scalerank": 7}, 12)["name_en"] == "Drava"
     assert br.river({"name_en": "Columbia", "scalerank": 4}, -116)["name_en"] == "Snake"
     assert br.river({"name_en": "Tongariro", "scalerank": 0}, 175)["importance"] == 1
+    assert br.river({"name_en": "Irrawaddy Delta", "scalerank": 1}, 95)["importance"] == 6
 
 
 def test_importancia_y_zoom():
