@@ -185,6 +185,8 @@ export interface CountryMapFile {
   provinces: FeatureCollection<MultiPolygon, { name?: Localized }>
   outline: MultiLineString
   cities: City[]
+  /** Provincias que no se dibujan por su lejanía (Guayana Francesa, Bonaire…). */
+  omitted?: Localized[]
 }
 
 export interface CountryMapData {

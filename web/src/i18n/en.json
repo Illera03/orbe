@@ -224,7 +224,8 @@
       "cities": "Main cities ({{total}})",
       "capital": "capital",
       "population": "population: {{value}}",
-      "provinces": "Provinces, states or regions ({{total}})"
+      "provinces": "Provinces, states or regions ({{total}})",
+      "omitted": "Not drawn because they are far away: {{names}}."
     },
     "sources": "Sources and licences"
   },

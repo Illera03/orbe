@@ -74,6 +74,8 @@ y licencias de todos, con el formato de `sources` en `facts.json`. Se dibujan co
   (CC BY 4.0), consultadas el 2026-12-25. Encuadre: el `bbox` de arriba, salvo en 16 archipiélagos y territorios pequeños.
 - Están todas las provincias de la fuente, aunque caigan fuera del encuadre (Hawái), menos las 25 de `EXCLUDED` en
   `build_country_maps.py`: territorios muy lejanos e islotes. Un test compara los ficheros con la lista completa de la fuente.
+- `omitted` (opcional): nombres `{es, en}` de esas provincias excluidas, que la ficha dice que no se dibujan. No incluye los
+  islotes sin nombre ni las islas Paracelso, que están en disputa y tampoco se dibujan en el mapa principal.
 
 ## Casos especiales
 

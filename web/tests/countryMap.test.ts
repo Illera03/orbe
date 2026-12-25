@@ -1,4 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import i18n from 'i18next'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { initReactI18next } from 'react-i18next'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import en from '../src/i18n/en.json'
+import es from '../src/i18n/es.json'
+import type { CountryMapData } from '../src/state/data'
+import { useAppStore } from '../src/state/store'
+import { CountryMap } from '../src/ui/CountryMap'
 import { placeLabels, type Label, type LabelCity } from '../src/ui/mapLabels'
 
 const frame = { width: 300, height: 200 }
@@ -97,5 +106,48 @@ describe('descarga del mapa interior', () => {
     answers.XXX(404)
     await settle()
     expect(done).toHaveBeenCalledExactlyOnceWith('none')
+  })
+})
+
+describe('nota de provincias que no se dibujan', () => {
+  // Al dibujar en el servidor manda el idioma inicial, que depende del equipo.
+  const language = useAppStore.getInitialState().language
+  const texts = { es, en }[language].country.map
+  const note = texts.omitted.replace('{{names}}.', '')
+  beforeAll(async () => {
+    await i18n.use(initReactI18next).init({ lng: language, resources: { es: { translation: es }, en: { translation: en } }, interpolation: { escapeValue: false } })
+  })
+  const name = (n: string) => ({ es: n, en: n })
+  const render = (provinces: string[], omitted?: string[]) => {
+    const data: CountryMapData = {
+      sources: [],
+      map: {
+        rotate: [0, 0],
+        provinces: {
+          type: 'FeatureCollection',
+          features: provinces.map((p) => ({ type: 'Feature', properties: { name: name(p) }, geometry: { type: 'MultiPolygon', coordinates: [] } })),
+        },
+        outline: { type: 'MultiLineString', coordinates: [] },
+        cities: [],
+        omitted: omitted?.map(name),
+      },
+    }
+    return renderToStaticMarkup(createElement(CountryMap, { name: 'País', data, sectionRef: { current: null } }))
+  }
+
+  it('va dentro de la lista plegada, ordenada', () => {
+    const names = new Intl.ListFormat(language).format(['Guadalupe', 'Mayotte', 'Reunión'])
+    const [, list] = render(['Ain', 'Aisne'], ['Reunión', 'Mayotte', 'Guadalupe']).split('<details>')
+    expect(list).toContain(texts.provinces.replace('{{total}}', '2'))
+    expect(list.split('</details>')[0]).toContain(`${note}${names}.`)
+  })
+
+  it('con una sola provincia dibujada también sale la lista', () => {
+    expect(render(['Santa Elena'], ['Ascensión'])).toContain(`${note}Ascensión.`)
+  })
+
+  it('sin omitidas no hay nota', () => {
+    expect(render(['Ain', 'Aisne'])).not.toContain(note)
+    expect(render(['Mónaco'])).not.toContain('<details>')
   })
 })
