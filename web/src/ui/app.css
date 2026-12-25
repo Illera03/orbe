@@ -1912,10 +1912,60 @@ body {
   pointer-events: none;
 }
 
+/* Mapa interior: alto reservado para el dibujo y para el nombre señalado. */
+.country__map-box {
+  height: calc(var(--space-12) * 5.5);
+  margin-top: var(--space-3);
+  font-size: var(--font-size-xs);
+}
+
+.country__map-canvas {
+  height: 100%;
+  overflow: hidden;
+}
+
+.country__map-canvas svg {
+  display: block;
+}
+
+.country__map-canvas path[data-active] {
+  fill: var(--color-control-active-bg);
+  stroke: var(--color-accent);
+  stroke-opacity: 1;
+  stroke-width: 1.5;
+}
+
+.country__map-name {
+  min-height: calc(1em * var(--font-line-base));
+  margin: var(--space-1) 0 var(--space-2);
+}
+
+.country__map-name strong {
+  color: var(--color-text);
+}
+
+.country__map summary,
 .country__sources summary {
   padding: var(--space-1) 0;
   font-weight: var(--font-weight-strong);
   cursor: pointer;
+}
+
+.country__map summary {
+  font-size: var(--font-size-xs);
+}
+
+/* Dos listas plegadas: al llegar los datos, las gráficas de debajo no se mueven. */
+.country__map-lists {
+  min-height: calc((var(--font-size-xs) * var(--font-line-base) + var(--space-1) * 2) * 2);
+}
+
+.country__map ul,
+.country__map details p {
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-xs);
 }
 
 .country__sources ul {
@@ -2003,8 +2053,13 @@ body {
     display: none;
   }
 
+  .country__map summary,
   .country__sources summary {
     padding: var(--space-3) 0;
+  }
+
+  .country__map-lists {
+    min-height: calc((var(--font-size-xs) * var(--font-line-base) + var(--space-3) * 2) * 2);
   }
 
   .country__close {

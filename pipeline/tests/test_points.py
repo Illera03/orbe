@@ -1,5 +1,6 @@
 """Lógica propia de las capas de puntos (ciudades, aeropuertos y patrimonio), sin red."""
 
+import http.client
 import urllib.error
 
 import pytest
@@ -24,15 +25,21 @@ def airport(ident, type_="large_airport", lon=0, scheduled="yes", iata="AAA", ci
 
 def test_aeropuertos():
     rows = [
-        airport("PEQ", "small_airport"), airport("CORTA"), airport("LARGA"), airport("SIN", scheduled="no"),
-        airport("CERRADO", "closed"), airport("LEJOS", "heliport", lon=90, iata="", city=""),
+        airport("Peque", "small_airport"), airport("CORTA"), airport("LARGA"), airport("SIN", scheduled="no"),
+        airport("CERRADO", "closed"), airport("(Duplicate)YEG"), airport("YEG"), airport("Gode"), airport("LEJOS", "heliport", lon=90, iata="", city=""),
     ]
     runways = [{"airport_ident": "LARGA", "length_ft": "9000", "closed": "0"}, {"airport_ident": "CORTA", "length_ft": "99999", "closed": "1"},
                {"airport_ident": "CORTA", "length_ft": "", "closed": "0"}]
     props = [f["properties"] for f in aeropuertos.parse(rows, runways)["features"]]
     # El grande con más pista manda en su sitio; el lejano sale desde el principio aunque sea pequeño.
-    assert [(p["name"], p["zoom"]) for p in props] == [("LARGA", 0), ("CORTA", 7), ("PEQ", 7), ("LEJOS", 0)]
-    assert props[3].keys() == {"name", "zoom"}
+    assert [(p["name"], p["zoom"]) for p in props] == [("LARGA", 0), ("CORTA", 7), ("Gode", 7), ("Peque", 7), ("LEJOS", 0)]
+    assert props[4].keys() == {"name", "zoom"}
+
+
+def test_aeropuertos_descarga_incompleta(monkeypatch):
+    monkeypatch.setattr(aeropuertos, "get", lambda url, parse: [airport("Uno")] if "airports.csv" in url else [])
+    with pytest.raises(ValueError, match="1 aeropuertos"):
+        aeropuertos.layer(set())
 
 
 def alt(id_, lang, name, preferred="", short="", colloquial="", historic="", until="", city="1"):
@@ -49,8 +56,20 @@ def test_nombres_de_ciudad():
     assert names == {("1", "es"): "París", ("1", "en"): "Paris", ("2", "es"): "Primero"}
 
 
-def city(id_, name, lon, code="PPL", population=20_000):
-    return [id_, name, name, "", "0", str(lon), "P", code, *[""] * 6, str(population)]
+def city(id_, name, lon, code="PPL", population=20_000, region="01"):
+    return [id_, name, name, "", "0", str(lon), "P", code, "FR", "", region, "", "", "", str(population)]
+
+
+def test_ciudades_descarta_distritos_borradores_y_repetidas():
+    district = build_cities.DISTRICTS["Nueva York"].split()[0]
+    rows = [
+        city("1", "Paris", 0, "PPLC", 2_000_000), city("2", "Paris 15 Vaugirard", 0, population=229_713), city("3", "Paris 03", 0, "PPLA5"),
+        city("4", "Redford DUPLICATE OF https://ejemplo.test", 1), city("5", "Seen (Kreis 3)", 2), city("6", "Thomas Magena home", 3, "PPLG", 0),
+        city(district, "Brooklyn", 4, population=2_700_000), city("7", "Capital enana", 5, "PPLC", 500), city("8", "La Paz", 6, "PPLG", 2_000_000),
+        city("9", "Mile 91", 7), city("10", "Pueblo 25 de Mayo", 8), city("11", "Zhūcheng", 9, population=100_000),
+        city("12", "Zhu Cheng City", 9.05, population=900_000), city("13", "Zhucheng", 9.05, region="02"), city("14", "Zhucheng", 12),
+    ]
+    assert {c[0] for c in build_cities.real_cities(rows)} == {"1", "7", "8", "9", "10", "12", "13", "14"}
 
 
 def test_ciudades():
@@ -104,6 +123,21 @@ def test_patrimonio_retirados_y_huecos():
     assert out["Serial"]["geometry"]["coordinates"] == [11, 10]  # la componente central, no la media
 
 
+def test_patrimonio_sin_etiqueta_o_sin_fecha():
+    out = heritage(
+        [("1", "Q1"), ("2", "Q2"), ("3", "Q3"), ("393", "Q4"), ("5", "Q5"), ("5-001", "Q6"), ("5-002", "Q7"), ("6", "Q8"), ("6", "Q9")],
+        item("Q1", en="Title", start=None) + [{"item": "Q1", "title": "Título"}, {"item": "Q1", "official": "Oficial"}, {"item": "Q1", "since": "1983-01-01"}],
+        item("Q2", en="Official") + [{"item": "Q2", "official": "Nombre,oficial"}, {"item": "Q2", "since": "1979-01-01"}],
+        item("Q3", en="Label", es="Etiqueta") + [{"item": "Q3", "title": "Título"}],
+        item("Q4", en="Delphi"),
+        item("Q5", en="Serial", start=None), [{"item": "Q6", "since": "2003-01-01"}, {"item": "Q7", "since": "2005-01-01"}],
+        item("Q8", en="Twin", start=None), item("Q9", en="Same", start="2026-01-01", coord=()),
+    )
+    assert {k: (f["properties"]["name_es"], f["properties"].get("year")) for k, f in out.items()} == {
+        "Title": ("Título", 1983), "Official": ("Nombre, oficial", 1990), "Label": ("Etiqueta", 1990),
+        "Delphi": ("Sitio arqueológico de Delfos", 1990), "Serial": ("Serial", 2003), "Twin": ("Twin", 2026)}
+
+
 def test_patrimonio_recuento_inverosimil(monkeypatch):
     monkeypatch.setattr(patrimonio, "query", lambda q: [{"id": "1", "item": "Q1"}] if q == patrimonio.IDS else item("Q1", en="Uno"))
     with pytest.raises(ValueError, match="1 sitios"):
@@ -136,3 +170,17 @@ def test_descarga_reintenta_y_no_se_identifica(monkeypatch):
     with pytest.raises(ValueError):
         web.get("https://ejemplo.test", parse=lambda _: int("x"))
     assert len(seen) == 5
+
+
+def test_descarga_reintenta_un_corte_a_medias(monkeypatch):
+    calls = []
+
+    def urlopen(req, timeout):
+        calls.append(req)
+        raise http.client.IncompleteRead(b"1", 9)
+
+    monkeypatch.setattr(web, "PAUSE", 0)
+    monkeypatch.setattr(web.urllib.request, "urlopen", urlopen)
+    with pytest.raises(http.client.IncompleteRead):
+        web.get("https://ejemplo.test")
+    assert len(calls) == 3

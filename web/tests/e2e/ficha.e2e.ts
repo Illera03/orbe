@@ -389,7 +389,7 @@ test.describe('contenido de la ficha', () => {
     // El activo ya es una de las gráficas fijas: no se repite.
     await expect(panel.locator('.country__chart')).toHaveCount(3)
 
-    await panel.locator('summary').click()
+    await panel.locator('.country__sources summary').click()
     for (const { license } of [...hechos.sources, meta('poblacion'), meta('superficie')])
       await expect(panel.locator('.country__sources')).toContainText(license.attribution)
     await expect(panel.locator('.country__sources [lang="en"]').first()).toHaveText(hechos.sources[0].license.attribution)

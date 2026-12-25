@@ -143,7 +143,8 @@
     "newTab": "(opens in a new tab)",
     "layers": "Layer sources",
     "publicDomain": "Public domain",
-    "usPublicDomain": "Public domain (US)"
+    "usPublicDomain": "Public domain (US)",
+    "gvpTerms": "GVP terms"
   },
   "values": {
     "noData": "No data",
@@ -222,6 +223,18 @@
       "countryOnly": "country only",
       "alt": "{{name}}: {{first}} in {{firstYear}} and {{last}} in {{lastYear}}.",
       "altSingle": "{{name}}: {{first}} in {{firstYear}}, the only year with data."
+    },
+    "map": {
+      "title": "Country map",
+      "hint": "Tap or point at an area to see its name.",
+      "alt": "{{name}}: map showing {{parts}}.",
+      "outline": "its outline",
+      "divisions": "its provinces, states or regions",
+      "mainCities": "its main cities",
+      "cities": "Main cities ({{total}})",
+      "capital": "capital",
+      "population": "population: {{value}}",
+      "provinces": "Provinces, states or regions ({{total}})"
     },
     "sources": "Sources and licences"
   },
