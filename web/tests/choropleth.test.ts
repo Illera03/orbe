@@ -36,6 +36,7 @@ function fakeMap() {
     getLayoutProperty: () => visibility,
     on: (ev: string, ...rest: unknown[]) => (handlers[ev] ??= []).push(rest.at(-1) as () => void),
     off: vi.fn(),
+    triggerRepaint: vi.fn(),
     once: (ev: string, fn: () => void) => (handlers[ev] ??= []).push(fn),
   }
   const fire = (ev: string, arg?: unknown) => handlers[ev]?.splice(0).forEach((fn) => fn(arg))

@@ -87,6 +87,7 @@ export function attachTilt(map: maplibregl.Map): () => void {
     const ms = prev.catalog && !prefersReducedMotion() ? cameraMs() : 0
     // Un vuelo o un gesto en marcha acaba antes: `easeTo` lo cortaría.
     if (map.isMoving()) void map.once('moveend', () => tilt(ms))
-    else tilt(ms)
+    // Fuera de este aviso del store: sin animación publica la cámara en el acto, y la URL perdería su entrada en el historial.
+    else queueMicrotask(() => tilt(ms))
   })
 }

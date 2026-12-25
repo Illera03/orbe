@@ -14,17 +14,18 @@ const listo = async (page: Page, coropleta: string) => {
   await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
 }
 
-/** Píxeles amarillos (los valores altos de viridis) en el cuadro del mapa que se ve sobre el horizonte del globo. */
+/** Cuántos píxeles amarillos (los valores altos de viridis) hay en el cuadro del mapa sobre el horizonte del globo, y uno de en medio. */
 const amarillosEnElEspacio = async (page: Page) => {
-  const png = (await page.screenshot({ clip: ESPACIO })).toString('base64')
+  const png = (await page.screenshot({ clip: ESPACIO, scale: 'css' })).toString('base64')
   return page.evaluate(async (datos) => {
     const imagen = await createImageBitmap(await (await fetch(`data:image/png;base64,${datos}`)).blob())
     const lienzo = new OffscreenCanvas(imagen.width, imagen.height).getContext('2d')!
     lienzo.drawImage(imagen, 0, 0)
     const { data } = lienzo.getImageData(0, 0, imagen.width, imagen.height)
-    let n = 0
-    for (let i = 0; i < data.length; i += 4) if (data[i] > 150 && data[i + 1] > 140 && data[i + 2] < 90) n++
-    return n
+    const vistos: number[] = []
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 150 && data[i + 1] > 140 && data[i + 2] < 90) vistos.push(i / 4)
+    const medio = vistos[vistos.length >> 1]
+    return { n: vistos.length, x: medio % imagen.width, y: Math.floor(medio / imagen.width) }
   }, png)
 }
 // China, tras el horizonte: su suelo no se ve, pero elevada asoma por encima de él.
@@ -57,11 +58,16 @@ test('se activa, se dibuja sobre el horizonte, va en la URL y «atrás» lo desh
 test('lo elevado se ve y se elige también fuera del disco', async ({ page }) => {
   await page.goto(`./?indicador=poblacion&cam=${CAMARA}`)
   await listo(page, 'poblacion:2025')
-  expect(await amarillosEnElEspacio(page)).toBe(0)
+  expect((await amarillosEnElEspacio(page)).n).toBe(0)
   await boton(page).click()
   await expect(mapa(page)).toHaveAttribute('data-extruded', /^\d{3}$/, { timeout: 30_000 })
   await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
-  expect(await amarillosEnElEspacio(page)).toBeGreaterThan(500)
+  const { n, x, y } = await amarillosEnElEspacio(page)
+  expect(n).toBeGreaterThan(500)
+  await page.mouse.move(ESPACIO.x + x, ESPACIO.y + y)
+  await expect(page.locator('.tooltip')).toContainText(/habitantes/)
+  await page.mouse.click(ESPACIO.x + x, ESPACIO.y + y)
+  await expect(mapa(page)).toHaveAttribute('data-selected', /^(CHN|IND|BGD)$/)
 })
 
 test('con un indicador divergente no eleva nada, lo explica y conserva la preferencia', async ({ page }) => {

@@ -191,6 +191,8 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
       else delete el.dataset.extruded
       el.dataset.choropleth = settled
     })
+    // Si la última tanda no cambia ningún color no hay nada que pintar, y sin fotograma no llegaría otro `idle`.
+    map.triggerRepaint()
   }
 
   const paint = () => {

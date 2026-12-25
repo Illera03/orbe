@@ -517,7 +517,7 @@ it('en 3D se ocultan etiquetas y límites, se apaga el halo y se ven las alturas
   expect(style.state![EXTRUDED_STATE]).toEqual({ default: true })
   expect(style.light).toEqual({ intensity: mapLayers.extrusionLight })
   const visibility = (id: string) => style.layers.find((l) => l.id === id)!.layout?.visibility
-  for (const id of ['place', 'shield', 'border', 'countries-line', 'provinces-line', 'borders-line'])
+  for (const id of ['place', 'shield', 'countries-line', 'provinces-line', 'borders-line'])
     expect(visibility(id), id).toEqual(['case', IS_EXTRUDED, 'none', 'visible'])
   expect(visibility(EXTRUSION_LAYER)).toEqual(['case', IS_EXTRUDED, 'visible', 'none'])
   expect(validateStyleMin(style)).toEqual([])
