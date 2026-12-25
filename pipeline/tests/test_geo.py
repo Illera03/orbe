@@ -54,8 +54,8 @@ def test_punto_dentro_del_bbox():
 
 
 def test_ningun_fichero_de_datos_supera_2_mb():
-    # Las variantes de la prueba de provincias (#146) y las capas PMTiles se piden por rangos: el tope es para lo que se descarga entero.
-    por_rangos = {*(DATA / "poc").glob("provincias-*.pmtiles"), *(DATA / "layers").glob("*.pmtiles")}
+    # Las provincias (y las variantes de su prueba, #146) y las capas PMTiles se piden por rangos: el tope es para lo que se descarga entero.
+    por_rangos = {DATA / "geo" / "provinces.pmtiles", *(DATA / "poc").glob("provincias-*.pmtiles"), *(DATA / "layers").glob("*.pmtiles")}
     grandes = [p for p in DATA.rglob("*") if p.is_file() and p not in por_rangos and p.stat().st_size > 2 * 1024 * 1024]
     assert not grandes, grandes
 
@@ -74,3 +74,11 @@ def test_pmtiles_sin_rutas_locales(path):
     meta = pmtiles_metadata(path)
     json.loads(meta)
     assert not [r for r in ("/Users/", "/home/", "/tmp", "/private/") if r in meta], meta
+
+
+def test_provincias():
+    path = DATA / "geo" / "provinces.pmtiles"
+    raw = path.read_bytes()
+    assert (raw[100], raw[101]) == (4, 7)  # zoom mínimo y máximo en la cabecera
+    layers = {x["id"]: set(x["fields"]) for x in json.loads(pmtiles_metadata(path))["vector_layers"]}
+    assert layers == {"provinces": {"a3"}, "borders": {"disputed"}}
