@@ -8,13 +8,10 @@ import { fieldFormatter, rawValue, type FieldValue, type Properties } from './fi
 /** Lo que se puede ver como tabla. */
 export type TableView = { id: string; meta: IndicatorMeta; year?: number } | (ActiveOverlay & { layer: object })
 
-/**
- * El indicador activo, los superpuestos y las capas con elementos.
- * shortcut: los flujos no entran porque el mapa aún no los pinta; añadirlos con sus países cuando lo haga.
- */
+/** El indicador activo y todo lo superpuesto. */
 export const tableViews = (main: IndicatorMeta | undefined, overlays: ActiveOverlay[]): TableView[] => [
   ...(main ? [{ id: main.id, meta: main }] : []),
-  ...overlays.filter((o) => o.layer?.kind !== 'flows'),
+  ...overlays,
 ]
 
 export interface FeatureSort {

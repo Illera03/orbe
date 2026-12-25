@@ -35,10 +35,11 @@ export function App() {
   const open = !!selected || !!feature
 
   // Una sola ficha a la vez, en el mismo sitio: elegir un elemento cierra la del país (con su entrada en el historial,
-  // para que «atrás» la recupere) y elegir un país, la del elemento.
+  // para que «atrás» la recupere) y elegir un país, la del elemento. Un flujo solo la tapa: sin el país elegido
+  // dejaría de verse, y al cerrarlo vuelve la ficha del país.
   useEffect(() => {
     const offFeature = useOverlayStore.subscribe((s, prev) => {
-      if (s.selected && s.selected !== prev.selected && useAppStore.getState().selectedCountry)
+      if (s.selected && !s.selected.flow && s.selected !== prev.selected && useAppStore.getState().selectedCountry)
         useAppStore.getState().setSelectedCountry(null)
     })
     const offCountry = useAppStore.subscribe((s, prev) => {
@@ -83,7 +84,7 @@ export function App() {
         <LoadError />
         <LiveLayerStatus />
       </main>
-      {selected && (
+      {selected && !feature && (
         <LazyBoundary resetKey={selected}>
           <CountrySheet a3={selected} />
         </LazyBoundary>

@@ -14,15 +14,21 @@ let replacing = false
 
 /** Elemento de una capa que guarda la entrada actual del historial. */
 let entryFeature: OverlayFeature | null = null
-/** El de la ficha abierta. Mientras App cambia una ficha por otra hay un instante con las dos: manda la del país. */
-const openFeature = () => (useAppStore.getState().selectedCountry ? null : useOverlayStore.getState().selected)
+/**
+ * El de la ficha abierta. Mientras App cambia una ficha por otra hay un instante con las dos: manda la del país, salvo
+ * con un flujo, que sí convive con el país elegido.
+ */
+const openFeature = () => {
+  const { selected } = useOverlayStore.getState()
+  return selected?.flow || !useAppStore.getState().selectedCountry ? selected : null
+}
 
 /**
  * El elemento elegido va en `history.state` y no en la URL, que no lo comparte: «atrás» y «adelante» cierran y abren su
  * ficha como la de un país, también tras recargar.
  */
-function write(method: 'pushState' | 'replaceState', url: string): void {
-  entryFeature = openFeature()
+function write(method: 'pushState' | 'replaceState', url: string, feature = openFeature()): void {
+  entryFeature = feature
   history[method](entryFeature && { feature: entryFeature }, '', url)
 }
 
@@ -92,7 +98,9 @@ export function startUrlSync(): () => void {
     const url = urlOf(s)
     // Al llegar las capas solo se quitan de la URL los ids que no existen: tampoco es una navegación.
     if (prev.catalog && s.layers === prev.layers && !replacing && DISCRETE.some((k) => s[k] !== prev[k])) {
-      if (url !== here()) write('pushState', url)
+      // Otro país cierra la ficha del elemento, pero App lo hace después de esto: ya no va en la entrada.
+      const closing = s.selectedCountry && s.selectedCountry !== prev.selectedCountry
+      if (url !== here()) write('pushState', url, closing ? null : undefined)
       committed = url
       return
     }

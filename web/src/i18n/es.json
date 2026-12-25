@@ -114,7 +114,13 @@
     "updated": "actualizado: {{time}}",
     "unavailable": "La fuente no responde. La capa volverá sola.",
     "nameOff": "{{name}} (no disponible)",
-    "announce": "Capas ocultas porque su fuente no responde: {{names}}. Volverán solas."
+    "announce": "Capas ocultas porque su fuente no responde: {{names}}. Volverán solas.",
+    "flow": "{{origin}} → {{destination}}",
+    "flowsWorld": "Los {{max}} mayores del mundo",
+    "flowsCountry": "Hasta {{max}} con destino en el país elegido y {{max}} con origen en él",
+    "flowsArrow": "La flecha apunta al destino.",
+    "origin": "Origen",
+    "destination": "Destino"
   },
   "source": {
     "source": "Fuente",
@@ -125,6 +131,7 @@
     "clear": "Quitar indicador",
     "newTab": "(se abre en una pestaña nueva)",
     "layers": "Fuentes de las capas",
+    "publicDomain": "Dominio público",
     "usPublicDomain": "Dominio público (EE. UU.)"
   },
   "values": {

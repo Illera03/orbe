@@ -5,7 +5,7 @@ import { useOverlayStore } from '../map/overlays'
 import { loadIndicator, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import { useActiveOverlays, type ActiveOverlay } from './activeOverlays'
-import { yearFormat } from './fields'
+import { flowScope, yearFormat } from './fields'
 import { LayerSymbol, Sizes } from './LayerSymbol'
 import { bubbleRefs, layerRefs } from './sizeRefs'
 
@@ -81,6 +81,7 @@ function LegendItem({ overlay: { id, name, variant, year, meta, layer } }: { ove
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
   const mainYear = useAppStore((s) => s.year)
+  const country = useAppStore((s) => s.selectedCountry)
   const failed = useOverlayStore((s) => s.failed.includes(id))
   const live = useOverlayStore((s) => s.live)
   const size = layer?.style.size?.property
@@ -107,6 +108,11 @@ function LegendItem({ overlay: { id, name, variant, year, meta, layer } }: { ove
           <span className="overlays__notice">{t(variant ? 'layers.unavailable' : 'values.failed')}</span>
         ) : (
           detail && <span className="overlays__detail"> {detail}</span>
+        )}
+        {layer?.kind === 'flows' && !failed && (
+          <span className="overlays__note">
+            {flowScope(country, t)}. {t('layers.flowsArrow')}
+          </span>
         )}
       </span>
       {failed ? null : meta ? (

@@ -114,7 +114,13 @@
     "updated": "updated: {{time}}",
     "unavailable": "The source is not responding. The layer will come back on its own.",
     "nameOff": "{{name}} (unavailable)",
-    "announce": "Layers hidden because their source is not responding: {{names}}. They will come back on their own."
+    "announce": "Layers hidden because their source is not responding: {{names}}. They will come back on their own.",
+    "flow": "{{origin}} → {{destination}}",
+    "flowsWorld": "The {{max}} largest in the world",
+    "flowsCountry": "Up to {{max}} to the selected country and {{max}} from it",
+    "flowsArrow": "Arrows point to the destination.",
+    "origin": "Origin",
+    "destination": "Destination"
   },
   "source": {
     "source": "Source",
@@ -125,6 +131,7 @@
     "clear": "Remove indicator",
     "newTab": "(opens in a new tab)",
     "layers": "Layer sources",
+    "publicDomain": "Public domain",
     "usPublicDomain": "Public domain (US)"
   },
   "values": {

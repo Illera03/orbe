@@ -147,10 +147,10 @@ describe('lo superpuesto', () => {
     expect([enVivo.id, enVivo.variant?.id, enVivo.year]).toEqual(['vivos', 'b', undefined])
   })
 
-  it('en la tabla entran el principal, los superpuestos y las capas menos los flujos', () => {
+  it('en la tabla entran el principal y todo lo superpuesto', () => {
     const flujos = { ...faros, id: 'flujos', kind: 'flows', data: { type: 'flows', file: 'x' } } as Layer
     const all = activeOverlays({ ...state, overlays: ['flujos', 'faros', 'gente'], layers: [faros, flujos] })
-    expect(tableViews(catalog.indicators[1], all).map((v) => v.id)).toEqual(['vida', 'faros', 'gente'])
+    expect(tableViews(catalog.indicators[1], all).map((v) => v.id)).toEqual(['vida', 'flujos', 'faros', 'gente'])
     expect(tableViews(undefined, [])).toEqual([])
   })
 
@@ -239,6 +239,26 @@ describe('contrato: una capa nueva sale en la interfaz solo con sus datos', () =
         expect(card).toContain(s)
       expect(card).not.toContain('US-PD')
     }
+  })
+
+  it('dominio público fuera de EE. UU.: también legible', () => {
+    const card = html(SourceCard, {}, { layers: [{ ...faros, license: { ...license, id: 'PD' } }] })
+    expect(card).toContain(`>${es.source.publicDomain}<`)
+  })
+
+  it('flujos: título con los países en su idioma, y la leyenda dice cuáles se ven y qué es la flecha', async () => {
+    const flujos = { ...faros, id: 'flujos', kind: 'flows', data: { type: 'flows', file: 'x' }, fields: [{ property: 'value', label: { es: 'Personas', en: 'People' }, format: 'number' }] } as Layer
+    const properties = { origin: 'MA', destination: 'ES', value: 1088408 }
+    expect(describeFeature(flujos, properties, 'es', i18n.t)).toEqual({
+      title: { text: 'Marruecos → España' },
+      rows: [{ label: 'Personas', value: { text: '1.088.408' } }],
+    })
+    const state = { layers: [flujos], overlays: ['flujos'] }
+    for (const s of ['datos de 2024', 'Los 50 mayores del mundo', es.layers.flowsArrow]) expect(legend(state)).toContain(s)
+    expect(legend({ ...state, selectedCountry: 'ESP' })).toContain('Hasta 15 con destino en el país elegido')
+    Object.assign(useAppStore.getInitialState(), { selectedCountry: null })
+    await i18n.changeLanguage('en')
+    expect(describeFeature(flujos, properties, 'en', i18n.t).title).toEqual({ text: 'Morocco → Spain' })
   })
 
   it('ficha del elemento: título, filas, `lang` y fuente', () => {
