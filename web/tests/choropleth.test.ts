@@ -17,6 +17,7 @@ function fakeMap() {
   let visibility = 'none'
   // Imágenes registradas y visibilidad del rayado en el momento de registrarlas.
   const images = new Map<string, string>()
+  const view = { zoom: 0 }
   const map = {
     hasImage: (id: string) => images.has(id),
     addImage: (id: string) => images.set(id, visibility),
@@ -35,12 +36,16 @@ function fakeMap() {
     setLayoutProperty: (_l: string, _p: string, v: string) => (visibility = v),
     getLayoutProperty: () => visibility,
     on: (ev: string, ...rest: unknown[]) => (handlers[ev] ??= []).push(rest.at(-1) as () => void),
+    getContainer: () => ({ clientWidth: 1280, clientHeight: 800 }),
+    getVerticalFieldOfView: () => 36.87,
+    getCenter: () => ({ lat: 0 }),
+    getZoom: () => view.zoom,
     off: vi.fn(),
     triggerRepaint: vi.fn(),
     once: (ev: string, fn: () => void) => (handlers[ev] ??= []).push(fn),
   }
   const fire = (ev: string, arg?: unknown) => handlers[ev]?.splice(0).forEach((fn) => fn(arg))
-  return { map: map as unknown as maplibregl.Map, states, fire, images, visibility: () => visibility }
+  return { map: map as unknown as maplibregl.Map, view, states, fire, images, visibility: () => visibility }
 }
 
 const meta = { id: 'x', years: [2000, 2001], latestYear: 2001, file: 'x.json', scale: { kind: 'sequential', transform: 'linear', palette: 'viridis' } }
@@ -62,7 +67,7 @@ describe('attachChoropleth', () => {
   })
 
   it('en 3D eleva desde cero y en proporción al mayor de todos los años, también las burbujas, y al volver lo quita', async () => {
-    const { map, states, fire } = fakeMap()
+    const { map, states, fire, view } = fakeMap()
     const el = { dataset: {} } as HTMLElement
     const bubbles = { ...meta, layer: 'bubbles' } as unknown as IndicatorMeta
     useAppStore.setState({ catalog: { generated: '', indicators: [bubbles] }, indicatorId: 'x', year: 2001, selectedCountry: 'AAA', extrusion: true })
@@ -75,6 +80,12 @@ describe('attachChoropleth', () => {
     useAppStore.getState().setYear(2000)
     await flush()
     expect(states.get('BBB')!.height).toBe(MAX_HEIGHT)
+    // De cerca bajan todas por igual: siguen en proporción.
+    view.zoom = 5
+    fire('moveend', { type: 'moveend' })
+    const { height } = states.get('BBB')!
+    expect(height).toBeLessThan(MAX_HEIGHT / 4)
+    expect(states.get('AAA')!.height).toBeCloseTo(height! / 3)
     useAppStore.getState().setExtrusion(false)
     expect(Object.fromEntries(states)).toEqual({ AAA: { selected: true, color: 'land' }, BBB: { color: 'land' } })
     fire('idle')

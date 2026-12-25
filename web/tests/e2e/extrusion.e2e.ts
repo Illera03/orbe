@@ -126,3 +126,27 @@ test('reproduce los años en 3D y sobrevive al tema y a la proyección', async (
   await page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })
   expect(await inclinacion(page)).toBe(20)
 })
+
+test('de cerca las alturas bajan, y el puntero acierta con lo que se ve', async ({ page }) => {
+  await page.goto('./?indicador=esperanza-vida&extrusion=1&cam=-6.92,36.96,3.97,0,30')
+  await listo(page, 'esperanza-vida:2024')
+  // Con la altura de lejos, Marruecos taparía aquí el sur de España.
+  await page.mouse.move(720, 370)
+  await expect(page.locator('.tooltip')).toContainText('España')
+})
+
+test('elegir un país mientras se inclina la cámara no la deja a medias', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('./?indicador=pib&cam=0,20,2,0,0')
+  await listo(page, 'pib:2025')
+  const brasil = page.getByRole('region', { name: es.ranking.title }).getByRole('button', { name: /: Brasil ?,/ })
+  await expect(brasil).toBeVisible()
+  // En la misma tarea: con dos clics de Playwright la inclinación podría haber acabado ya.
+  await brasil.evaluate(async (fila, nombre) => {
+    document.querySelector<HTMLButtonElement>(`button[aria-label="${nombre}"]`)!.click()
+    await new Promise((listo) => setTimeout(listo, 150))
+    ;(fila as HTMLButtonElement).click()
+  }, es.extrusion.label)
+  await expect(mapa(page)).toHaveAttribute('data-selected', 'BRA')
+  await expect.poll(() => new URL(page.url()).searchParams.get('cam'), { timeout: 30_000 }).toMatch(/^-5\d.*,0,30$/)
+})

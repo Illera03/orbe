@@ -235,6 +235,13 @@ export function countryPadding(width: number, height: number, mobile: boolean): 
 }
 
 let flying = ''
+let flightPitch: number | null = null
+
+/** Inclinación a la que va la cámara (`attachTilt`); los vuelos la llevan consigo, porque cortan la animación que la ponía. */
+export const getFlightPitch = () => flightPitch
+export function setFlightPitch(pitch: number | null): void {
+  flightPitch = pitch
+}
 
 /**
  * Lleva la cámara al encuadre de un país (buscador, clasificación, selección en el mapa). Con
@@ -251,8 +258,9 @@ export function flyToBounds(bbox: Bbox): void {
   const duration = prefersReducedMotion() ? 0 : cameraMs()
   const globe = active.getProjection()?.type !== 'mercator' && globeFit(bbox, w, h, padding, active.getVerticalFieldOfView())
   // En plano, y en un globo ya casi plano por zoom, el encuadre de MapLibre (Mercator) es el bueno.
-  if (globe && globe.zoom < FLATTEN_ZOOM[0]) active.flyTo({ ...globe, duration })
-  else active.fitBounds(boundsFor(bbox), { padding, maxZoom: MAX_FIT_ZOOM, duration })
+  const pitch = flightPitch !== null && { pitch: flightPitch }
+  if (globe && globe.zoom < FLATTEN_ZOOM[0]) active.flyTo({ ...globe, ...pitch, duration })
+  else active.fitBounds(boundsFor(bbox), { padding, maxZoom: MAX_FIT_ZOOM, ...pitch, duration })
 }
 
 /** Margen sobre el horizonte: fracción del radio angular de la parte visible del globo que se deja libre. */
@@ -529,4 +537,14 @@ export function fitGlobeZoom(width: number, height: number, lat: number, fovDeg:
   const d = height / 2 / Math.tan((fovDeg * Math.PI) / 360)
   const radius = (r * r + r * Math.sqrt(r * r + d * d)) / d
   return Math.log2((radius * 2 * Math.PI * Math.cos((lat * Math.PI) / 180)) / 512)
+}
+
+/**
+ * Por cuánto se multiplican las alturas del 3D, igual para todos los países: 1 hasta el zoom de la vista inicial en ese
+ * lienzo y, más cerca, lo justo para que sigan midiendo en pantalla lo mismo que en ella. Cuenta la latitud, que también
+ * cambia los píxeles por metro, en globo y en plano.
+ */
+export function heightFactor(zoom: number, lat: number, width: number, height: number, fovDeg: number): number {
+  const closer = zoom - Math.log2(Math.cos((lat * Math.PI) / 180)) - fitGlobeZoom(width, height, 0, fovDeg)
+  return Math.min(1, 2 ** -closer)
 }

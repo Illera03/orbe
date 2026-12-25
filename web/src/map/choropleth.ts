@@ -9,6 +9,7 @@ import { isExtruded, useAppStore } from '../state/store'
 import { bubbleMax } from './bubbles'
 import type { ColorScale } from './colorScale'
 import { countFeatureStateUpdate } from './fps'
+import { heightFactor } from './globe'
 import { raisedAt } from './pick'
 
 export const FILL_LAYER = 'countries-fill'
@@ -28,7 +29,7 @@ export const SELECTED_STATE = 'selected'
 export const shownYear = createStore<{ year: number | null }>()(() => ({ year: null }))
 /** Color de feature-state de un país con dato cuando el indicador va en burbujas: el de la tierra del tema. */
 const LAND = 'land'
-/** Altura, en metros, del mayor valor de todos los años: así es comparable entre ellos. Las demás, en proporción desde cero (D84). */
+/** Altura, en metros, del mayor valor de todos los años: así es comparable entre ellos. Las demás, en proporción desde cero (D84). De cerca, por `heightFactor`. */
 export const MAX_HEIGHT = 1_500_000
 // Quien no se eleva se manda más allá de lo que alcanza la cámara: a altura cero taparía su rayado, y quitarlo con un
 // filtro recargaría las teselas cada vez que cambia quién tiene dato.
@@ -170,13 +171,21 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     if (id.startsWith(NODATA_IMAGE) && !map.hasImage(id)) map.addImage(id, stripes(id.slice(NODATA_IMAGE.length) as ThemeName), { pixelRatio: 2 })
   }
 
+  const currentFactor = () => {
+    const { clientWidth, clientHeight } = map.getContainer()
+    return heightFactor(map.getZoom(), map.getCenter().lat, clientWidth, clientHeight, map.getVerticalFieldOfView())
+  }
+  // El de las alturas pintadas.
+  let factor = 1
+
   const statesAt = (year: number) => {
     const extruded = isExtruded(useAppStore.getState())
+    if (extruded) factor = currentFactor()
     const out = new Map<string, CountryState>()
     for (const [a3, v] of lib!.valuesAt(data!, year, scale!.transform === 'log')) {
       const color = meta!.layer === 'bubbles' && !extruded ? LAND : scale!.color(v)
       // Cero y los negativos se quedan planos, con su color.
-      if (color) out.set(a3, extruded && v > 0 ? { color, height: (v / max) * MAX_HEIGHT } : { color })
+      if (color) out.set(a3, extruded && v > 0 ? { color, height: (v / max) * MAX_HEIGHT * factor } : { color })
     }
     return out
   }
@@ -313,6 +322,17 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     settle()
   }
 
+  // Las alturas siguen al zoom por feature-state. Una expresión con `zoom` se calcula para el nivel de cada tesela y el
+  // siguiente: donde se ven teselas de varios niveles, un mismo país saldría partido en dos alturas.
+  const rescale = (e: { type: string }) => {
+    const { year } = shownYear.getState()
+    if (!painted || year == null || frame || !isExtruded(useAppStore.getState()) || currentFactor() === factor) return
+    const now = performance.now()
+    if (e.type === 'move' && now - last < MIN_STEP_MS) return
+    last = now
+    step(statesAt(year))
+  }
+
   // Con una burbuja o un elemento de otra capa bajo el puntero (`defaultPrevented`), el país lo publica attachOverlays.
   const onMove = (e: maplibregl.MapMouseEvent) => {
     if (!e.defaultPrevented) hoverCountry(countryAt(map, e.point))
@@ -320,6 +340,9 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   const onOut = () => hoverCountry(null)
 
   map.on('styledata', onStyle)
+  map.on('move', rescale)
+  map.on('moveend', rescale)
+  map.on('resize', rescale)
   map.on('mousemove', onMove)
   map.on('mouseout', onOut)
   // Respaldo: el rayado sigue al tema y cualquier estilo que lo pida sin tenerlo lo genera al vuelo.
@@ -337,6 +360,9 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     unsubscribe()
     shownYear.setState({ year: null })
     map.off('styledata', onStyle)
+    map.off('move', rescale)
+    map.off('moveend', rescale)
+    map.off('resize', rescale)
     map.off('mousemove', onMove)
     map.off('mouseout', onOut)
     map.off('styleimagemissing', onMissing)

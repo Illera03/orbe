@@ -10,6 +10,7 @@ import {
   type Bbox,
   countryPadding,
   fitGlobeZoom,
+  heightFactor,
   FLATTEN_ZOOM,
   flyToBounds,
   globeFit,
@@ -521,4 +522,22 @@ it('en 3D se ocultan etiquetas y límites, se apaga el halo y se ven las alturas
     expect(visibility(id), id).toEqual(['case', IS_EXTRUDED, 'none', 'visible'])
   expect(visibility(EXTRUSION_LAYER)).toEqual(['case', IS_EXTRUDED, 'visible', 'none'])
   expect(validateStyleMin(style)).toEqual([])
+})
+
+describe('heightFactor', () => {
+  const FOV = 36.87
+  it.each([[1280, 800], [375, 812], [2560, 1440]])('en %i × %i no toca la vista inicial, a ninguna latitud', (w, h) => {
+    for (const lat of [0, 20, 60]) expect(heightFactor(fitGlobeZoom(w, h, lat, FOV), lat, w, h, FOV)).toBeCloseTo(1, 9)
+    expect(heightFactor(0, 0, w, h, FOV)).toBe(1)
+  })
+
+  it('de cerca baja sin saltos a la mitad por cada nivel, y no cambia al moverse en latitud por el globo', () => {
+    const at = (zoom: number, lat = 0) => heightFactor(zoom, lat, 1280, 800, FOV)
+    expect(at(5) / at(4)).toBeCloseTo(0.5)
+    for (let z = 0; z < 8; z += 0.01) expect(at(z) - at(z + 0.01)).toBeLessThan(0.01)
+    // En el globo MapLibre cambia el zoom con la latitud para conservar el radio.
+    expect(at(4 + Math.log2(Math.cos(Math.PI / 3)), 60)).toBeCloseTo(at(4))
+    // España, como la encuadra el buscador en escritorio.
+    expect(at(3.97, 37)).toBeCloseTo(0.25, 1)
+  })
 })

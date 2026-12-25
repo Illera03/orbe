@@ -30,6 +30,8 @@ it('solo se eleva con la preferencia y un indicador que no sea divergente', () =
 
 it('la cámara solo se inclina si mira de frente y solo se endereza si nadie la ha movido', () => {
   expect([tiltFor(true, 0), tiltFor(true, 20), tiltFor(false, TILT), tiltFor(false, 45), tiltFor(false, 0)]).toEqual([TILT, null, 0, null, null])
+  // A mitad de una inclinación nuestra, la que toque.
+  expect([tiltFor(true, 12, true), tiltFor(false, 12, true)]).toEqual([TILT, 0])
 })
 
 describe('país bajo el puntero en 3D', () => {
@@ -47,6 +49,10 @@ describe('país bajo el puntero en 3D', () => {
       return firstHit(shapes, height, flatRay({ x: 0.5, y: y(-20) }, 6_000_000, { x: (lon + 180) / 360, y: y(lat) }))
     }
     expect([at(0), at(8), at(14), at(30), at(0, 20)]).toEqual(['ALT', 'ALT', 'BAJ', null, null])
+    // De cerca las alturas bajan, y con ellas lo que tapa el alto.
+    heights.ALT *= 0.1
+    expect([at(0), at(8)]).toEqual(['ALT', 'BAJ'])
+    heights.ALT *= 10
   })
 
   it('en el globo acierta en la tapa y también en lo que asoma fuera del disco', () => {
