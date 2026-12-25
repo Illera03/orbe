@@ -13,7 +13,7 @@ import { GLOBENESS_STATE as MORPH_STATE, countryLineWidth, countrySelectedHaloLi
 import { prefersReducedMotion, type ProjectionType } from './createMap'
 import type { Language } from '../state/store'
 import { MOBILE } from '../ui/catalog'
-import { choroplethLayers, COUNTRY_ID_PROPERTY, SELECTED_STATE } from './choropleth'
+import { choroplethLayers, COUNTRY_ID_PROPERTY, EXTRUDED_STATE, extrusionLayer, IS_EXTRUDED, SELECTED_STATE } from './choropleth'
 
 /** Encuadre [oeste, sur, este, norte] de `data/geo/countries.json`. */
 export type Bbox = [number, number, number, number]
@@ -85,6 +85,7 @@ export function globeStyle(
   provincesTiles: string,
   projection: ProjectionType,
   language: Language,
+  extruded = false,
 ): StyleSpecification {
   const style = themeMapStyle(base, theme)
   delete style.center
@@ -152,12 +153,20 @@ export function globeStyle(
       'line-width': countrySelectedLineWidth,
       'line-opacity': ['case', ['boolean', ['feature-state', SELECTED_STATE], false], 1, 0],
     },
-  })
+  }, extrusionLayer(theme))
   const baseSource = style.sources[BASE_SOURCE]
+  // El halo se pinta sobre todo lo demás y velaría los países altos: en 3D se apaga.
+  const [interpolate, curve, zoom, z0, halo, ...rest] = style.sky!['atmosphere-blend'] as unknown[]
+  const sky = {
+    ...style.sky,
+    'atmosphere-blend': [interpolate, curve, zoom, z0, ['case', IS_EXTRUDED, 0, halo], ...rest],
+  } as StyleSpecification['sky']
   return {
     ...style,
+    sky,
     projection: projectionSpec(projection),
-    state: { ...style.state, [LANGUAGE_STATE]: { default: language }, [PROJECTION_STATE]: { default: projection } },
+    state: { ...style.state, [LANGUAGE_STATE]: { default: language }, [PROJECTION_STATE]: { default: projection }, [EXTRUDED_STATE]: { default: extruded } },
+    light: { intensity: mapLayers.extrusionLight },
     sources: {
       ...style.sources,
       ...(baseSource?.type === 'vector' && { [BASE_SOURCE]: { ...baseSource, attribution: BASE_ATTRIBUTION } }),
@@ -165,9 +174,19 @@ export function globeStyle(
       // Con `tiles` y no `url`, no se pide ni la cabecera hasta llegar a `minzoom`.
       provinces: { type: 'vector', tiles: [provincesTiles], minzoom: LIMITS.near, maxzoom: 7, attribution: 'Natural Earth' },
     },
-    layers,
+    layers: layers.map((l) => (l.type === 'symbol' || FLAT_ONLY.includes(l.id) || isBoundary(l) ? flatOnly(l) : l)),
   }
 }
+
+/**
+ * Oculta la capa con los países en 3D. Etiquetas y límites se quedan en el suelo: las etiquetas caerían sobre la tapa de
+ * otro país, y los límites asomarían a trozos entre los más bajos.
+ */
+const flatOnly = (l: LayerSpecification): LayerSpecification =>
+  l.layout?.visibility === 'none'
+    ? l
+    : ({ ...l, layout: { ...l.layout, visibility: ['case', IS_EXTRUDED, 'none', 'visible'] } } as LayerSpecification)
+const FLAT_ONLY = ['provinces-line', 'countries-line', 'borders-line', 'borders-disputed']
 
 /** Límites para `fitBounds`: si oeste > este, el encuadre cruza el antimeridiano y el este pasa a este + 360. */
 export function boundsFor([w, s, e, n]: Bbox): LngLatBoundsLike {

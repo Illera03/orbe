@@ -1,9 +1,10 @@
 // Cámara <-> store: vuelo al país seleccionado, `camera` de la URL (atrás y adelante) y publicación al soltar.
 import type * as maplibregl from 'maplibre-gl'
-import { useAppStore } from '../state/store'
+import { isExtruded, useAppStore } from '../state/store'
 import { DEFAULTS, parseUrl, serializeUrl, type Camera } from '../state/url'
 import { loadCountries } from '../ui/countryIndex'
-import { flyToBounds } from './globe'
+import { prefersReducedMotion } from './createMap'
+import { cameraMs, flyToBounds } from './globe'
 
 /** Cámara del mapa con el redondeo de la URL (el mismo `serializeUrl`), o `null` si no cabe en sus límites. */
 export function cameraOf(map: maplibregl.Map): Camera | null {
@@ -58,4 +59,34 @@ export function attachCamera(map: maplibregl.Map, isSpinning: () => boolean, sto
     unsubscribe()
     map.off('moveend', onMoveEnd)
   }
+}
+
+/** Inclinación, en grados, con la que se ven los países en 3D. */
+export const TILT = 30
+
+/**
+ * Inclinación que toca al pasar a 3D o volver, o `null` si la cámara se queda como está: solo se inclina la que mira de
+ * frente y solo se endereza la que sigue con `TILT`. Cualquier otra la ha puesto el usuario.
+ */
+export const tiltFor = (extruded: boolean, pitch: number): number | null =>
+  extruded ? (pitch < 1 ? TILT : null) : Math.abs(pitch - TILT) < 0.1 ? 0 : null
+
+/**
+ * Inclina la cámara al pasar a 3D y la endereza al volver, con `tiltFor`. Una cámara que llega en el mismo cambio (atrás
+ * o adelante en el historial) o que ya había al cargar se respeta. Devuelve la función que lo desconecta.
+ */
+export function attachTilt(map: maplibregl.Map): () => void {
+  const tilt = (ms: number) => {
+    const pitch = tiltFor(isExtruded(useAppStore.getState()), map.getPitch())
+    if (pitch !== null) map.easeTo({ pitch, duration: ms })
+  }
+  return useAppStore.subscribe((s, prev) => {
+    if (isExtruded(s) === isExtruded(prev)) return
+    if (s.camera && (!prev.catalog || s.camera !== prev.camera)) return
+    // Al cargar, sin animación: el vuelo al país de la URL la cortaría a medias.
+    const ms = prev.catalog && !prefersReducedMotion() ? cameraMs() : 0
+    // Un vuelo o un gesto en marcha acaba antes: `easeTo` lo cortaría.
+    if (map.isMoving()) void map.once('moveend', () => tilt(ms))
+    else tilt(ms)
+  })
 }

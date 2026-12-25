@@ -1,11 +1,11 @@
 // País seleccionado: clic o toque en el mapa -> `selectedCountry`, y su contorno con feature-state (`countries-selected`).
 import type * as maplibregl from 'maplibre-gl'
 import { useAppStore } from '../state/store'
-import { FILL_LAYER, onMapSurface, SELECTED_STATE, SOURCE } from './choropleth'
+import { countryAt, SELECTED_STATE, SOURCE } from './choropleth'
 
 /**
  * Conecta la selección al store. MapLibre solo emite `click` si el puntero apenas se ha movido entre pulsar y soltar,
- * así que arrastrar el globo no selecciona; el océano no tiene país en `FILL_LAYER` y no cambia nada. Marca
+ * así que arrastrar el globo no selecciona; en el océano no hay país y no cambia nada. Marca
  * `data-selected="<a3>"` en `el` (e2e). Devuelve la función que lo desconecta.
  */
 export function attachSelection(map: maplibregl.Map, el: HTMLElement): () => void {
@@ -24,19 +24,18 @@ export function attachSelection(map: maplibregl.Map, el: HTMLElement): () => voi
     marked = selected
   }
 
-  // Fuera del disco del globo MapLibre aún devuelve el país del horizonte bajo el puntero: ahí no hay país. Si el clic ha dado
-  // en un elemento de una capa superpuesta (`defaultPrevented`, de attachOverlays), manda el elemento.
-  const onClick = (e: maplibregl.MapLayerMouseEvent) => {
-    const a3 = e.features?.[0]?.id
-    if (typeof a3 === 'string' && !e.defaultPrevented && onMapSurface(map, e.point)) useAppStore.getState().setSelectedCountry(a3)
+  // Si el clic ha dado en un elemento de una capa superpuesta (`defaultPrevented`, de attachOverlays), manda el elemento.
+  const onClick = (e: maplibregl.MapMouseEvent) => {
+    const a3 = e.defaultPrevented ? null : countryAt(map, e.point)
+    if (a3) useAppStore.getState().setSelectedCountry(a3)
   }
+  // El país señalado lo publica antes la coropleta, que se conecta primero.
   const canvas = map.getCanvas()
-  const onMove = (e: maplibregl.MapLayerMouseEvent) => (canvas.style.cursor = onMapSurface(map, e.point) ? 'pointer' : '')
-  const onLeave = () => (canvas.style.cursor = '')
+  const onMove = () => (canvas.style.cursor = useAppStore.getState().hoveredCountry ? 'pointer' : '')
 
-  map.on('click', FILL_LAYER, onClick)
-  map.on('mousemove', FILL_LAYER, onMove)
-  map.on('mouseleave', FILL_LAYER, onLeave)
+  map.on('click', onClick)
+  map.on('mousemove', onMove)
+  map.on('mouseout', onMove)
   map.on('styledata', sync)
   const unsubscribe = useAppStore.subscribe((s, prev) => {
     if (s.selectedCountry !== prev.selectedCountry) sync()
@@ -44,9 +43,9 @@ export function attachSelection(map: maplibregl.Map, el: HTMLElement): () => voi
   sync()
   return () => {
     unsubscribe()
-    map.off('click', FILL_LAYER, onClick)
-    map.off('mousemove', FILL_LAYER, onMove)
-    map.off('mouseleave', FILL_LAYER, onLeave)
+    map.off('click', onClick)
+    map.off('mousemove', onMove)
+    map.off('mouseout', onMove)
     map.off('styledata', sync)
   }
 }

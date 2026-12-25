@@ -67,6 +67,14 @@
       "mercator": "Ver en plano"
     }
   },
+  "extrusion": {
+    "label": "Países en 3D",
+    "noIndicator": "Elige un indicador para ver los países en 3D.",
+    "diverging": "Este indicador no se puede ver en 3D: su escala mide a los dos lados de un centro y la altura parte de cero.",
+    "off": "Sin 3D: mide a los dos lados de un centro.",
+    "hidden": "Ocultas en 3D: {{names}}",
+    "layerHidden": "Oculta mientras los países estén en 3D."
+  },
   "map": {
     "noWebgl": "Tu navegador no puede mostrar el mapa porque no tiene WebGL2. Prueba con la última versión de Chrome, Firefox, Safari o Edge, o activa la aceleración por hardware.",
     "title": "Mapa del mundo",
@@ -106,6 +114,8 @@
     "title": "Capas",
     "active_one": "{{count}} activa",
     "active_other": "{{count}} activas",
+    "hidden_one": "{{count}} oculta",
+    "hidden_other": "{{count}} ocultas",
     "isMain": "Ya es el indicador principal.",
     "variant": "Datos de {{name}}",
     "dataFrom": "datos de {{year}}",

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as maplibregl from 'maplibre-gl'
 import type { LayerSpecification, LineLayerSpecification, StyleSpecification } from 'maplibre-gl'
-import { expression, latest, type StylePropertySpecification } from '@maplibre/maplibre-gl-style-spec'
+import { expression, latest, validateStyleMin, type StylePropertySpecification } from '@maplibre/maplibre-gl-style-spec'
 import {
   animateProjection,
   bboxOutline,
@@ -25,6 +25,7 @@ import {
 } from '../src/map/globe'
 import { mapLayers, shared } from '../src/theme/tokens'
 import { mapColors } from '../src/theme/map'
+import { EXTRUDED_STATE, EXTRUSION_LAYER, IS_EXTRUDED } from '../src/map/choropleth'
 
 const reduce = { value: false }
 vi.mock('../src/map/createMap', () => ({ prefersReducedMotion: () => reduce.value }))
@@ -50,7 +51,7 @@ const base: StyleSpecification = {
 // De abajo arriba.
 const PROPIAS = [
   'countries-nodata', 'countries-fill', 'provinces-line', 'countries-line', 'borders-line', 'borders-disputed',
-  'countries-selected-halo', 'countries-selected',
+  'countries-selected-halo', 'countries-selected', 'countries-extrusion'
 ]
 
 describe('globeStyle', () => {
@@ -107,7 +108,7 @@ describe('etiquetas', () => {
   })
 
   it('las referencias de carretera no cambian', () => {
-    expect(style.layers.find((l) => l.id === 'shield')).toEqual(base.layers[2])
+    expect(style.layers.find((l) => l.id === 'shield')!.layout).toMatchObject(base.layers[2].layout!)
   })
 })
 
@@ -509,4 +510,15 @@ describe('countryPadding', () => {
     const { left, right } = countryPadding(600, 800, false)
     expect(left! + right!).toBeCloseTo(400)
   })
+})
+
+it('en 3D se ocultan etiquetas y límites, se apaga el halo y se ven las alturas; el estado sale del store', () => {
+  const style = globeStyle(base, 'dark', 'pmtiles://x', 'pmtiles://p/{z}/{x}/{y}', 'globe', 'es', true)
+  expect(style.state![EXTRUDED_STATE]).toEqual({ default: true })
+  expect(style.light).toEqual({ intensity: mapLayers.extrusionLight })
+  const visibility = (id: string) => style.layers.find((l) => l.id === id)!.layout?.visibility
+  for (const id of ['place', 'shield', 'border', 'countries-line', 'provinces-line', 'borders-line'])
+    expect(visibility(id), id).toEqual(['case', IS_EXTRUDED, 'none', 'visible'])
+  expect(visibility(EXTRUSION_LAYER)).toEqual(['case', IS_EXTRUDED, 'visible', 'none'])
+  expect(validateStyleMin(style)).toEqual([])
 })
