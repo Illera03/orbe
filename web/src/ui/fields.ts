@@ -1,5 +1,6 @@
 // Valores de los `fields` de una capa (contrato en pipeline/layers.yaml) para el tooltip, la ficha y la tabla.
 import type { TFunction } from 'i18next'
+import { FLOW_LIMIT } from '../map/flows'
 import type { Layer, LayerField } from '../state/data'
 import type { Language } from '../state/store'
 
@@ -48,11 +49,26 @@ export function fieldFormatter(field: LayerField, language: Language, t: TFuncti
   }
 }
 
+/** Nombre de un país por su alfa-2. */
+export const regionNames = (language: Language) => {
+  const names = new Intl.DisplayNames([language], { type: 'region', fallback: 'code' })
+  return (a2: unknown) => names.of(String(a2)) ?? String(a2)
+}
+
+function flowTitle({ origin, destination }: Properties, language: Language, t: TFunction): FieldValue {
+  const name = regionNames(language)
+  return { text: t('layers.flow', { origin: name(origin), destination: name(destination) }) }
+}
+
+/** Qué flujos se ven, según haya o no un país elegido; `none`, si ese país no tiene ninguno. */
+export const flowScope = (country: string | null, none: boolean, t: TFunction) =>
+  country && none ? t('layers.flowsNone') : country ? t('layers.flowsCountry', { max: FLOW_LIMIT.country }) : t('layers.flowsWorld', { max: FLOW_LIMIT.world })
+
 /** Título y filas de un elemento, en el orden de `fields`; las filas sin valor no salen. */
-export function describeFeature(layer: Pick<Layer, 'fields'>, properties: Properties, language: Language, t: TFunction) {
+export function describeFeature(layer: Pick<Layer, 'fields' | 'kind'>, properties: Properties, language: Language, t: TFunction) {
   const values = layer.fields.map((field) => ({ field, value: fieldFormatter(field, language, t)(properties) }))
   return {
-    title: values.find(({ field }) => field.title)?.value ?? null,
+    title: layer.kind === 'flows' ? flowTitle(properties, language, t) : values.find(({ field }) => field.title)?.value ?? null,
     rows: values.flatMap(({ field, value }) => (value && !field.title ? [{ label: field.label[language], value }] : [])),
   }
 }

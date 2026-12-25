@@ -31,15 +31,42 @@ export function bubbleRefs(max: number, language: Language, decimals: number): S
   return refs
 }
 
-/** Extremos y centro del dominio de `style.size`, que es lineal; «≤» y «≥» porque fuera de él el tamaño no cambia. */
-export function layerRefs({ style, fields }: Pick<Layer, 'style' | 'fields'>, language: Language): SizeRef[] {
+/** `value` con una cifra significativa, hacia abajo: 1.088.408 es 1.000.000. */
+function floorRound(value: number): number {
+  const power = Math.floor(Math.log10(value))
+  return Number(`${Math.floor(Number((value / 10 ** power).toPrecision(12)))}e${power}`)
+}
+
+/** El valor más redondo a menos de una décima parte del dominio de su centro. */
+function roundMiddle([a, b]: [number, number]): number {
+  const middle = (a + b) / 2
+  for (let digits = 1; ; digits++) {
+    const value = Number(middle.toPrecision(digits))
+    if (Math.abs(value - middle) <= (b - a) / 10) return value
+  }
+}
+
+/**
+ * Extremos y centro, redondeado, del dominio de `style.size`, que es lineal; «≤» y «≥» porque fuera de él el tamaño no
+ * cambia. En los flujos el tamaño va de 0 a `max`, el mayor a la vista: hasta tres valores redondos, de menor a mayor.
+ */
+export function layerRefs({ style, fields }: Pick<Layer, 'style' | 'fields'>, language: Language, max = 0): SizeRef[] {
   if (!style.size) return []
   const { property, domain, range } = style.size
-  const format = legendFormat(language, fields.find((f) => f.property === property)?.decimals ?? 0)
-  const middle = ([a, b]: [number, number]) => (a + b) / 2
+  const decimals = fields.find((f) => f.property === property)?.decimals ?? 0
+  const format = legendFormat(language, decimals)
+  const [from, to] = domain ?? [0, max]
+  const size = (value: number) => range[0] + ((value - from) / (to - from)) * (range[1] - range[0])
+  if (!domain) {
+    if (max <= 0) return []
+    const top = floorRound(max)
+    const values = [top / 10, top / 2, top].map(floorRound).filter((v) => v >= 10 ** -decimals)
+    return [...new Set(values)].map((v) => ({ size: size(v), label: format.format(v) }))
+  }
+  const middle = roundMiddle(domain)
   return [
     { size: range[0], label: `≤ ${format.format(domain[0])}` },
-    { size: middle(range), label: format.format(middle(domain)) },
+    { size: size(middle), label: format.format(middle) },
     { size: range[1], label: `≥ ${format.format(domain[1])}` },
   ]
 }

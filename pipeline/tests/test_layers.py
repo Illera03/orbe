@@ -35,7 +35,7 @@ FLOWS = {
     "kind": "flows",
     "year": 2024,
     "data": {"type": "flows"},
-    "style": {"color": "flow", "size": {"property": "value", "domain": [0, 1e7], "range": [1, 8]}},
+    "style": {"color": "flow", "size": {"property": "value", "range": [1, 8]}},
     "fields": [{"property": "value", "label": {"es": "Personas", "en": "People"}, "format": "number"}],
     "source": {**QUAKES["source"], "module": "undesa"},
 }
@@ -97,6 +97,9 @@ def test_capas_con_fichero(data_dir):
         (QUAKES, {"data": {**QUAKES["data"], "defaultVariant": "mes"}}, "variante por defecto"),
         (QUAKES, {"fields": [{k: v for k, v in f.items() if k != "title"} for f in QUAKES["fields"]]}, "title"),
         (QUAKES, {"kind": "flows"}, "van siempre juntos"),
+        (QUAKES, {"style": {"color": "quake", "size": {"property": "mag", "range": [1, 2]}}}, "domain es obligatorio"),
+        (FLOWS, {"style": {"color": "flow", "size": {"property": "value", "domain": [0, 9], "range": [1, 2]}}}, "domain es obligatorio"),
+        (FLOWS, {"style": {"color": "flow", "size": {"property": "x", "range": [1, 2]}}}, "la única property es value"),
         (POINTS, {"source": QUAKES["source"]}, "source.module"),
         (PMTILES, {"source": QUAKES["source"]}, "source.accessed"),
         (PMTILES, {"style": {"color": "city", "minzoom": {"property": "p", "steps": [[5, 1], [1, 2]]}}}, "crecientes"),
