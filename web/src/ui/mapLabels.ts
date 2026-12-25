@@ -41,10 +41,9 @@ export function placeLabels(cities: LabelCity[], frame: { width: number; height:
       { x: left, y },
       { x: middle, y: above },
       { x: middle, y: below },
-      { x: x + DOT, y: y - LINE / 2 - 2 },
-      { x: x + DOT, y: y + LINE / 2 + 2 },
-      { x: x - DOT - width, y: y - LINE / 2 - 2 },
-      { x: x - DOT - width, y: y + LINE / 2 + 2 },
+      // Diagonales y, por último, encima o debajo con el texto corrido hacia un lado.
+      ...[x + DOT, x - DOT - width].flatMap((v) => [{ x: v, y: y - LINE / 2 - 2 }, { x: v, y: y + LINE / 2 + 2 }]),
+      ...[0.25, 0.75, 0.05, 0.95].flatMap((part) => [{ x: x - width * part, y: above }, { x: x - width * part, y: below }]),
     ]
     // Pegada al borde: solo para las capitales, que no se pueden quitar.
     const forced = [above, below].map((v) => ({ x: clamp(middle, frame.width - width), y: clamp(v - LINE / 2, frame.height - LINE) + LINE / 2 }))
