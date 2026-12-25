@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { placeLabels, type Label, type LabelCity } from '../src/ui/mapLabels'
+
+const frame = { width: 300, height: 200 }
+
+describe('placeLabels', () => {
+  const rects = (cities: LabelCity[], labels: (Label | null)[]) =>
+    labels.flatMap((l, i) => (l ? [{ left: l.x, right: l.x + cities[i].width, top: l.y - 7, bottom: l.y + 7 }] : []))
+
+  it('pone el nombre a la derecha y, junto al borde, a la izquierda', () => {
+    const [center, edge] = placeLabels([{ x: 100, y: 50, width: 60 }, { x: 290, y: 120, width: 60 }], frame)
+    expect(center!.x).toBeGreaterThan(100)
+    expect(edge!.x + 60).toBeLessThan(290)
+  })
+
+  it('ninguna etiqueta se sale ni pisa a otra, y sobran las últimas', () => {
+    const cities = Array.from({ length: 40 }, (_, i) => ({ x: 20 + ((i * 37) % 260), y: 20 + ((i * 53) % 160), width: 70 }))
+    const labels = placeLabels(cities, frame)
+    const boxes = rects(cities, labels)
+    expect(labels[0]).not.toBeNull()
+    expect(labels).toContain(null)
+    for (const [i, a] of boxes.entries()) {
+      expect(a.left >= 0 && a.right <= 300 && a.top >= 0 && a.bottom <= 200).toBe(true)
+      for (const b of boxes.slice(i + 1)) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(false)
+    }
+  })
+
+  it('evita tapar el punto de otra ciudad si hay otro lado', () => {
+    const labels = placeLabels([{ x: 100, y: 100, width: 60 }, { x: 130, y: 100, width: 60 }], frame)
+    expect(labels[0]!.x).toBeLessThan(100)
+    expect(labels[1]).not.toBeNull()
+  })
+
+  it('la capital sale siempre, dentro del marco si cabe', () => {
+    const narrow = { width: 80, height: 60 }
+    const [capital, other] = placeLabels([{ x: 30, y: 30, width: 78, capital: true }, { x: 32, y: 32, width: 78 }], narrow)
+    expect(capital!.x).toBeGreaterThanOrEqual(0)
+    expect(capital!.x + 78).toBeLessThanOrEqual(80)
+    expect(other).toBeNull()
+  })
+})
+
+describe('descarga del mapa interior', () => {
+  const sources = { sources: [{ id: 'geonames' }] }
+  const file = (name: string) => ({
+    cities: [{ name, population: 1 }, { name: 'mayor', population: 9 }, { name: 'capital', capital: true }],
+  })
+  let requestCountryMap: typeof import('../src/ui/CountryMap').requestCountryMap
+  let answers: Record<string, (status: number, body?: unknown) => void>
+
+  beforeEach(async () => {
+    vi.resetModules() // `loadData` guarda lo descargado.
+    answers = {}
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+    vi.stubGlobal('fetch', (url: string) =>
+      url.endsWith('countries/map.json')
+        ? Promise.resolve(Response.json(sources))
+        : new Promise((resolve) => {
+            answers[url.match(/(\w+)\.json$/)![1]] = (status, body = null) => resolve(Response.json(body, { status }))
+          }),
+    )
+    ;({ requestCountryMap } = await import('../src/ui/CountryMap'))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+  const settle = () => new Promise((r) => setTimeout(r))
+
+  it('al cambiar deprisa de país, la respuesta tardía del anterior se ignora', async () => {
+    const done = vi.fn()
+    requestCountryMap('ESP', done)()
+    requestCountryMap('FRA', done)
+    answers.FRA(200, file('Lyon'))
+    await settle()
+    answers.ESP(200, file('Vigo'))
+    await settle()
+    expect(done).toHaveBeenCalledTimes(1)
+    const { map, sources: used } = done.mock.calls[0][0]
+    // Capitales primero y luego por población.
+    expect(map.cities.map((c: { name: string }) => c.name)).toEqual(['capital', 'mayor', 'Lyon'])
+    expect(used).toEqual(sources.sources)
+  })
+
+  it('un fallo avisa y el siguiente intento lo vuelve a pedir', async () => {
+    const done = vi.fn()
+    requestCountryMap('ESP', done)
+    answers.ESP(500)
+    await settle()
+    expect(done).toHaveBeenLastCalledWith('failed')
+    requestCountryMap('ESP', done)
+    answers.ESP(200, file('Vigo'))
+    await settle()
+    expect(done.mock.lastCall![0].map.cities).toHaveLength(3)
+  })
+
+  it('sin fichero (404) no es un fallo', async () => {
+    const done = vi.fn()
+    requestCountryMap('XXX', done)
+    answers.XXX(404)
+    await settle()
+    expect(done).toHaveBeenCalledExactlyOnceWith('none')
+  })
+})

@@ -4,6 +4,7 @@ import { valuesForYear } from '../map/colorScale'
 import { loadIndicator, type Facts, type IndicatorData, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import { CountryCharts } from './CountryCharts'
+import { CountryMap, useCountryMap } from './CountryMap'
 import { buildIndex, type Country, type CountryEntry } from './countryIndex'
 import { dataSpan, groupStats } from './countryStats'
 import { numberFormat } from './rankingOrder'
@@ -75,6 +76,7 @@ export function CountryDetails({ a3, countries, facts }: { a3: string; countries
     return active ? [active, ...fixed] : fixed
   }, [metas, active])
   const data = useIndicators(metas)
+  const map = useCountryMap(a3)
 
   const world = useMemo(() => buildIndex(countries, language), [countries, language])
   const region = facts.countries[a3]?.region
@@ -82,12 +84,13 @@ export function CountryDetails({ a3, countries, facts }: { a3: string; countries
     () => (region ? world.filter((c) => facts.countries[c.a3]?.region === region) : null),
     [world, facts, region],
   )
-  const sources = [...facts.sources, ...metas]
+  const sources = [...facts.sources, ...(typeof map.data === 'string' ? [] : map.data.sources), ...metas]
 
   return (
     <>
       {active && <ActiveIndicator meta={active} data={data(active.id)} a3={a3} world={world} region={region} regional={regional} />}
       <KeyFacts a3={a3} facts={facts} metas={metas} data={data} />
+      <CountryMap key={a3} name={world.find((c) => c.a3 === a3)?.name ?? a3} data={map.data} sectionRef={map.ref} />
       <CountryCharts a3={a3} metas={charts} data={data} world={world} region={region} regional={regional} />
       <details className="country__sources">
         <summary>{t('country.sources')}</summary>
