@@ -6,7 +6,15 @@ let registered = false
 
 export function registerPmtiles(): void {
   if (registered) return
-  maplibregl.addProtocol('pmtiles', protocol.tile)
+  maplibregl.addProtocol('pmtiles', async (request, abort) => {
+    try {
+      return await protocol.tile(request, abort)
+    } catch (e) {
+      // El archivo guarda la cabecera o el directorio que no llegó y ya no daría ninguna tesela: se cambia por uno nuevo.
+      if (!abort.signal.aborted) addArchive(request.url.slice('pmtiles://'.length).replace(/(\/\d+){3}$/, ''))
+      throw e
+    }
+  })
   registered = true
 }
 
@@ -67,12 +75,25 @@ export function preloadPmtiles(path: string): string {
   const url = httpUrl(path)
   // Se reutiliza la instancia ya registrada: StrictMode monta el efecto dos veces en desarrollo.
   if (protocol.get(url)) return pmtilesUrl(path)
-  const archive = new PMTiles(new RangeOrWholeSource(url))
-  protocol.add(archive)
+  const archive = addArchive(url)
   // La instancia guarda la promesa rechazada: si falla, se retira para que el protocolo cree
   // otra al añadir la fuente y MapLibre lo vuelva a intentar.
   archive.getHeader().catch(() => protocol.tiles.delete(url))
   return pmtilesUrl(path)
+}
+
+/** Plantilla de teselas de un archivo del que no se pide nada, tampoco la cabecera, hasta que haga falta la primera. */
+export function lazyPmtilesTiles(path: string): string {
+  registerPmtiles()
+  const url = httpUrl(path)
+  if (!protocol.get(url)) addArchive(url)
+  return `${pmtilesUrl(path)}/{z}/{x}/{y}`
+}
+
+function addArchive(url: string): PMTiles {
+  const archive = new PMTiles(new RangeOrWholeSource(url))
+  protocol.add(archive)
+  return archive
 }
 
 function httpUrl(path: string): string {

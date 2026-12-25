@@ -1,7 +1,9 @@
+import type { AddProtocolAction } from 'maplibre-gl'
 import { describe, expect, it, vi } from 'vitest'
-import { preloadPmtiles, RangeOrWholeSource } from '../src/map/pmtiles'
+import { lazyPmtilesTiles, preloadPmtiles, RangeOrWholeSource } from '../src/map/pmtiles'
 
-vi.mock('maplibre-gl', () => ({ addProtocol: vi.fn() }))
+let load: AddProtocolAction
+vi.mock('maplibre-gl', () => ({ addProtocol: (_name: string, action: AddProtocolAction) => (load = action) }))
 vi.stubGlobal('location', { origin: 'https://orbe.test' })
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
@@ -23,6 +25,21 @@ describe('preloadPmtiles', () => {
     await flush()
     preloadPmtiles('b.pmtiles')
     await flush()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('lazyPmtilesTiles', () => {
+  it('no pide nada hasta la primera tesela y, si falla, la siguiente lo vuelve a intentar', async () => {
+    const fetch = vi.fn(() => Promise.reject(new TypeError('red caída')))
+    vi.stubGlobal('fetch', fetch)
+    const tiles = lazyPmtilesTiles('l.pmtiles')
+    expect(tiles).toMatch(/^pmtiles:\/\/.*l\.pmtiles\/\{z\}\/\{x\}\/\{y\}$/)
+    await flush()
+    expect(fetch).not.toHaveBeenCalled()
+    const tile = () => load({ url: tiles.replace('{z}/{x}/{y}', '4/8/5'), type: 'arrayBuffer' }, new AbortController())
+    await expect(tile()).rejects.toThrow('red caída')
+    await expect(tile()).rejects.toThrow('red caída')
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 })

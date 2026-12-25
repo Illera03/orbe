@@ -10,7 +10,7 @@ import { createMap } from './createMap'
 import { FpsMeter, fpsRequested } from './FpsMeter'
 import { attachOverlays } from './overlays'
 import { animateProjection, cameraMs, fitGlobeZoom, globeStyle, LANGUAGE_STATE, PROJECTION_STATE, setActiveMap } from './globe'
-import { preloadPmtiles } from './pmtiles'
+import { lazyPmtilesTiles, preloadPmtiles } from './pmtiles'
 import { spinUntilInteraction } from './spin'
 import { starsBackground } from './stars'
 import './globe.css'
@@ -31,6 +31,7 @@ export function GlobeMap() {
     const el = container.current!
     // Antes de crear el mapa, para que la cabecera viaje en paralelo con el estilo base (D21).
     const countriesUrl = preloadPmtiles('data/geo/countries.pmtiles')
+    const provincesTiles = lazyPmtilesTiles('data/geo/provinces.pmtiles')
     const map = createMap(el, null)
     const { camera, selectedCountry } = useAppStore.getState()
     // La cámara de la URL manda; si no, el globo llena la ventana: en escritorio lo limita el alto y en móvil el ancho.
@@ -44,7 +45,7 @@ export function GlobeMap() {
       el.style.backgroundImage = starsBackground(theme)
       // La proyección se lee al llegar el estilo: así vale también la elegida mientras se descargaba.
       const transformStyle = (_prev: unknown, next: maplibregl.StyleSpecification) =>
-        globeStyle(next, theme, countriesUrl, useAppStore.getState().projection, useAppStore.getState().language)
+        globeStyle(next, theme, countriesUrl, provincesTiles, useAppStore.getState().projection, useAppStore.getState().language)
       map.setStyle(MAP_STYLE_URL[theme], { transformStyle })
     }
     apply(useAppStore.getState().theme)
