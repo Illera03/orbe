@@ -10,7 +10,7 @@ import { createMap } from './createMap'
 import { FpsMeter, fpsRequested } from './FpsMeter'
 import { attachOverlays } from './overlays'
 import { animateProjection, cameraMs, fitGlobeZoom, globeStyle, LANGUAGE_STATE, PROJECTION_STATE, setActiveMap } from './globe'
-import { preloadPmtiles } from './pmtiles'
+import { lazyPmtilesTiles, preloadPmtiles, recoverSources } from './pmtiles'
 import { spinUntilInteraction } from './spin'
 import { starsBackground } from './stars'
 import './globe.css'
@@ -31,7 +31,9 @@ export function GlobeMap() {
     const el = container.current!
     // Antes de crear el mapa, para que la cabecera viaje en paralelo con el estilo base (D21).
     const countriesUrl = preloadPmtiles('data/geo/countries.pmtiles')
+    const provincesTiles = lazyPmtilesTiles('data/geo/provinces.pmtiles')
     const map = createMap(el, null)
+    const stopRecovering = recoverSources(map)
     const { camera, selectedCountry } = useAppStore.getState()
     // La cámara de la URL manda; si no, el globo llena la ventana: en escritorio lo limita el alto y en móvil el ancho.
     if (camera) jumpTo(map, camera)
@@ -44,7 +46,7 @@ export function GlobeMap() {
       el.style.backgroundImage = starsBackground(theme)
       // La proyección se lee al llegar el estilo: así vale también la elegida mientras se descargaba.
       const transformStyle = (_prev: unknown, next: maplibregl.StyleSpecification) =>
-        globeStyle(next, theme, countriesUrl, useAppStore.getState().projection, useAppStore.getState().language)
+        globeStyle(next, theme, countriesUrl, provincesTiles, useAppStore.getState().projection, useAppStore.getState().language)
       map.setStyle(MAP_STYLE_URL[theme], { transformStyle })
     }
     apply(useAppStore.getState().theme)
@@ -105,6 +107,9 @@ export function GlobeMap() {
         .flatMap((f) => (f.layer.type === 'symbol' && f.sourceLayer === 'place' ? [f.layer.layout ?? {}] : []))
       el.dataset.labels = places.map((l) => String(l['text-field'])).join('|')
       el.dataset.labelPitch = String(places[0]?.['text-pitch-alignment'] ?? '')
+      // Límites 1:10m dibujados, para el e2e.
+      const limits = map.queryRenderedFeatures({ layers: ['provinces-line', 'borders-line'] })
+      el.dataset.limits = ['provinces', 'borders'].map((l) => limits.filter((f) => f.sourceLayer === l).length).join(',')
       el.dataset.idle = ''
     })
     map.on('dataloading', () => delete el.dataset.idle)
@@ -116,6 +121,7 @@ export function GlobeMap() {
     setActiveMap(map)
     mapRef.current = map
     return () => {
+      stopRecovering()
       detachOverlays()
       detachChoropleth()
       detachSelection()

@@ -830,8 +830,13 @@ body {
   color: var(--color-text-muted);
 }
 
-.overlays__notice {
+.overlays__notice,
+.overlays__note {
   display: block;
+}
+
+.overlays__note {
+  color: var(--color-text-muted);
 }
 
 .overlays__sizes {

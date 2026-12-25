@@ -10,6 +10,7 @@ URL = (
     "&outputFormat=application/json&typeNames=GVP-VOTW:Smithsonian_VOTW_Holocene_Volcanoes"
     "&propertyName=Volcano_Number,Volcano_Name,Country,Elevation,Last_Eruption_Year,GeoLocation"
 )
+MIN_VOLCANOES = 1000  # con menos, la fuente ha fallado: hoy son 1.206
 GAP, MAX_ZOOM = 40, 7  # px entre iconos y zoom en el que ya salen todos
 
 
@@ -33,4 +34,7 @@ def parse(payload: dict) -> dict:
 
 
 def layer(valid: set[str]) -> dict:
-    return parse(get(URL, parse=json.loads))
+    data = parse(get(URL, parse=json.loads))
+    if len(data["features"]) < MIN_VOLCANOES:
+        raise ValueError(f"{len(data['features'])} volcanes, menos de {MIN_VOLCANOES}")
+    return data

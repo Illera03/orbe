@@ -5,7 +5,7 @@ import { useOverlayStore } from '../map/overlays'
 import { loadIndicator, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import { useActiveOverlays, type ActiveOverlay } from './activeOverlays'
-import { yearFormat } from './fields'
+import { flowScope, yearFormat } from './fields'
 import { LayerSymbol, Sizes } from './LayerSymbol'
 import { bubbleRefs, layerRefs } from './sizeRefs'
 
@@ -81,9 +81,12 @@ function LegendItem({ overlay: { id, name, variant, year, meta, layer } }: { ove
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
   const mainYear = useAppStore((s) => s.year)
+  const country = useAppStore((s) => s.selectedCountry)
   const failed = useOverlayStore((s) => s.failed.includes(id))
   const live = useOverlayStore((s) => s.live)
+  const flowMax = useOverlayStore((s) => s.flowMax[id])
   const size = layer?.style.size?.property
+  const refs = layer ? layerRefs(layer, language, flowMax) : []
   // Las burbujas solo dicen su año si no es el del deslizador.
   const shownYear = year !== undefined && (layer || year !== mainYear) ? t('layers.dataFrom', { year: yearFormat(language)(year) }) : null
   const updated = live?.[id]?.updated
@@ -108,14 +111,19 @@ function LegendItem({ overlay: { id, name, variant, year, meta, layer } }: { ove
         ) : (
           detail && <span className="overlays__detail"> {detail}</span>
         )}
+        {layer?.kind === 'flows' && !failed && (
+          <span className="overlays__note">
+            {flowScope(country, flowMax === 0, t)}. {flowMax !== 0 && t('layers.flowsArrow')}
+          </span>
+        )}
       </span>
       {failed ? null : meta ? (
         <BubbleSizes meta={meta} />
       ) : (
-        size && (
+        size && refs.length > 0 && (
           <span className="overlays__sizes">
             <span className="overlays__detail">{layer.fields.find((f) => f.property === size)?.label[language]}</span>
-            <Sizes of={layer} refs={layerRefs(layer, language)} />
+            <Sizes of={layer} refs={refs} />
           </span>
         )
       )}

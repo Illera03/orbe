@@ -8,7 +8,7 @@ import { colorScaleFor, valuesForYear } from '../colorScale'
 import { createMap } from '../createMap'
 import { animateProjection, cameraMs, globeStyle, type Bbox } from '../globe'
 import { greatCircleArc } from '../greatCircle'
-import { preloadPmtiles } from '../pmtiles'
+import { lazyPmtilesTiles, preloadPmtiles } from '../pmtiles'
 import { spinGlobe } from '../spin'
 import { ARCS } from './cities'
 import { fullScreen, panel } from './pocStyle'
@@ -113,9 +113,10 @@ export function ExtrusionPoc() {
   useEffect(() => {
     applyTheme(THEME)
     const countriesUrl = preloadPmtiles('data/geo/countries.pmtiles')
+    const provincesTiles = lazyPmtilesTiles('data/geo/provinces.pmtiles')
     const m = createMap(container.current!, null)
     let removed = false
-    m.setStyle(MAP_STYLE_URL[THEME], { transformStyle: (_prev, next) => globeStyle(next, THEME, countriesUrl, 'globe', 'es') })
+    m.setStyle(MAP_STYLE_URL[THEME], { transformStyle: (_prev, next) => globeStyle(next, THEME, countriesUrl, provincesTiles, 'globe', 'es') })
     m.once('style.load', () => {
       addPocLayers(m).then(
         () => {

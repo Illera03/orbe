@@ -17,7 +17,8 @@
 #   color      Nombre de un token de web/src/theme/tokens.ts, nunca un color.
 #   icon       Opcional: trazado SVG (atributo `d`) sobre un lienzo de 24×24.
 #   size       Opcional: diámetro de los puntos o grosor de las líneas y flujos, en px. `domain` [mín, máx] de `property`
-#              va linealmente a `range` [mín, máx]; fuera del dominio se queda en el extremo.
+#              va linealmente a `range` [mín, máx]; fuera del dominio se queda en el extremo. En `flows` no hay `domain`:
+#              `range` va de 0 al mayor de los flujos que se ven.
 #   minzoom    Opcional: zoom desde el que se ve cada elemento. `steps` son pares [valor de `property`, zoom] con valores
 #              crecientes; vale el último par cuyo valor no supera al del elemento (por debajo del primero, el primero).
 # fields       Lo que enseña el tooltip, en orden.
@@ -113,6 +114,37 @@
     id: PD
     url: https://www.naturalearthdata.com/about/terms-of-use/
     attribution: Natural Earth
+    commercial: true
+
+# Literal del Excel, consultado el 2026-12-25: «Copyright © 2024 by United Nations, made available under a Creative Commons
+# license CC BY 3.0 IGO: http://creativecommons.org/licenses/by/3.0/igo/».
+# Van todos los pares, sin umbral. Fuera quedan «Others» y los territorios sin fila en countries.json (sources/undesa.py).
+- id: migrantes-origen
+  name:
+    es: Migrantes por país de origen
+    en: Migrants by country of origin
+  description:
+    es: Personas que en 2024 vivían en un país distinto del de origen, sea cual sea el año en que llegaron. No son llegadas anuales. No incluye a quienes la fuente cuenta sin detallar su origen.
+    en: People living in 2024 in a country other than their country of origin, whatever year they arrived. These are not annual arrivals. Excludes people whose origin the source does not specify.
+  kind: flows
+  year: 2024
+  data:
+    type: flows
+  style:
+    color: migration
+    size: { property: value, range: [1.5, 8] }
+  fields:
+    - property: value
+      label: { es: Personas, en: People }
+      format: number
+  source:
+    module: undesa
+    name: United Nations DESA, Population Division, International Migrant Stock 2024
+    url: https://www.un.org/development/desa/pd/content/international-migrant-stock
+  license:
+    id: CC-BY-3.0-IGO
+    url: https://creativecommons.org/licenses/by/3.0/igo/
+    attribution: "United Nations Department of Economic and Social Affairs, Population Division (2024). International Migrant Stock 2024. CC BY 3.0 IGO"
     commercial: true
 
 # CC BY 4.0, consultado el 2026-12-24 en https://download.geonames.org/export/dump/readme.txt: «This work is licensed under
@@ -233,9 +265,15 @@
     attribution: Wikidata (CC0 1.0)
     commercial: true
 
-# PENDIENTE DE DECISIÓN: los términos cambiaron el 2026-12-04 y ya no son los de D19. Consultados el 2026-12-24 en la copia del
-# 2026-12-22 de https://volcano.si.edu/gvp_termsofuse.cfm: «Except where otherwise indicated, content on the GVP Website is made
-# available under the Creative Commons Zero (CC0) Public Domain Dedication license terms.» `commercial: false` es lo de D19.
+# Términos de https://volcano.si.edu/gvp_termsofuse.cfm, leídos en copias de archive.org: el sitio rechaza las peticiones automáticas.
+# - Los de D19 (copia del 2026-11-06): la base de datos «falls under (2)», contenido que «was never eligible for copyright
+#   protection», pero «You may not use the Content for commercial purposes».
+# - Los del 2026-12-04 (copia del 2026-12-22): «Except where otherwise indicated, content on the GVP Website is made available
+#   under the Creative Commons Zero (CC0) Public Domain Dedication license terms.» y «Although no attribution or notification is
+#   required under CC0, we request that users support our ongoing work by acknowledging GVP as the content source».
+# `commercial: false` se mantiene por prudencia.
+# La versión de la cita no viene en los datos: sale de https://volcano.si.edu/gvp_votw.cfm (copia del 2026-12-23) y se cambia
+# a mano, con su fecha y su DOI, cuando la actualización mensual traiga cambios en esta capa.
 - id: volcanes
   name:
     es: Volcanes

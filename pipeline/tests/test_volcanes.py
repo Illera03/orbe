@@ -15,3 +15,9 @@ def test_volcanes():
     assert "last" not in props[2] and "elevation" not in props[2] and props[0]["zoom"] == 0
     with pytest.raises(ValueError, match="cortada"):
         volcanes.parse({"numberMatched": 9, "features": rows})
+
+
+def test_volcanes_respuesta_vacia(monkeypatch):
+    monkeypatch.setattr(volcanes, "get", lambda url, parse: {"numberMatched": 0, "features": []})
+    with pytest.raises(ValueError, match="0 volcanes"):
+        volcanes.layer(set())

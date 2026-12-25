@@ -1,5 +1,6 @@
 """Descarga con agente de usuario genérico, límite de tiempo, pausa y reintentos."""
 
+import http.client
 import time
 import urllib.parse
 import urllib.request
@@ -19,6 +20,6 @@ def get(url: str, form: dict | None = None, accept: str = "*/*", parse=bytes, ti
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return parse(resp.read())
-        except (OSError, ValueError):
+        except (OSError, ValueError, http.client.HTTPException):  # IncompleteRead, un corte a medias, no es OSError
             if attempt == tries:
                 raise

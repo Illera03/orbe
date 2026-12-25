@@ -1,14 +1,15 @@
 // Globo de la app: estilo base con tema, capa de países de data/geo y cámara para el buscador.
 import type * as maplibregl from 'maplibre-gl'
 import type {
+  ExpressionSpecification,
   LayerSpecification,
   LngLatBoundsLike,
   ProjectionSpecification,
   StyleSpecification,
 } from 'maplibre-gl'
 // Sin pasar por theme/index, que inyecta CSS y fuentes: así se puede probar sin DOM.
-import { reducedMotion, shared, type ThemeName } from '../theme/tokens'
-import { GLOBENESS_STATE as MORPH_STATE, countryLineWidth, countrySelectedHaloLineWidth, countrySelectedLineWidth, mapColors, themeMapStyle } from '../theme/map'
+import { mapLayers, reducedMotion, shared, type ThemeName } from '../theme/tokens'
+import { GLOBENESS_STATE as MORPH_STATE, countryLineWidth, countrySelectedHaloLineWidth, countrySelectedLineWidth, mapColors, provinceLineWidth, themeMapStyle } from '../theme/map'
 import { prefersReducedMotion, type ProjectionType } from './createMap'
 import type { Language } from '../state/store'
 import { MOBILE } from '../ui/catalog'
@@ -61,6 +62,18 @@ const BASE_ATTRIBUTION =
   '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>'
 
 /**
+ * Quién dibuja los límites según el zoom, cada relevo con un fundido de un nivel para que no se vean dobles: de lejos,
+ * `countries-line` (1:50m, también la costa); desde `near`, las provincias y fronteras 1:10m; desde `base`, los del
+ * mapa base (OpenStreetMap), porque los 1:10m ya se separan de ríos y calles.
+ */
+const LIMITS = { near: 4, base: 8 } as const
+const fade = (...stops: number[]): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], ...stops]
+const PROVINCES = { type: 'line', source: 'provinces', minzoom: LIMITS.near, maxzoom: LIMITS.base + 1, layout: { 'line-join': 'round' } } as const
+const PROVINCES_OPACITY = fade(LIMITS.near, 0, LIMITS.near + 1, 1, LIMITS.base, 1, LIMITS.base + 1, 0)
+
+const isBoundary = (l: LayerSpecification) => l.type === 'line' && l['source-layer'] === 'boundary'
+
+/**
  * Estilo final del globo: tema de `theme/`, la proyección elegida, atribución completa de OSM y las capas propias.
  * Se usa como `transformStyle`, así que en cada `setStyle` (cambio de tema) las capas propias viajan con el estilo
  * y el diff no las borra. Sin centro ni zoom: el cambio de tema no mueve la cámara.
@@ -69,6 +82,7 @@ export function globeStyle(
   base: StyleSpecification,
   theme: ThemeName,
   countriesUrl: string,
+  provincesTiles: string,
   projection: ProjectionType,
   language: Language,
 ): StyleSpecification {
@@ -77,25 +91,44 @@ export function globeStyle(
   delete style.zoom
   delete style.bearing
   delete style.pitch
-  const layers = localizeLabels(style.layers)
+  const layers = localizeLabels(style.layers).map((l) =>
+    isBoundary(l)
+      ? ({ ...l, minzoom: LIMITS.base, paint: { ...l.paint, 'line-opacity': fade(LIMITS.base, 0, LIMITS.base + 1, 1) } } as LayerSpecification)
+      : l,
+  )
   // Sobre carreteras y vías (la coropleta las tapa) y bajo los límites y etiquetas del mapa base, que siguen legibles.
   // En dark hay símbolos (nombres de agua) antes que las carreteras: por eso manda la primera capa de límites.
-  const boundary = layers.findIndex((l) => 'source-layer' in l && l['source-layer'] === 'boundary')
+  const boundary = layers.findIndex(isBoundary)
   const firstSymbol = layers.findIndex((l) => l.type === 'symbol')
   const at = boundary >= 0 ? boundary : firstSymbol >= 0 ? firstSymbol : layers.length
   layers.splice(at, 0, ...choroplethLayers(theme), {
+    ...PROVINCES,
+    id: 'provinces-line',
+    'source-layer': 'provinces',
+    paint: { 'line-color': mapColors(theme).provinceBorder, 'line-width': provinceLineWidth, 'line-opacity': PROVINCES_OPACITY },
+  }, {
     id: 'countries-line',
     type: 'line',
     source: 'countries',
     'source-layer': 'countries',
-    // De cerca manda el mapa base: esta línea es de 1:50m, solo tiene detalle hasta z6 y cruzaría el mar en recto.
-    maxzoom: 7,
+    maxzoom: LIMITS.near + 1,
     paint: {
       'line-color': mapColors(theme).countryBorder,
       'line-width': countryLineWidth,
-      'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, 1, 7, 0],
+      'line-opacity': fade(LIMITS.near, 1, LIMITS.near + 1, 0),
     },
-  }, {
+  }, ...[false, true].map((disputed): LayerSpecification => ({
+    ...PROVINCES,
+    id: disputed ? 'borders-disputed' : 'borders-line',
+    'source-layer': 'borders',
+    filter: disputed ? ['has', 'disputed'] : ['!', ['has', 'disputed']],
+    paint: {
+      'line-color': mapColors(theme).countryBorder,
+      'line-width': countryLineWidth,
+      'line-opacity': PROVINCES_OPACITY,
+      ...(disputed && { 'line-dasharray': [...mapLayers.disputedDash] }),
+    },
+  })), {
     // Halo oscuro bajo el contorno: con él la línea da ≥ 3:1 sobre cualquier color de la coropleta (#128).
     id: 'countries-selected-halo',
     type: 'line',
@@ -129,6 +162,8 @@ export function globeStyle(
       ...style.sources,
       ...(baseSource?.type === 'vector' && { [BASE_SOURCE]: { ...baseSource, attribution: BASE_ATTRIBUTION } }),
       countries: { type: 'vector', url: countriesUrl, attribution: 'Natural Earth', promoteId: COUNTRY_ID_PROPERTY },
+      // Con `tiles` y no `url`, no se pide ni la cabecera hasta llegar a `minzoom`.
+      provinces: { type: 'vector', tiles: [provincesTiles], minzoom: LIMITS.near, maxzoom: 7, attribution: 'Natural Earth' },
     },
     layers,
   }
