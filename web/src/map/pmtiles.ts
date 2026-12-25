@@ -4,9 +4,33 @@ import { FetchSource, PMTiles, Protocol, type RangeResponse, type Source } from 
 const protocol = new Protocol()
 let registered = false
 
+/** Espera antes de repetir una petición fallida. */
+export const RETRY_MS = 1000
+
 export function registerPmtiles(): void {
   if (registered) return
-  maplibregl.addProtocol('pmtiles', protocol.tile)
+  maplibregl.addProtocol('pmtiles', async (request, abort) => {
+    const url = request.url.slice('pmtiles://'.length).replace(/(\/\d+){3}$/, '')
+    const attempt = async (): ReturnType<maplibregl.AddProtocolAction> => {
+      if (!protocol.get(url)) addArchive(url)
+      try {
+        return await protocol.tile(request, abort)
+      } catch (e) {
+        // El archivo guarda la cabecera o el directorio que no llegó y ya no daría ninguna tesela: se cambia por uno nuevo.
+        if (!abort.signal.aborted) addArchive(url)
+        throw e
+      }
+    }
+    try {
+      return await attempt()
+    } catch (e) {
+      if (abort.signal.aborted) throw e
+      // Un corte breve no deja huecos; de uno largo se encarga `recoverSources`.
+      await new Promise((resolve) => setTimeout(resolve, RETRY_MS))
+      abort.signal.throwIfAborted()
+      return attempt()
+    }
+  })
   registered = true
 }
 
@@ -67,14 +91,62 @@ export function preloadPmtiles(path: string): string {
   const url = httpUrl(path)
   // Se reutiliza la instancia ya registrada: StrictMode monta el efecto dos veces en desarrollo.
   if (protocol.get(url)) return pmtilesUrl(path)
-  const archive = new PMTiles(new RangeOrWholeSource(url))
-  protocol.add(archive)
+  const archive = addArchive(url)
   // La instancia guarda la promesa rechazada: si falla, se retira para que el protocolo cree
   // otra al añadir la fuente y MapLibre lo vuelva a intentar.
-  archive.getHeader().catch(() => protocol.tiles.delete(url))
+  archive.getHeader().catch(() => protocol.get(url) === archive && protocol.tiles.delete(url))
   return pmtilesUrl(path)
+}
+
+/** Plantilla de teselas de un archivo del que no se pide nada, tampoco la cabecera, hasta que haga falta la primera. */
+export function lazyPmtilesTiles(path: string): string {
+  registerPmtiles()
+  const url = httpUrl(path)
+  if (!protocol.get(url)) addArchive(url)
+  return `${pmtilesUrl(path)}/{z}/{x}/{y}`
+}
+
+function addArchive(url: string): PMTiles {
+  const archive = new PMTiles(new RangeOrWholeSource(url))
+  protocol.add(archive)
+  return archive
 }
 
 function httpUrl(path: string): string {
   return `${location.origin}${import.meta.env.BASE_URL}${path}`
+}
+
+/**
+ * MapLibre no vuelve a pedir lo que falló mientras siga a la vista: se repite al volver la red o al acabar de mover el
+ * mapa. Sirve para cualquier fuente de teselas. Devuelve la función que lo desconecta.
+ */
+export function recoverSources(map: maplibregl.Map): () => void {
+  /** Teselas fallidas de cada fuente; `null` si no llegó ni su descripción. */
+  const failed = new Map<string, { x: number; y: number; z: number }[] | null>()
+  const onError = (e: { error: unknown; sourceId?: string; tile?: maplibregl.Tile }) => {
+    // Con un oyente, MapLibre deja de escribir los errores en la consola.
+    console.error(e.error)
+    if (!e.sourceId) return
+    const tiles = failed.get(e.sourceId)
+    if (!e.tile) failed.set(e.sourceId, null)
+    else if (tiles !== null) failed.set(e.sourceId, [...(tiles ?? []), e.tile.tileID.canonical])
+  }
+  const retry = () => {
+    const pending = [...failed]
+    failed.clear()
+    for (const [id, tiles] of pending) {
+      const source = map.style && map.getSource<maplibregl.VectorTileSource>(id)
+      if (!source) continue
+      if (tiles) map.refreshTiles(id, tiles)
+      else if (source.url) source.setUrl(source.url)
+    }
+  }
+  map.on('error', onError)
+  map.on('moveend', retry)
+  addEventListener('online', retry)
+  return () => {
+    map.off('error', onError)
+    map.off('moveend', retry)
+    removeEventListener('online', retry)
+  }
 }

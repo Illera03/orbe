@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 // colorScale arrastra d3-scale: este módulo solo se carga con import() al abrir la tabla.
 import { valuesForYear } from '../map/colorScale'
+import { loadFlows } from '../map/flows'
 import { useOverlayStore } from '../map/overlays'
 import { loadData, loadIndicator, type IndicatorData, type IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import { loadCountries, type Country } from './countryIndex'
-import { yearFormat, type FieldValue } from './fields'
+import { flowScope, yearFormat, type FieldValue } from './fields'
 import { focusFallback } from './LoadError'
-import { featureRows, tableRows, valueFormat, type FeatureSort, type Sort, type SortKey, type TableView } from './table'
+import { featureRows, layerFields, nameFlows, tableRows, valueFormat, type FeatureSort, type Sort, type SortKey, type TableView } from './table'
 
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const
 
@@ -174,7 +175,7 @@ function IndicatorTable({ meta, year: fixedYear }: { meta: IndicatorMeta; year?:
 
 const NONE: GeoJSON.Feature[] = []
 
-/** Elementos de una capa en GeoJSON, con las columnas de sus `fields`: el título primero. */
+/** Elementos de una capa, con las columnas de sus `fields`: el título primero. De los flujos, los que se ven en el mapa, con sus países. */
 function LayerTable({ view: { id, name, layer, variant, year } }: { view: Extract<TableView, { layer: object }> }) {
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
@@ -182,6 +183,7 @@ function LayerTable({ view: { id, name, layer, variant, year } }: { view: Extrac
   const [loadFailed, setLoadFailed] = useState(false)
   const [sort, setSort] = useState<FeatureSort | null>(null)
   const { data } = layer
+  const country = useAppStore((s) => s.selectedCountry)
   // Una capa en vivo enseña lo mismo que el mapa y se refresca con él; sin mapa (sin WebGL) la pide la tabla.
   const fromMap = useOverlayStore((s) => data.type === 'live' && !!s.live)
   const shown = useOverlayStore((s) => s.live?.[id]?.features)
@@ -191,10 +193,12 @@ function LayerTable({ view: { id, name, layer, variant, year } }: { view: Extrac
   const url = fromMap ? undefined : variant?.url
 
   useEffect(() => {
-    if (data.type !== 'geojson' && !url) return
+    if (data.type !== 'geojson' && data.type !== 'flows' && !url) return
     let live = true
-    const request = data.type === 'geojson'
+    const request: Promise<GeoJSON.FeatureCollection> = data.type === 'geojson'
       ? loadData<GeoJSON.FeatureCollection>(data.file)
+      : data.type === 'flows'
+      ? loadFlows(data.file).then((flows) => flows(country))
       : fetch(url!).then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : Promise.reject(new Error(`HTTP ${r.status}`))))
     request.then(
       (collection) => {
@@ -207,11 +211,18 @@ function LayerTable({ view: { id, name, layer, variant, year } }: { view: Extrac
     return () => {
       live = false
     }
-  }, [data, url])
+  }, [data, url, country])
 
-  const fields = useMemo(() => [...layer.fields].sort((a, b) => Number(!!b.title) - Number(!!a.title)), [layer])
-  const rows = useMemo(() => featureRows(features ?? NONE, fields, language, t, sort), [features, fields, language, t, sort])
-  const caption = [name[language], variant?.name[language], year !== undefined && t('layers.dataFrom', { year: yearFormat(language)(year) })]
+  const flows = data.type === 'flows'
+  const fields = useMemo(() => layerFields(layer, t), [layer, t])
+  const named = useMemo(() => (flows ? nameFlows(features ?? NONE, language) : (features ?? NONE)), [features, flows, language])
+  const rows = useMemo(() => featureRows(named, fields, language, t, sort), [named, fields, language, t, sort])
+  const caption = [
+    name[language],
+    variant?.name[language],
+    year !== undefined && t('layers.dataFrom', { year: yearFormat(language)(year) }),
+    flows && flowScope(country, features?.length === 0, t),
+  ]
     .filter(Boolean)
     .join(' · ')
 
@@ -237,7 +248,7 @@ function LayerTable({ view: { id, name, layer, variant, year } }: { view: Extrac
       }))}
       rows={rows.map((cells, i) => ({ key: String(i), cells }))}
     >
-      {!features ? <Status failed={failed} error={fromMap ? t('layers.unavailable') : undefined} /> : !features.length && <p className="table__status">{t('table.empty')}</p>}
+      {!features ? <Status failed={failed} error={fromMap ? t('layers.unavailable') : undefined} /> : !features.length && !flows && <p className="table__status">{t('table.empty')}</p>}
     </Grid>
   )
 }

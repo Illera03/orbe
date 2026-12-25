@@ -150,12 +150,13 @@ class LayerLive(Model):
 
 class Size(Model):
     property: str = Field(min_length=1)
-    domain: Pair
+    domain: Pair | None = None  # solo falta en flows
     range: Pair
 
     @model_validator(mode="after")
     def crecientes(self):
-        if not (-math.inf < self.domain[0] < self.domain[1] < math.inf and 0 < self.range[0] < self.range[1] < math.inf):
+        lo, hi = self.domain or (0, 1)
+        if not (-math.inf < lo < hi < math.inf and 0 < self.range[0] < self.range[1] < math.inf):
             raise ValueError("size: domain y range deben ser finitos y crecientes, y range > 0")
         return self
 
@@ -226,6 +227,10 @@ class Layer(Model):
             raise ValueError("fields: un campo con title, y ninguno en flows")
         if type_ == "flows" and any(f.property != "value" for f in self.fields):
             raise ValueError("fields: en flows la única property es value")
+        if self.style.size and (self.style.size.domain is None) != (type_ == "flows"):
+            raise ValueError("size.domain es obligatorio, salvo en flows, que no lo lleva")
+        if type_ == "flows" and self.style.size and self.style.size.property != "value":
+            raise ValueError("size: en flows la única property es value")
         if bool(self.source.module) != (type_ in ("geojson", "flows")):
             raise ValueError("source.module es obligatorio con geojson y flows, y solo con ellos")
         if bool(self.source.accessed) != (type_ == "pmtiles"):

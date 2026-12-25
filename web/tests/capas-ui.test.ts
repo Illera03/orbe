@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flowFeatures, visibleFlows, type Flow } from '../src/map/flows'
+import type { Country } from '../src/ui/countryIndex'
 import { bubbleDiameter } from '../src/map/bubbles'
 import es from '../src/i18n/es.json'
 import en from '../src/i18n/en.json'
@@ -17,7 +19,7 @@ import { LayerLegend, LiveLayerStatus } from '../src/ui/LayerLegend'
 import { LayerOptions, LayersPanel } from '../src/ui/LayersPanel'
 import { bubbleRefs, layerRefs } from '../src/ui/sizeRefs'
 import { SourceCard } from '../src/ui/SourceCard'
-import { featureRows, tableViews } from '../src/ui/table'
+import { featureRows, layerFields, nameFlows, tableViews, type FeatureSort } from '../src/ui/table'
 
 process.env.TZ = 'Europe/Madrid'
 
@@ -133,6 +135,24 @@ describe('tamaños de referencia', () => {
       { size: 24, label: '≥ 90' },
     ])
     expect(layerRefs({ ...faros, style: { color: 'heritage' } }, 'es')).toEqual([])
+    // El centro, redondeado y con el tamaño que le toca.
+    const cities = { ...faros, style: { color: 'city', size: { property: 'alto', domain: [15000, 1e7], range: [5, 16] } } } as Layer
+    const middle = layerRefs(cities, 'es')[1]
+    expect(middle.label).toBe('5\u00a0M')
+    expect(middle.size).toBeCloseTo(5 + (11 * (5e6 - 15000)) / (1e7 - 15000))
+    // Si con una cifra se iría lejos del centro, dos.
+    expect(layerRefs({ ...cities, style: { color: 'city', size: { property: 'alto', domain: [10, 20], range: [1, 2] } } }, 'es')[1].label).toBe('15')
+  })
+
+  it('flujos: valores redondos hasta el mayor a la vista, con su grosor', () => {
+    const flows = { ...faros, kind: 'flows', data: { type: 'flows', file: 'x' }, fields: [{ property: 'value', label: { es: 'P', en: 'P' }, format: 'number' }], style: { color: 'migration', size: { property: 'value', range: [1.5, 8] } } } as Layer
+    const labels = (max: number) => layerRefs(flows, 'es', max).map((r) => r.label)
+    expect(labels(11279561)).toEqual(['1\u00a0M', '5\u00a0M', '10\u00a0M'])
+    expect(labels(1088408)).toEqual(['100.000', '500.000', '1\u00a0M'])
+    expect(labels(428)).toEqual(['40', '200', '400'])
+    expect([labels(1), labels(3), labels(0)]).toEqual([['1'], ['1', '3'], []])
+    expect(layerRefs(flows, 'es', 1000).at(-1)!.size).toBe(8)
+    expect(layerRefs(flows, 'es', 1000)[1].size).toBeCloseTo(4.75)
   })
 })
 
@@ -147,11 +167,24 @@ describe('lo superpuesto', () => {
     expect([enVivo.id, enVivo.variant?.id, enVivo.year]).toEqual(['vivos', 'b', undefined])
   })
 
-  it('en la tabla entran el principal, los superpuestos y las capas menos los flujos', () => {
+  it('en la tabla entran el principal y todo lo superpuesto', () => {
     const flujos = { ...faros, id: 'flujos', kind: 'flows', data: { type: 'flows', file: 'x' } } as Layer
     const all = activeOverlays({ ...state, overlays: ['flujos', 'faros', 'gente'], layers: [faros, flujos] })
-    expect(tableViews(catalog.indicators[1], all).map((v) => v.id)).toEqual(['vida', 'faros', 'gente'])
+    expect(tableViews(catalog.indicators[1], all).map((v) => v.id)).toEqual(['vida', 'flujos', 'faros', 'gente'])
     expect(tableViews(undefined, [])).toEqual([])
+  })
+
+  it('la tabla de flujos tiene los del país elegido, con origen y destino en su columna', () => {
+    const flows: Flow[] = [['FRA', 'DEU', 9], ['MAR', 'ESP', 5], ['ESP', 'FRA', 3]]
+    const countries = [['FRA', 'FR'], ['DEU', 'DE'], ['MAR', 'MA'], ['ESP', 'ES']].map(([a3, a2], i) => ({ a3, a2, point: [i, i] })) as Country[]
+    const fields = layerFields({ kind: 'flows', fields: [{ property: 'value', label: { es: 'Personas', en: 'People' }, format: 'number' }] }, i18n.t)
+    expect(fields.map((f) => f.label.es)).toEqual([es.layers.origin, es.layers.destination, 'Personas'])
+    const rows = (country: string | null, sort: FeatureSort | null = null) =>
+      featureRows(nameFlows(flowFeatures(visibleFlows(flows, country), countries).features, 'es'), fields, 'es', i18n.t, sort).map((r) => r.map((c) => c!.text))
+    expect(rows('ESP')).toEqual([['Marruecos', 'España', '5'], ['España', 'Francia', '3']])
+    expect(rows(null)).toHaveLength(3)
+    // Por nombre, no por código.
+    expect(rows(null, { field: fields[0], dir: 'asc' }).map(([origin]) => origin)).toEqual(['España', 'Francia', 'Marruecos'])
   })
 
   it('la tabla ordena por el valor, no por el texto, y deja al final lo que no lo tiene', () => {
@@ -239,6 +272,32 @@ describe('contrato: una capa nueva sale en la interfaz solo con sus datos', () =
         expect(card).toContain(s)
       expect(card).not.toContain('US-PD')
     }
+  })
+
+  it('dominio público fuera de EE. UU.: también legible', () => {
+    const card = html(SourceCard, {}, { layers: [{ ...faros, license: { ...license, id: 'PD' } }] })
+    expect(card).toContain(`>${es.source.publicDomain}<`)
+  })
+
+  it('flujos: título con los países en su idioma, y la leyenda dice cuáles se ven y qué es la flecha', async () => {
+    const flujos = { ...faros, id: 'flujos', kind: 'flows', data: { type: 'flows', file: 'x' }, fields: [{ property: 'value', label: { es: 'Personas', en: 'People' }, format: 'number' }] } as Layer
+    const properties = { origin: 'MA', destination: 'ES', value: 1088408 }
+    expect(describeFeature(flujos, properties, 'es', i18n.t)).toEqual({
+      title: { text: 'Marruecos → España' },
+      rows: [{ label: 'Personas', value: { text: '1.088.408' } }],
+    })
+    const state = { layers: [flujos], overlays: ['flujos'] }
+    for (const s of ['datos de 2024', 'Los 50 mayores del mundo', es.layers.flowsArrow]) expect(legend(state)).toContain(s)
+    expect(legend({ ...state, selectedCountry: 'ESP' })).toContain('Hasta 15 con destino en el país elegido')
+    const map = useOverlayStore.getInitialState()
+    Object.assign(map, { flowMax: { flujos: 0 } })
+    const none = legend({ ...state, selectedCountry: 'XKX' })
+    Object.assign(map, { flowMax: {} })
+    expect(none).toContain(es.layers.flowsNone)
+    for (const s of ['Hasta 15', es.layers.flowsArrow]) expect(none).not.toContain(s)
+    Object.assign(useAppStore.getInitialState(), { selectedCountry: null })
+    await i18n.changeLanguage('en')
+    expect(describeFeature(flujos, properties, 'en', i18n.t).title).toEqual({ text: 'Morocco → Spain' })
   })
 
   it('ficha del elemento: título, filas, `lang` y fuente', () => {
