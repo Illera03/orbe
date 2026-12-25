@@ -72,7 +72,7 @@ y licencias de todos, con el formato de `sources` en `facts.json`. Se dibujan co
   es `true` (las mismas de `facts.json`) y `population`, si se conoce. Vacía en la Antártida (`ATA`) y Heard y McDonald (`HMD`).
 - Fuentes: Natural Earth 1:10m v5.1.2 (`ne_10m_admin_1_states_provinces`, dominio público) y GeoNames `cities1000`
   (CC BY 4.0), consultadas el 2026-12-25. Encuadre: el `bbox` de arriba, salvo en 16 archipiélagos y territorios pequeños.
-- Están todas las provincias de la fuente, aunque caigan fuera del encuadre (Hawái), menos las 21 de `EXCLUDED` en
+- Están todas las provincias de la fuente, aunque caigan fuera del encuadre (Hawái), menos las 25 de `EXCLUDED` en
   `build_country_maps.py`: territorios muy lejanos e islotes. Un test compara los ficheros con la lista completa de la fuente.
 
 ## Casos especiales
