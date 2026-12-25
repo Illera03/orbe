@@ -114,3 +114,34 @@
     url: https://www.naturalearthdata.com/about/terms-of-use/
     attribution: Natural Earth
     commercial: true
+
+# Literal del Excel, consultado el 2026-12-25: «Copyright © 2024 by United Nations, made available under a Creative Commons
+# license CC BY 3.0 IGO: http://creativecommons.org/licenses/by/3.0/igo/».
+# Van todos los pares, sin umbral. Fuera quedan «Others» y los territorios sin fila en countries.json (sources/undesa.py).
+- id: migrantes-origen
+  name:
+    es: Migrantes por país de origen
+    en: Migrants by country of origin
+  description:
+    es: Personas que en 2024 vivían en un país distinto del de origen, sea cual sea el año en que llegaron. No son llegadas anuales. No incluye a quienes la fuente cuenta sin detallar su origen.
+    en: People living in 2024 in a country other than their country of origin, whatever year they arrived. These are not annual arrivals. Excludes people whose origin the source does not specify.
+  kind: flows
+  year: 2024
+  data:
+    type: flows
+  style:
+    color: migration
+    size: { property: value, domain: [1000000, 9000000], range: [1.5, 8] }
+  fields:
+    - property: value
+      label: { es: Personas, en: People }
+      format: number
+  source:
+    module: undesa
+    name: United Nations DESA, Population Division, International Migrant Stock 2024
+    url: https://www.un.org/development/desa/pd/content/international-migrant-stock
+  license:
+    id: CC-BY-3.0-IGO
+    url: https://creativecommons.org/licenses/by/3.0/igo/
+    attribution: "United Nations Department of Economic and Social Affairs, Population Division (2024). International Migrant Stock 2024. CC BY 3.0 IGO"
+    commercial: true
