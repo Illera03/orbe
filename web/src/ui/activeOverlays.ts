@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { IndicatorMeta, Layer, LayerVariant, Localized } from '../state/data'
-import { useAppStore, type AppState } from '../state/store'
+import { isExtruded, useAppStore, type AppState } from '../state/store'
 
 /** Capa o indicador `bubbles` superpuesto, ya resuelto con su ficha. */
 export type ActiveOverlay = {
@@ -36,7 +36,8 @@ export function activeOverlays({
   })
 }
 
-export function useActiveOverlays(): ActiveOverlay[] {
+/** Lo superpuesto que está elegido, aunque el 3D lo oculte. */
+export function useChosenOverlays(): ActiveOverlay[] {
   const overlays = useAppStore((s) => s.overlays)
   const overlayVariants = useAppStore((s) => s.overlayVariants)
   const catalog = useAppStore((s) => s.catalog)
@@ -46,4 +47,11 @@ export function useActiveOverlays(): ActiveOverlay[] {
     () => activeOverlays({ overlays, overlayVariants, catalog, layers, year }),
     [overlays, overlayVariants, catalog, layers, year],
   )
+}
+
+const NONE: ActiveOverlay[] = []
+/** Lo superpuesto que va en el mapa: nada con los países en 3D. */
+export function useActiveOverlays(): ActiveOverlay[] {
+  const chosen = useChosenOverlays()
+  return useAppStore(isExtruded) ? NONE : chosen
 }

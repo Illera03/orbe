@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useOverlayStore } from '../map/overlays'
-import { initLayers, useAppStore } from '../state/store'
-import { useActiveOverlays } from './activeOverlays'
+import { initLayers, isExtruded, useAppStore } from '../state/store'
+import { useChosenOverlays } from './activeOverlays'
 import { LayerSymbol } from './LayerSymbol'
 
 /**
@@ -14,7 +14,8 @@ export function LayersPanel() {
   const [open, setOpen] = useState(false)
   const hidden = useOverlayStore((s) => s.failed)
   // Las que no se ven porque falló su descarga no cuentan como activas.
-  const active = useActiveOverlays().filter((o) => !hidden.includes(o.id))
+  const extruded = useAppStore(isExtruded)
+  const active = useChosenOverlays().filter((o) => !hidden.includes(o.id))
 
   return (
     <section className="layers">
@@ -31,7 +32,7 @@ export function LayersPanel() {
             />
           </svg>
           {t('layers.title')}
-          {active.length > 0 && <span className="layers__count">{t('layers.active', { count: active.length })}</span>}
+          {active.length > 0 && <span className="layers__count">{t(extruded ? 'layers.hidden' : 'layers.active', { count: active.length })}</span>}
           <svg className="layers__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -58,6 +59,7 @@ export function LayerOptions() {
   const loadAttempt = useAppStore((s) => s.loadAttempt)
   const failed = useAppStore((s) => s.loadErrors.includes('layers'))
   const hidden = useOverlayStore((s) => s.failed)
+  const extruded = useAppStore(isExtruded)
 
   // Si falla, avisa LoadError; su «Reintentar» sube `loadAttempt` y vuelve a pedirlas.
   useEffect(() => {
@@ -73,7 +75,15 @@ export function LayerOptions() {
           const checked = overlays.includes(id)
           const main = id === indicatorId
           const data = 'kind' in option ? option.data : null
-          const notice = checked && hidden.includes(id)
+          const notice = !checked
+            ? null
+            : extruded
+              ? 'extrusion.layerHidden'
+              : hidden.includes(id)
+                ? data?.type === 'live'
+                  ? 'layers.unavailable'
+                  : 'values.failed'
+                : null
           return (
             <li key={id}>
               <label className="layers__option">
@@ -92,7 +102,7 @@ export function LayerOptions() {
               </p>
               {notice && (
                 <p id={`layer-notice-${id}`} className="layers__notice">
-                  {t(data?.type === 'live' ? 'layers.unavailable' : 'values.failed')}
+                  {t(notice)}
                 </p>
               )}
               {checked && data?.type === 'live' && (

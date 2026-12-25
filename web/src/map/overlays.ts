@@ -4,7 +4,7 @@ import { LngLat, type GeoJSONSource, type Map as MaplibreMap, type MapMouseEvent
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl'
 import { create } from 'zustand'
 import { loadData, type IndicatorMeta, type Layer, type LayerStyle } from '../state/data'
-import { useAppStore } from '../state/store'
+import { isExtruded, useAppStore } from '../state/store'
 import { mapColors } from '../theme/map'
 import { layerColor, mapLayers, type ThemeName } from '../theme/tokens'
 import { loadBubbles, type Bubbles } from './bubbles'
@@ -253,8 +253,12 @@ interface Entry {
   drawn?: { year: number; diameters: Map<string, number> }
 }
 
-/** Capas activas que se pintan aquí, en orden de activación; las burbujas del indicador principal, debajo de todas. */
+/**
+ * Capas activas que se pintan aquí, en orden de activación; las burbujas del indicador principal, debajo de todas. Con los
+ * países en 3D, ninguna: quedarían a ras de suelo, bajo ellos.
+ */
 function activeEntries(): Entry[] {
+  if (isExtruded(useAppStore.getState())) return []
   const { catalog, indicatorId, layers, overlays, overlayVariants } = useAppStore.getState()
   const ids = indicatorId ? [indicatorId, ...overlays] : overlays
   return ids.flatMap((id): Entry[] => {
@@ -577,7 +581,7 @@ export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
   const unsubscribe = useAppStore.subscribe((s, prev) => {
     if (
       s.overlays !== prev.overlays || s.overlayVariants !== prev.overlayVariants || s.layers !== prev.layers ||
-      s.catalog !== prev.catalog || s.indicatorId !== prev.indicatorId
+      s.catalog !== prev.catalog || s.indicatorId !== prev.indicatorId || s.extrusion !== prev.extrusion
     )
       update()
     if (s.year !== prev.year) entries.forEach(draw)

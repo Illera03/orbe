@@ -1,9 +1,10 @@
 // Cámara <-> store: vuelo al país seleccionado, `camera` de la URL (atrás y adelante) y publicación al soltar.
 import type * as maplibregl from 'maplibre-gl'
-import { useAppStore } from '../state/store'
+import { isExtruded, useAppStore } from '../state/store'
 import { DEFAULTS, parseUrl, serializeUrl, type Camera } from '../state/url'
 import { loadCountries } from '../ui/countryIndex'
-import { flyToBounds } from './globe'
+import { prefersReducedMotion } from './createMap'
+import { cameraMs, flyToBounds, getFlightPitch, setFlightPitch } from './globe'
 
 /** Cámara del mapa con el redondeo de la URL (el mismo `serializeUrl`), o `null` si no cabe en sus límites. */
 export function cameraOf(map: maplibregl.Map): Camera | null {
@@ -57,5 +58,50 @@ export function attachCamera(map: maplibregl.Map, isSpinning: () => boolean, sto
   return () => {
     unsubscribe()
     map.off('moveend', onMoveEnd)
+  }
+}
+
+/** Inclinación, en grados, con la que se ven los países en 3D. */
+export const TILT = 30
+
+/**
+ * Inclinación que toca al pasar a 3D o volver, o `null` si la cámara se queda como está: solo se inclina la que mira de
+ * frente y solo se endereza la que sigue con `TILT`. Cualquier otra la ha puesto el usuario, salvo a mitad de una
+ * inclinación nuestra (`tilting`).
+ */
+export const tiltFor = (extruded: boolean, pitch: number, tilting = false): number | null =>
+  extruded ? (tilting || pitch < 1 ? TILT : null) : tilting || Math.abs(pitch - TILT) < 0.1 ? 0 : null
+
+/**
+ * Inclina la cámara al pasar a 3D y la endereza al volver, con `tiltFor`. Una cámara que llega en el mismo cambio (atrás
+ * o adelante en el historial) o que ya había al cargar se respeta. Devuelve la función que lo desconecta.
+ */
+export function attachTilt(map: maplibregl.Map): () => void {
+  const tilt = (ms: number) => {
+    const pitch = tiltFor(isExtruded(useAppStore.getState()), map.getPitch(), getFlightPitch() !== null)
+    const pending = pitch !== null && Math.abs(map.getPitch() - pitch) > 0.1
+    setFlightPitch(pending ? pitch : null)
+    if (!pending) return
+    // Si hay un vuelo en marcha acaba antes, y si otro corta la inclinación la lleva él: al parar se comprueba que ha llegado.
+    map.once('moveend', () => queueMicrotask(() => tilt(ms)))
+    if (!map.isMoving()) map.easeTo({ pitch, duration: ms })
+  }
+  // Un gesto a mitad de la inclinación la deja donde está.
+  const onMoveStart = (e: { originalEvent?: unknown }) => {
+    if (e.originalEvent) setFlightPitch(null)
+  }
+  map.on('movestart', onMoveStart)
+  const unsubscribe = useAppStore.subscribe((s, prev) => {
+    if (isExtruded(s) === isExtruded(prev)) return
+    if (s.camera && (!prev.catalog || s.camera !== prev.camera)) return setFlightPitch(null)
+    // Al cargar, sin animación.
+    const ms = prev.catalog && !prefersReducedMotion() ? cameraMs() : 0
+    // Fuera de este aviso del store: sin animación publica la cámara en el acto, y la URL perdería su entrada en el historial.
+    queueMicrotask(() => tilt(ms))
+  })
+  return () => {
+    unsubscribe()
+    setFlightPitch(null)
+    map.off('movestart', onMoveStart)
   }
 }

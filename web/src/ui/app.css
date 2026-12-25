@@ -174,7 +174,8 @@ body {
     color var(--motion-fast) var(--motion-easing);
 }
 
-.toggle__button[aria-pressed='true'] {
+.toggle__button[aria-pressed='true'],
+.topbar__action[aria-pressed='true'] {
   background: var(--color-control-active-bg);
   color: var(--color-control-active-text);
   font-weight: var(--font-weight-strong);
@@ -846,6 +847,17 @@ body {
   gap: var(--space-2);
 }
 
+/* Lo que no se ve en 3D, en una línea. */
+.dock__note {
+  height: var(--space-6);
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  line-height: var(--space-6);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .overlays + .legend {
   padding-top: var(--space-1);
   border-top: var(--border-width) solid var(--color-panel-border);
@@ -983,11 +995,15 @@ body {
 @media (max-width: 640px), (pointer: coarse) {
   /* Alto del dock por partes: lo superpuesto (una fila) y la leyenda con el año, si los hay. */
   .stage {
-    --dock-height: calc(var(--dock-overlays, 0px) + var(--dock-main, 0px) + var(--space-1) * 2 + var(--border-width) * 2);
+    --dock-height: calc(var(--dock-note, 0px) + var(--dock-overlays, 0px) + var(--dock-main, 0px) + var(--space-1) * 2 + var(--border-width) * 2);
   }
 
   .stage:has(.overlays) {
     --dock-overlays: var(--size-control-touch);
+  }
+
+  .stage:has(.dock__note) {
+    --dock-note: var(--space-6);
   }
 
   .stage:has(.year) {
@@ -1074,6 +1090,10 @@ body {
     gap: 0 var(--space-4);
   }
 
+  .dock__note {
+    flex-basis: 100%;
+  }
+
   .overlays,
   .dock > .legend,
   .dock > .year {
@@ -1108,7 +1128,8 @@ body {
   border: var(--border-width) solid var(--color-control-border);
 }
 
-.topbar__action:disabled {
+.topbar__action:disabled,
+.topbar__action[aria-disabled='true'] {
   border-color: var(--color-control-disabled-text);
   color: var(--color-control-disabled-text);
   cursor: default;
@@ -1117,6 +1138,70 @@ body {
 @media (max-width: 640px), (pointer: coarse) {
   .topbar__action {
     border: 0;
+  }
+}
+
+/* Por qué no hay 3D: siempre en la página, para los lectores de pantalla, y a la vista al señalar, enfocar o pulsar el botón. */
+.topbar__extrusion {
+  position: relative;
+  display: inline-flex;
+}
+
+.topbar__hint {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(var(--space-12) * 7);
+  padding: var(--space-2) var(--space-3);
+  font: var(--font-weight-regular) var(--font-size-sm) / var(--font-line-base) var(--font-sans);
+}
+
+.topbar__hint:not([data-shown]) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.topbar__action:focus-visible + .topbar__hint {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .topbar__action:hover + .topbar__hint {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+  /* La explicación, a lo ancho de la barra. */
+  .topbar__extrusion {
+    position: static;
+  }
+
+  .topbar__hint {
+    max-width: 100%;
+  }
+}
+
+/* Los seis botones en una sola fila: sin separación por debajo de 375 px y sin el nombre a la vista por debajo de 346. */
+@media (max-width: 374px) {
+  .topbar {
+    gap: 0;
+  }
+}
+
+@media (max-width: 345px) {
+  .topbar__logo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .topbar {
+    justify-content: flex-end;
   }
 }
 
@@ -1356,8 +1441,12 @@ body {
   .stage:has(.dock) .ranking {
     max-height: calc(
       100% - var(--space-12) - var(--space-4) - var(--space-8) - var(--space-1) * 2 - var(--space-6) - var(--space-3) -
-        var(--size-control) - var(--border-width) * 2 - var(--space-2) * 2 - var(--dock-extra, 0px)
+        var(--size-control) - var(--border-width) * 2 - var(--space-2) * 2 - var(--dock-extra, 0px) - var(--dock-note, 0px)
     );
+  }
+
+  .stage:has(.dock__note) {
+    --dock-note: var(--space-6);
   }
 
   /* La fila de lo superpuesto o, en burbujas, la leyenda más alta. */

@@ -13,7 +13,7 @@ import { GLOBENESS_STATE as MORPH_STATE, countryLineWidth, countrySelectedHaloLi
 import { prefersReducedMotion, type ProjectionType } from './createMap'
 import type { Language } from '../state/store'
 import { MOBILE } from '../ui/catalog'
-import { choroplethLayers, COUNTRY_ID_PROPERTY, SELECTED_STATE } from './choropleth'
+import { choroplethLayers, COUNTRY_ID_PROPERTY, EXTRUDED_STATE, extrusionLayer, IS_EXTRUDED, SELECTED_STATE } from './choropleth'
 
 /** Encuadre [oeste, sur, este, norte] de `data/geo/countries.json`. */
 export type Bbox = [number, number, number, number]
@@ -85,6 +85,7 @@ export function globeStyle(
   provincesTiles: string,
   projection: ProjectionType,
   language: Language,
+  extruded = false,
 ): StyleSpecification {
   const style = themeMapStyle(base, theme)
   delete style.center
@@ -152,12 +153,20 @@ export function globeStyle(
       'line-width': countrySelectedLineWidth,
       'line-opacity': ['case', ['boolean', ['feature-state', SELECTED_STATE], false], 1, 0],
     },
-  })
+  }, extrusionLayer(theme))
   const baseSource = style.sources[BASE_SOURCE]
+  // El halo se pinta sobre todo lo demás y velaría los países altos: en 3D se apaga.
+  const [interpolate, curve, zoom, z0, halo, ...rest] = style.sky!['atmosphere-blend'] as unknown[]
+  const sky = {
+    ...style.sky,
+    'atmosphere-blend': [interpolate, curve, zoom, z0, ['case', IS_EXTRUDED, 0, halo], ...rest],
+  } as StyleSpecification['sky']
   return {
     ...style,
+    sky,
     projection: projectionSpec(projection),
-    state: { ...style.state, [LANGUAGE_STATE]: { default: language }, [PROJECTION_STATE]: { default: projection } },
+    state: { ...style.state, [LANGUAGE_STATE]: { default: language }, [PROJECTION_STATE]: { default: projection }, [EXTRUDED_STATE]: { default: extruded } },
+    light: { intensity: mapLayers.extrusionLight },
     sources: {
       ...style.sources,
       ...(baseSource?.type === 'vector' && { [BASE_SOURCE]: { ...baseSource, attribution: BASE_ATTRIBUTION } }),
@@ -165,9 +174,20 @@ export function globeStyle(
       // Con `tiles` y no `url`, no se pide ni la cabecera hasta llegar a `minzoom`.
       provinces: { type: 'vector', tiles: [provincesTiles], minzoom: LIMITS.near, maxzoom: 7, attribution: 'Natural Earth' },
     },
-    layers,
+    layers: layers.map((l) => (l.type === 'symbol' || FLAT_ONLY.includes(l.id) || isBoundary(l) ? flatOnly(l) : l)),
   }
 }
+
+/**
+ * Oculta la capa con los países en 3D. Etiquetas y límites se quedan en el suelo: las etiquetas caerían sobre la tapa de
+ * otro país, y los límites asomarían a trozos entre los más bajos.
+ */
+const flatOnly = (l: LayerSpecification): LayerSpecification =>
+  l.layout?.visibility === 'none'
+    ? l
+    : ({ ...l, layout: { ...l.layout, visibility: ['case', IS_EXTRUDED, 'none', 'visible'] } } as LayerSpecification)
+// El contorno del elegido lo sustituye su tinte, y sin él cada tanda de feature-state cuesta un tercio menos.
+const FLAT_ONLY = ['provinces-line', 'countries-line', 'borders-line', 'borders-disputed', 'countries-selected-halo', 'countries-selected']
 
 /** Límites para `fitBounds`: si oeste > este, el encuadre cruza el antimeridiano y el este pasa a este + 360. */
 export function boundsFor([w, s, e, n]: Bbox): LngLatBoundsLike {
@@ -216,6 +236,13 @@ export function countryPadding(width: number, height: number, mobile: boolean): 
 }
 
 let flying = ''
+let flightPitch: number | null = null
+
+/** Inclinación a la que va la cámara (`attachTilt`); los vuelos la llevan consigo, porque cortan la animación que la ponía. */
+export const getFlightPitch = () => flightPitch
+export function setFlightPitch(pitch: number | null): void {
+  flightPitch = pitch
+}
 
 /**
  * Lleva la cámara al encuadre de un país (buscador, clasificación, selección en el mapa). Con
@@ -232,8 +259,9 @@ export function flyToBounds(bbox: Bbox): void {
   const duration = prefersReducedMotion() ? 0 : cameraMs()
   const globe = active.getProjection()?.type !== 'mercator' && globeFit(bbox, w, h, padding, active.getVerticalFieldOfView())
   // En plano, y en un globo ya casi plano por zoom, el encuadre de MapLibre (Mercator) es el bueno.
-  if (globe && globe.zoom < FLATTEN_ZOOM[0]) active.flyTo({ ...globe, duration })
-  else active.fitBounds(boundsFor(bbox), { padding, maxZoom: MAX_FIT_ZOOM, duration })
+  const pitch = flightPitch !== null && { pitch: flightPitch }
+  if (globe && globe.zoom < FLATTEN_ZOOM[0]) active.flyTo({ ...globe, ...pitch, duration })
+  else active.fitBounds(boundsFor(bbox), { padding, maxZoom: MAX_FIT_ZOOM, ...pitch, duration })
 }
 
 /** Margen sobre el horizonte: fracción del radio angular de la parte visible del globo que se deja libre. */
@@ -510,4 +538,14 @@ export function fitGlobeZoom(width: number, height: number, lat: number, fovDeg:
   const d = height / 2 / Math.tan((fovDeg * Math.PI) / 360)
   const radius = (r * r + r * Math.sqrt(r * r + d * d)) / d
   return Math.log2((radius * 2 * Math.PI * Math.cos((lat * Math.PI) / 180)) / 512)
+}
+
+/**
+ * Por cuánto se multiplican las alturas del 3D, igual para todos los países: 1 hasta el zoom de la vista inicial en ese
+ * lienzo y, más cerca, lo justo para que sigan midiendo en pantalla lo mismo que en ella. Cuenta la latitud, que también
+ * cambia los píxeles por metro, en globo y en plano.
+ */
+export function heightFactor(zoom: number, lat: number, width: number, height: number, fovDeg: number): number {
+  const closer = zoom - Math.log2(Math.cos((lat * Math.PI) / 180)) - fitGlobeZoom(width, height, 0, fovDeg)
+  return Math.min(1, 2 ** -closer)
 }

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as maplibregl from 'maplibre-gl'
 import type { LayerSpecification, LineLayerSpecification, StyleSpecification } from 'maplibre-gl'
-import { expression, latest, type StylePropertySpecification } from '@maplibre/maplibre-gl-style-spec'
+import { expression, latest, validateStyleMin, type StylePropertySpecification } from '@maplibre/maplibre-gl-style-spec'
 import {
   animateProjection,
   bboxOutline,
@@ -10,6 +10,7 @@ import {
   type Bbox,
   countryPadding,
   fitGlobeZoom,
+  heightFactor,
   FLATTEN_ZOOM,
   flyToBounds,
   globeFit,
@@ -25,6 +26,7 @@ import {
 } from '../src/map/globe'
 import { mapLayers, shared } from '../src/theme/tokens'
 import { mapColors } from '../src/theme/map'
+import { EXTRUDED_STATE, EXTRUSION_LAYER, IS_EXTRUDED } from '../src/map/choropleth'
 
 const reduce = { value: false }
 vi.mock('../src/map/createMap', () => ({ prefersReducedMotion: () => reduce.value }))
@@ -50,7 +52,7 @@ const base: StyleSpecification = {
 // De abajo arriba.
 const PROPIAS = [
   'countries-nodata', 'countries-fill', 'provinces-line', 'countries-line', 'borders-line', 'borders-disputed',
-  'countries-selected-halo', 'countries-selected',
+  'countries-selected-halo', 'countries-selected', 'countries-extrusion'
 ]
 
 describe('globeStyle', () => {
@@ -107,7 +109,7 @@ describe('etiquetas', () => {
   })
 
   it('las referencias de carretera no cambian', () => {
-    expect(style.layers.find((l) => l.id === 'shield')).toEqual(base.layers[2])
+    expect(style.layers.find((l) => l.id === 'shield')!.layout).toMatchObject(base.layers[2].layout!)
   })
 })
 
@@ -508,5 +510,34 @@ describe('countryPadding', () => {
   it('en un lienzo pequeño reduce el relleno para que quepa el país', () => {
     const { left, right } = countryPadding(600, 800, false)
     expect(left! + right!).toBeCloseTo(400)
+  })
+})
+
+it('en 3D se ocultan etiquetas y límites, se apaga el halo y se ven las alturas; el estado sale del store', () => {
+  const style = globeStyle(base, 'dark', 'pmtiles://x', 'pmtiles://p/{z}/{x}/{y}', 'globe', 'es', true)
+  expect(style.state![EXTRUDED_STATE]).toEqual({ default: true })
+  expect(style.light).toEqual({ intensity: mapLayers.extrusionLight })
+  const visibility = (id: string) => style.layers.find((l) => l.id === id)!.layout?.visibility
+  for (const id of ['place', 'shield', 'countries-line', 'provinces-line', 'borders-line'])
+    expect(visibility(id), id).toEqual(['case', IS_EXTRUDED, 'none', 'visible'])
+  expect(visibility(EXTRUSION_LAYER)).toEqual(['case', IS_EXTRUDED, 'visible', 'none'])
+  expect(validateStyleMin(style)).toEqual([])
+})
+
+describe('heightFactor', () => {
+  const FOV = 36.87
+  it.each([[1280, 800], [375, 812], [2560, 1440]])('en %i × %i no toca la vista inicial, a ninguna latitud', (w, h) => {
+    for (const lat of [0, 20, 60]) expect(heightFactor(fitGlobeZoom(w, h, lat, FOV), lat, w, h, FOV)).toBeCloseTo(1, 9)
+    expect(heightFactor(0, 0, w, h, FOV)).toBe(1)
+  })
+
+  it('de cerca baja sin saltos a la mitad por cada nivel, y no cambia al moverse en latitud por el globo', () => {
+    const at = (zoom: number, lat = 0) => heightFactor(zoom, lat, 1280, 800, FOV)
+    expect(at(5) / at(4)).toBeCloseTo(0.5)
+    for (let z = 0; z < 8; z += 0.01) expect(at(z) - at(z + 0.01)).toBeLessThan(0.01)
+    // En el globo MapLibre cambia el zoom con la latitud para conservar el radio.
+    expect(at(4 + Math.log2(Math.cos(Math.PI / 3)), 60)).toBeCloseTo(at(4))
+    // España, como la encuadra el buscador en escritorio.
+    expect(at(3.97, 37)).toBeCloseTo(0.25, 1)
   })
 })

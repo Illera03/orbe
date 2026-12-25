@@ -67,6 +67,14 @@
       "mercator": "Show flat map"
     }
   },
+  "extrusion": {
+    "label": "Countries in 3D",
+    "noIndicator": "Choose an indicator to see the countries in 3D.",
+    "diverging": "This indicator can’t be shown in 3D: its scale runs both sides of a midpoint, and heights start at zero.",
+    "off": "Not in 3D: values run both sides of a midpoint.",
+    "hidden": "Hidden in 3D: {{names}}",
+    "layerHidden": "Hidden while countries are in 3D."
+  },
   "map": {
     "noWebgl": "Your browser cannot show the map because it lacks WebGL2. Try the latest Chrome, Firefox, Safari or Edge, or turn on hardware acceleration.",
     "title": "World map",
@@ -106,6 +114,8 @@
     "title": "Layers",
     "active_one": "{{count}} on",
     "active_other": "{{count}} on",
+    "hidden_one": "{{count}} hidden",
+    "hidden_other": "{{count}} hidden",
     "isMain": "Already the main indicator.",
     "variant": "Data for {{name}}",
     "dataFrom": "{{year}} data",
