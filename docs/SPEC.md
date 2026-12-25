@@ -62,9 +62,9 @@ Todas las capas son primitivas genéricas: un indicador declara en sus metadatos
 | Capa | Ejemplos | Versión |
 | --- | --- | --- |
 | Coropleta | PIB per cápita, esperanza de vida | v1 |
-| Burbujas proporcionales | Población total, emisiones totales | v1 |
+| Burbujas proporcionales | Población total | v1 |
 | Puntos con icono | Ciudades, volcanes, aeropuertos, patrimonio UNESCO, terremotos | v1 |
-| Líneas y flujos | Ríos, migraciones entre países, comercio | v1 |
+| Líneas y flujos | Ríos y migrantes por país de origen; el comercio queda fuera de M4 | v1 |
 | Mapa de calor | Densidad de terremotos o de ciudades | v2 |
 | Relieve y terreno | Altitud, sombreado del relieve | v2 |
 
@@ -79,7 +79,7 @@ Se abre como panel lateral en escritorio y como hoja inferior deslizable en móv
 - Posición en el ranking mundial y regional del indicador activo.
 - Pequeñas gráficas de evolución de los indicadores principales.
 - Comparación con la mediana de los países del mundo y de su región (D64).
-- Mapa interior con provincias y ciudades principales (llega en M4, D64).
+- Mapa interior con provincias y ciudades principales (D64, D109 y D112).
 - Fuentes de todo lo mostrado.
 
 ### Compartir y exportar
@@ -324,11 +324,11 @@ Cada hito está terminado solo si cumple todos sus criterios, pasa la CI complet
 **M4 · Capas.**
 
 - Burbujas proporcionales, puntos con icono y flujos funcionando sobre globo y plano.
-- Capas de ciudades, volcanes, aeropuertos y patrimonio UNESCO (si su licencia lo permite).
+- Capas de ciudades, volcanes, aeropuertos y patrimonio UNESCO, con la lista de Wikidata; volcanes, sin uso comercial (D108).
 - Terremotos del USGS en tiempo real con degradación elegante si la API falla.
 - Geometría de provincias visible al acercarse.
 - Mapa interior de la ficha, con provincias y ciudades principales (D64).
-- Modo de extrusión 3D.
+- Modo de extrusión 3D (D84, D113 y D114).
 
 **M5 · Lanzar v1.**
 
