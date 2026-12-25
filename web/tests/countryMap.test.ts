@@ -137,7 +137,7 @@ describe('nota de provincias que no se dibujan', () => {
 
   it('va dentro de la lista plegada, ordenada', () => {
     const names = new Intl.ListFormat(language).format(['Guadalupe', 'Mayotte', 'Reunión'])
-    const [, list] = render(['Ain', 'Aisne'], ['Reunión', 'Mayotte', 'Guadalupe']).split('<details>')
+    const [, list] = render(['Ain', 'Aisne'], ['Reunión', 'Mayotte', 'Guadalupe']).split('<details data-empty="false">')
     expect(list).toContain(texts.provinces.replace('{{total}}', '2'))
     expect(list.split('</details>')[0]).toContain(`${note}${names}.`)
   })
@@ -148,6 +148,6 @@ describe('nota de provincias que no se dibujan', () => {
 
   it('sin omitidas no hay nota', () => {
     expect(render(['Ain', 'Aisne'])).not.toContain(note)
-    expect(render(['Mónaco'])).not.toContain('<details>')
+    expect(render(['Mónaco'])).not.toContain('data-empty="false"')
   })
 })

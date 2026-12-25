@@ -80,38 +80,33 @@ export function CountryMap({ name, data, sectionRef }: { name: string; data: Loa
         {data === 'failed' && <p className="country__muted">{t('values.failed')}</p>}
       </div>
       {/* Solo para quien señala con el puntero: los mismos nombres están en la lista. */}
-      <p className="country__map-name country__muted" aria-hidden="true">
-        {province ? <strong>{province}</strong> : provinces.length > 1 && t('country.map.hint')}
+      <p className="country__map-name country__muted" aria-hidden="true" data-empty={!province && provinces.length < 2}>
+        {province ? <strong>{province}</strong> : t('country.map.hint')}
       </p>
-      <div className="country__map-lists">
-        {cities.length > 0 && (
-          <details>
-            <summary>{t('country.map.cities', { total: cities.length })}</summary>
-            <ul>
-              {cities.map((c) => (
-                <li key={`${c.lon},${c.lat}`}>
-                  {c.name[language]}
-                  {c.capital && ` (${t('country.map.capital')})`}
-                  {c.population !== undefined && (
-                    <span className="country__muted">
-                      {', '}
-                      {t('country.map.population', { value: new Intl.NumberFormat(language).format(c.population) })}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-        {(provinces.length > 1 || omitted.length > 0) && (
-          <details>
-            <summary>{t('country.map.provinces', { total: provinces.length })}</summary>
-            <p>{list.format(provinces.sort(new Intl.Collator(language).compare))}</p>
-            {/* Dentro de la lista plegada: si apareciera fuera, movería lo de debajo al llegar los datos. */}
-            {omitted.length > 0 && <p className="country__muted">{t('country.map.omitted', { names: list.format(omitted.sort(new Intl.Collator(language).compare)) })}</p>}
-          </details>
-        )}
-      </div>
+      {/* Lo que falta (`data-empty`) se oculta sin quitarlo: así ocupa lo mismo antes y después de llegar los datos. */}
+      <details data-empty={!cities.length}>
+        <summary>{t('country.map.cities', { total: cities.length })}</summary>
+        <ul>
+          {cities.map((c) => (
+            <li key={`${c.lon},${c.lat}`}>
+              {c.name[language]}
+              {c.capital && ` (${t('country.map.capital')})`}
+              {c.population !== undefined && (
+                <span className="country__muted">
+                  {', '}
+                  {t('country.map.population', { value: new Intl.NumberFormat(language).format(c.population) })}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </details>
+      <details data-empty={provinces.length < 2 && !omitted.length}>
+        <summary>{t('country.map.provinces', { total: provinces.length })}</summary>
+        <p>{list.format(provinces.sort(new Intl.Collator(language).compare))}</p>
+        {/* Dentro de la lista plegada: si apareciera fuera, movería lo de debajo al llegar los datos. */}
+        {omitted.length > 0 && <p className="country__muted">{t('country.map.omitted', { names: list.format(omitted.sort(new Intl.Collator(language).compare)) })}</p>}
+      </details>
     </section>
   )
 }

@@ -1847,7 +1847,6 @@ body {
 }
 
 .country__map-name {
-  min-height: calc(1em * var(--font-line-base));
   margin: var(--space-1) 0 var(--space-2);
 }
 
@@ -1866,9 +1865,9 @@ body {
   font-size: var(--font-size-xs);
 }
 
-/* Dos listas plegadas: al llegar los datos, las gráficas de debajo no se mueven. */
-.country__map-lists {
-  min-height: calc((var(--font-size-xs) * var(--font-line-base) + var(--space-1) * 2) * 2);
+/* Ni se ve, ni se enfoca, ni se lee, pero guarda su sitio. */
+.country__map [data-empty='true'] {
+  visibility: hidden;
 }
 
 .country__map ul,
@@ -1967,10 +1966,6 @@ body {
   .country__map summary,
   .country__sources summary {
     padding: var(--space-3) 0;
-  }
-
-  .country__map-lists {
-    min-height: calc((var(--font-size-xs) * var(--font-line-base) + var(--space-3) * 2) * 2);
   }
 
   .country__close {

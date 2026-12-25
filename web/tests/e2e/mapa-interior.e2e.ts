@@ -69,6 +69,8 @@ test.describe('mapa interior en escritorio', () => {
     })
     await page.goto('./?pais=ESP&idioma=es')
     await expect(seccion(page)).toBeVisible(LENTO)
+    // Lo que se mide es la llegada de los datos, no la de la fuente.
+    await page.evaluate(() => document.fonts.ready)
     const antes = (await seccion(page).boundingBox())!.height
     soltar()
     await comprobarDibujo(page, 52)
