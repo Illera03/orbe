@@ -133,7 +133,8 @@
     "newTab": "(opens in a new tab)",
     "layers": "Layer sources",
     "publicDomain": "Public domain",
-    "usPublicDomain": "Public domain (US)"
+    "usPublicDomain": "Public domain (US)",
+    "gvpTerms": "GVP terms"
   },
   "values": {
     "noData": "No data",

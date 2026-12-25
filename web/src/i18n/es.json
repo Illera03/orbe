@@ -133,7 +133,8 @@
     "newTab": "(se abre en una pestaña nueva)",
     "layers": "Fuentes de las capas",
     "publicDomain": "Dominio público",
-    "usPublicDomain": "Dominio público (EE. UU.)"
+    "usPublicDomain": "Dominio público (EE. UU.)",
+    "gvpTerms": "Términos del GVP"
   },
   "values": {
     "noData": "Sin dato",

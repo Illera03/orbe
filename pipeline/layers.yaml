@@ -264,3 +264,54 @@
     url: https://creativecommons.org/publicdomain/zero/1.0/
     attribution: Wikidata (CC0 1.0)
     commercial: true
+
+# Términos de https://volcano.si.edu/gvp_termsofuse.cfm, leídos en copias de archive.org: el sitio rechaza las peticiones automáticas.
+# - Los de D19 (copia del 2026-11-06): la base de datos «falls under (2)», contenido que «was never eligible for copyright
+#   protection», pero «You may not use the Content for commercial purposes».
+# - Los del 2026-12-04 (copia del 2026-12-22): «Except where otherwise indicated, content on the GVP Website is made available
+#   under the Creative Commons Zero (CC0) Public Domain Dedication license terms.» y «Although no attribution or notification is
+#   required under CC0, we request that users support our ongoing work by acknowledging GVP as the content source».
+# `commercial: false` se mantiene por prudencia y, sin confirmar los términos en vivo, el id no es CC0-1.0 sino `GVP-terms`.
+# La versión de la cita no viene en los datos: sale de https://volcano.si.edu/gvp_votw.cfm (copia del 2026-12-23) y se cambia
+# a mano, con su fecha y su DOI, cuando la actualización mensual traiga cambios en esta capa.
+- id: volcanes
+  name:
+    es: Volcanes
+    en: Volcanoes
+  description:
+    es: Volcanes activos en los últimos 12.000 años, aproximadamente. De lejos se ven los de erupción más reciente.
+    en: Volcanoes active in roughly the past 12,000 years. The most recently erupted show first; zoom in to see the rest.
+  kind: points
+  data:
+    type: geojson
+  style:
+    color: volcano
+    icon: M8.5 9H10.3L12 11L13.7 9H15.5L22.5 22H1.5ZM11 1.5H13V7H11ZM6.2 3.2L7.8 2L10 5.6L8.4 6.8ZM17.8 3.2L16.2 2L14 5.6L15.6 6.8Z
+    minzoom: *by_zoom
+  fields:
+    - property: name
+      label: { es: Volcán, en: Volcano }
+      format: text
+      lang: en
+      title: true
+    - property: country
+      label: { es: País, en: Country }
+      format: text
+      lang: en
+    - property: elevation
+      label: { es: Elevación, en: Elevation }
+      format: number
+      decimals: 0
+      unit: { es: m, en: m }
+    - property: last
+      label: { es: Última erupción, en: Last eruption }
+      format: year
+  source:
+    module: volcanes
+    name: Global Volcanism Program, Smithsonian Institution
+    url: https://volcano.si.edu/
+  license:
+    id: GVP-terms
+    url: https://volcano.si.edu/gvp_termsofuse.cfm
+    attribution: "Global Volcanism Program, 2026. [Database] Volcanoes of the World (v. 5.4.1; 15 Nov 2026). Distributed by Smithsonian Institution, compiled by Venzke, E. https://doi.org/10.5479/si.GVP.VOTW5-2026.5.4"
+    commercial: false
