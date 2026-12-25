@@ -36,6 +36,9 @@ export const MAX_HEIGHT = 1_500_000
 const OUT_OF_SIGHT = 1e10
 /** Cuánto del color de selección lleva el país elegido en 3D. */
 const SELECTED_TINT = 0.6
+const IS_SELECTED: ExpressionSpecification = ['boolean', ['feature-state', SELECTED_STATE], false]
+const tinted = (color: ExpressionSpecification, theme: ThemeName): ExpressionSpecification =>
+  ['interpolate', ['linear'], SELECTED_TINT, 0, color, 1, mapColors(theme).countrySelected]
 
 /** Feature-state de un país con dato; sin `height` se queda plano. */
 type CountryState = { color: string; height?: number }
@@ -55,6 +58,8 @@ const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: re
  * encima, transparente donde no hay color. El relleno existe siempre para que el puntero publique el país.
  */
 export function choroplethLayers(theme: ThemeName): LayerSpecification[] {
+  // `LAND` no es un color CSS: toma el de reserva, que cambia con el tema.
+  const color: ExpressionSpecification = ['to-color', ['feature-state', 'color'], mapColors(theme).land]
   return [
     {
       id: NODATA_LAYER,
@@ -70,9 +75,9 @@ export function choroplethLayers(theme: ThemeName): LayerSpecification[] {
       source: 'countries',
       'source-layer': 'countries',
       paint: {
-        // `LAND` no es un color CSS: toma el de reserva, que cambia con el tema.
-        'fill-color': ['to-color', ['feature-state', 'color'], mapColors(theme).land],
-        'fill-opacity': ['case', ['!=', ['feature-state', 'color'], null], 1, 0],
+        // En 3D el elegido va teñido, también si se queda plano; sin dato, deja ver el rayado.
+        'fill-color': ['case', ['all', IS_EXTRUDED, IS_SELECTED], tinted(color, theme), color],
+        'fill-opacity': ['case', ['!=', ['feature-state', 'color'], null], 1, ['all', IS_EXTRUDED, IS_SELECTED], SELECTED_TINT, 0],
       },
     },
   ]
@@ -96,8 +101,8 @@ export function extrusionLayer(theme: ThemeName): LayerSpecification {
     paint: {
       'fill-extrusion-color': [
         'case',
-        ['boolean', ['feature-state', SELECTED_STATE], false],
-        ['interpolate', ['linear'], SELECTED_TINT, 0, color, 1, mapColors(theme).countrySelected],
+        IS_SELECTED,
+        tinted(color, theme),
         color,
       ],
       'fill-extrusion-height': height(OUT_OF_SIGHT, ['number', ['feature-state', 'height'], 0]),
@@ -326,9 +331,11 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   // siguiente: donde se ven teselas de varios niveles, un mismo país saldría partido en dos alturas.
   const rescale = (e: { type: string }) => {
     const { year } = shownYear.getState()
-    if (!painted || year == null || frame || !isExtruded(useAppStore.getState()) || currentFactor() === factor) return
+    if (!painted || year == null || frame || !isExtruded(useAppStore.getState())) return
+    const change = Math.abs(currentFactor() / factor - 1)
     const now = performance.now()
-    if (e.type === 'move' && now - last < MIN_STEP_MS) return
+    // Al parar, exacto; en marcha, solo lo que se nota (un 2 % son menos de 2 px en el país más alto).
+    if (!change || (e.type === 'move' && (change < 0.02 || now - last < MIN_STEP_MS))) return
     last = now
     step(statesAt(year))
   }
