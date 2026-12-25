@@ -79,6 +79,41 @@
     attribution: U.S. Geological Survey
     commercial: true
 
+# Dominio público, consultado el 2026-12-25 en https://www.naturalearthdata.com/about/terms-of-use/:
+# «All versions of Natural Earth raster + vector map data found on this website are in the public domain.»
+# `importance` va de 1 a 9 (los mayores); `minzoom.steps` se repite en geo/build_rivers.py, que genera el fichero.
+- id: rios
+  name:
+    es: Ríos
+    en: Rivers
+  description:
+    es: Principales ríos y canales del mundo. Al acercarse aparecen los menores; el grosor indica su importancia en el mapa, no su caudal.
+    en: The world's main rivers and canals. Smaller ones appear as you zoom in; width shows their importance on the map, not their flow.
+  kind: lines
+  data:
+    type: pmtiles
+    sourceLayer: rivers
+  style:
+    color: river
+    size: { property: importance, domain: [1, 9], range: [0.75, 2.5] }
+    minzoom: { property: importance, steps: [[1, 7], [2, 6], [3, 5], [4, 4], [6, 3], [7, 2], [8, 1], [9, 0]] }
+  fields:
+    - property: { es: name_es, en: name_en }
+      label: { es: Nombre, en: Name }
+      format: text
+      title: true
+    - property: importance
+      label: { es: Importancia en el mapa (de 1 a 9), en: Importance on the map (1 to 9) }
+      format: number
+  source:
+    name: Natural Earth, 1:10m Rivers + lake centerlines (v5.1.2)
+    url: https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/
+    accessed: 2026-12-25
+  license:
+    id: PD
+    url: https://www.naturalearthdata.com/about/terms-of-use/
+    attribution: Natural Earth
+
 # CC BY 4.0, consultado el 2026-12-24 en https://download.geonames.org/export/dump/readme.txt: «This work is licensed under
 # a Creative Commons Attribution 4.0 License». Atribución, en https://www.geonames.org/export/: «You should give credit to
 # GeoNames when using data or web services with a link or another reference to GeoNames.»
