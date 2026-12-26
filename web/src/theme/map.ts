@@ -101,17 +101,6 @@ function styleLabel(layer: LayerSpecification, role: LabelRole, theme: ThemeName
   } as LayerSpecification
 }
 
-/** Zoom desde el que aparecen los límites subnacionales; por debajo solo se ve `countryBorder`. */
-export const SUBNATIONAL_MIN_ZOOM = 5
-
-// Límite subnacional: capa de `boundary` cuyo filtro usa admin_level sin fijarlo a 2 (dark: `== 4`; positron: `>= 3`).
-// Las disputadas de positron no filtran por admin_level y se quedan como borde de país.
-function isSubnational(layer: LayerSpecification): boolean {
-  if (layer.type !== 'line' || layer['source-layer'] !== 'boundary') return false
-  const f = JSON.stringify(layer.filter ?? null)
-  return f.includes('"admin_level"]') && !f.includes('"admin_level"],2]')
-}
-
 /**
  * Aplica el tema a un estilo base ya descargado y devuelve una copia; no muta la entrada.
  * Uso: `map.setStyle(MAP_STYLE_URL[t], { transformStyle: (_prev, next) => themeMapStyle(next, t) })`.
@@ -125,24 +114,14 @@ export function themeMapStyle(style: StyleSpecification, theme: ThemeName): Styl
       const role = labelRole(layer)
       if (role) return styleLabel(layer, role, theme)
       const paint = paintFor(layer, theme)
-      let out = paint ? ({ ...layer, paint: { ...layer.paint, ...paint } } as LayerSpecification) : layer
-      if (out.type === 'line' && out['source-layer'] === 'boundary')
-        out = {
-          ...out,
-          // Sin las líneas marítimas (dark las pinta como bandas en la costa y círculos alrededor de islotes).
-          filter: ['all', out.filter ?? true, ['!=', ['get', 'maritime'], 1]],
-          paint: { ...out.paint, 'line-width': ['interpolate', ['linear'], ['zoom'], ...stops(mapType.borderWidth)] },
-        } as LayerSpecification
-      // Fronteras de país del mapa base: hasta z5 las dibuja solo `countries-line` (Natural Earth); así no se ven dobles.
-      if (out.type === 'line' && out['source-layer'] === 'boundary' && !isSubnational(out))
-        return { ...out, minzoom: Math.max(out.minzoom ?? 0, SUBNATIONAL_MIN_ZOOM) }
-      if (!isSubnational(out)) return out
-      // Oculto por debajo de SUBNATIONAL_MIN_ZOOM y entra con fundido de un nivel de zoom en vez de aparecer de golpe.
-      const z = Math.max(out.minzoom ?? 0, SUBNATIONAL_MIN_ZOOM)
+      const out = paint ? ({ ...layer, paint: { ...layer.paint, ...paint } } as LayerSpecification) : layer
+      if (out.type !== 'line' || out['source-layer'] !== 'boundary') return out
+      // Desde qué zoom se ven los decide `globeStyle` (LIMITS).
       return {
         ...out,
-        minzoom: z,
-        paint: { ...out.paint, 'line-opacity': ['interpolate', ['linear'], ['zoom'], z, 0, z + 1, 1] },
+        // Sin las líneas marítimas (dark las pinta como bandas en la costa y círculos alrededor de islotes).
+        filter: ['all', out.filter ?? true, ['!=', ['get', 'maritime'], 1]],
+        paint: { ...out.paint, 'line-width': ['interpolate', ['linear'], ['zoom'], ...stops(mapType.borderWidth)] },
       } as LayerSpecification
     }),
   }
