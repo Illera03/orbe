@@ -37,15 +37,18 @@ export function LayerLegend({ overlays }: { overlays: ActiveOverlay[] }) {
         className="overlays__toggle"
         aria-expanded={expanded}
         aria-controls="overlays-list"
-        onClick={() => setExpanded((x) => !x)}
+        onClick={(e) => {
+          e.currentTarget.focus() // Safari no enfoca los botones al pulsarlos, y sin foco no llegaría el Esc
+          setExpanded((x) => !x)
+        }}
       >
         <span className="overlays__names">{t('dock.layers', { names })}</span>
         <svg className="overlays__chevron" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      {/* Desplegada puede tener que desplazarse: Safari solo lo permite con teclado si admite el foco. */}
-      <ul id="overlays-list" className="overlays__list" aria-labelledby="overlays-toggle" tabIndex={expanded ? 0 : undefined}>
+      {/* Desplegada, o con más de dos capas en escritorio, puede tener que desplazarse: Safari solo lo permite con teclado si admite el foco. */}
+      <ul id="overlays-list" className="overlays__list" aria-labelledby="overlays-toggle" tabIndex={expanded || overlays.length > 2 ? 0 : undefined}>
         {overlays.map((o) => (
           <LegendItem key={o.id} overlay={o} />
         ))}

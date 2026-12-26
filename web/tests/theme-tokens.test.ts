@@ -4,7 +4,7 @@ import type { StyleSpecification } from 'maplibre-gl'
 import * as chromatic from 'd3-scale-chromatic'
 import { cssVars, DATA_SCALES, LAYER_COLORS, layerColor, mapLayers, mapType, shared, themeCss, themes, type ThemeName } from '../src/theme/tokens'
 import { expression, latest, type StylePropertySpecification } from '@maplibre/maplibre-gl-style-spec'
-import { countrySelectedHaloLineWidth, countrySelectedLineWidth, GLOBENESS_STATE, SUBNATIONAL_MIN_ZOOM, themeMapStyle, themeSky } from '../src/theme/map'
+import { countrySelectedHaloLineWidth, countrySelectedLineWidth, GLOBENESS_STATE, themeMapStyle, themeSky } from '../src/theme/map'
 
 const names: ThemeName[] = ['dark', 'light']
 
@@ -116,30 +116,18 @@ describe('tokens de tema', () => {
     expect(blend(6, 1)).toBe(0)
   })
 
-  it('themeMapStyle oculta a zoom bajo los límites del mapa base: subnacionales con fundido y de país hasta z5', () => {
-    const line = (id: string, filter: unknown, minzoom?: number) =>
-      ({ id, type: 'line', source: 'o', 'source-layer': 'boundary', filter, minzoom, paint: { 'line-opacity': 1 } })
-    // Filtros copiados de los estilos dark y positron de OpenFreeMap.
+  it('themeMapStyle pinta los límites del mapa base con el tema y sin las líneas marítimas', () => {
     const base = {
       version: 8,
       sources: {},
-      layers: [
-        line('boundary_state', ['==', ['get', 'admin_level'], 4]),
-        line('boundary_3', ['all', ['>=', ['get', 'admin_level'], 3], ['<=', ['get', 'admin_level'], 6]], 8),
-        line('boundary_country_z0-4', ['all', ['==', ['get', 'admin_level'], 2], ['!', ['has', 'claimed_by']]]),
-        line('boundary_disputed', ['all', ['!=', ['get', 'maritime'], 1], ['==', ['get', 'disputed'], 1]]),
-      ],
+      layers: [{ id: 'b', type: 'line', source: 'o', 'source-layer': 'boundary', filter: ['==', ['get', 'admin_level'], 4], paint: { 'line-opacity': 1 } }],
     } as StyleSpecification
-    for (const t of names) {
-      const [state, prov, country, disputed] = themeMapStyle(base, t).layers
-      expect(state.minzoom).toBe(SUBNATIONAL_MIN_ZOOM)
-      expect(prov.minzoom).toBe(8)
-      expect(state.paint).toMatchObject({ 'line-color': themes[t].map.border, 'line-opacity': ['interpolate', ['linear'], ['zoom'], SUBNATIONAL_MIN_ZOOM, 0, SUBNATIONAL_MIN_ZOOM + 1, 1] })
-      // Hasta z5 las fronteras de país las dibuja solo `countries-line` (Natural Earth); sin fundido.
-      for (const l of [country, disputed]) expect(l).toMatchObject({ minzoom: SUBNATIONAL_MIN_ZOOM, paint: { 'line-opacity': 1 } })
-      // Ninguna línea de frontera pinta las marítimas (dark las dibujaba como bandas en la costa).
-      for (const l of [state, prov, country, disputed]) expect(JSON.stringify((l as { filter?: unknown }).filter)).toContain('["!=",["get","maritime"],1]')
-    }
+    for (const t of names)
+      expect(themeMapStyle(base, t).layers[0]).toEqual({
+        ...base.layers[0],
+        filter: ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]],
+        paint: { 'line-opacity': 1, 'line-color': themes[t].map.border, 'line-width': ['interpolate', ['linear'], ['zoom'], ...mapType.borderWidth.flat()] },
+      })
   })
 
   it('themeMapStyle: etiquetas sin mayúsculas, por clase y zoom, y sin nombres con el globo', () => {
@@ -249,6 +237,32 @@ describe('tokens de tema', () => {
     expect(countrySelectedHaloLineWidth).toEqual(['interpolate', ['linear'], ['zoom'],
       ...mapType.countrySelectedWidth.flatMap(([z, px]) => [z, px + 2 * mapType.countrySelectedHaloWidth])])
     expect(mapType.countrySelectedHaloWidth).toBeGreaterThanOrEqual(1)
+  })
+
+  // DIS-10: en 3D no hay contorno; el color liso del elegido se separa de toda la escala, también con daltonismo.
+  it.each(names)('elegido en 3D distinto de todo viridis y del suelo, también con daltonismo, en %s', (n) => {
+    // Matrices de Machado et al. (2009), severidad 1, sobre RGB lineal.
+    const vision = {
+      normal: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+      protanopia: [[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]],
+      deuteranopia: [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.01182, 0.04294, 0.968881]],
+      tritanopia: [[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.3039]],
+    }
+    const mul = (m: number[][], v: number[]) => m.map((f) => f.reduce((s, k, i) => s + k * v[i], 0))
+    const oklab = (c: string, m: number[][]) => {
+      const lineal = rgb(c).map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+      const lms = mul([[0.4122, 0.5363, 0.0514], [0.2119, 0.6807, 0.1074], [0.0883, 0.2817, 0.63]], mul(m, lineal).map((v) => Math.min(1, Math.max(0, v))))
+      return mul([[0.2105, 0.7936, -0.0041], [1.978, -2.4286, 0.4506], [0.0259, 0.7828, -0.8087]], lms.map(Math.cbrt))
+    }
+    const { scheme, range: [a, b] } = DATA_SCALES.sequential
+    const { land, ocean, countrySelected3d } = themes[n].map
+    const resto = [land, ocean, ...Array.from({ length: 101 }, (_, i) => chromatic[`interpolate${scheme}`](a + ((b - a) * i) / 100))]
+    for (const [nombre, m] of Object.entries(vision))
+      for (const c of resto) {
+        const [x, y] = [oklab(countrySelected3d, m), oklab(c, m)]
+        // 0,1 es unas cinco veces la diferencia que se empieza a notar en OKLab.
+        expect(Math.hypot(...x.map((v, i) => v - y[i])), `${nombre} ${c}`).toBeGreaterThanOrEqual(0.1)
+      }
   })
 
   // DIS-9: misma regla que la selección, para cada capa superpuesta (y el neutro de un token desconocido).

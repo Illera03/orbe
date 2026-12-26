@@ -49,7 +49,7 @@ export const mapType = {
   town: { minzoom: 6, size: [[6, 10], [12, 13]] },
   minor: { minzoom: 8, size: [[8, 10], [14, 12]] },
   water: { minzoom: 5, size: [[5, 10], [10, 12]] },
-  halo: { width: 1.2, blur: 0.6 },
+  halo: { width: 1.6, blur: 0.2 },
   // Grosor de las fronteras del mapa base por zoom: finas con el globo, ganan peso al acercarse.
   borderWidth: [[0, 0.3], [4, 0.6], [6, 1], [10, 1.6]],
   // Línea de países propia (Natural Earth): un punto más que las del mapa base, que no se ven por debajo de z5.
@@ -162,7 +162,7 @@ export const themes = {
       label: '#b0bfd3',
       labelMinor: '#8b9db6',
       labelWater: '#7896bf',
-      labelHalo: 'rgba(2, 3, 7, 0.8)',
+      labelHalo: '#020307',
       countryBorder: 'rgba(176, 191, 211, 0.50)',
       // Provincias: la línea de países con la mitad de opacidad.
       provinceBorder: 'rgba(176, 191, 211, 0.25)',
@@ -176,6 +176,8 @@ export const themes = {
       // y el amarillo de viridis a la vez; con el par, la línea o el halo dan ≥ 3:1 contra cada fondo y entre sí 14:1.
       countrySelected: '#ffd166',
       countrySelectedHalo: '#020307',
+      // Elegido en 3D, sin contorno: color liso fuera de viridis, separado de toda la escala también con daltonismo.
+      countrySelected3d: '#ffffff',
       noDataBg: '#0b0f18',
       noDataStripe: '#4a5261',
       sky: '#020307',
@@ -239,6 +241,8 @@ export const themes = {
       // Mismo par que en oscuro: aquí el halo es el que recorta sobre el papel y el océano, y la línea sobre los violetas.
       countrySelected: '#ffd166',
       countrySelectedHalo: '#1d1b17',
+      // Elegido en 3D, sin contorno: color liso fuera de viridis, separado de toda la escala también con daltonismo.
+      countrySelected3d: '#1d1b17',
       noDataBg: '#ece7dc',
       noDataStripe: '#958e80',
       sky: '#e2dccf',

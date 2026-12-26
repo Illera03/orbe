@@ -34,11 +34,9 @@ export const MAX_HEIGHT = 1_500_000
 // Quien no se eleva se manda más allá de lo que alcanza la cámara: a altura cero taparía su rayado, y quitarlo con un
 // filtro recargaría las teselas cada vez que cambia quién tiene dato.
 const OUT_OF_SIGHT = 1e10
-/** Cuánto del color de selección lleva el país elegido en 3D. */
-const SELECTED_TINT = 0.6
+/** Opacidad del color de selección en 3D sobre un país sin dato: deja ver su rayado. */
+const SELECTED_NODATA_OPACITY = 0.6
 const IS_SELECTED: ExpressionSpecification = ['boolean', ['feature-state', SELECTED_STATE], false]
-const tinted = (color: ExpressionSpecification, theme: ThemeName): ExpressionSpecification =>
-  ['interpolate', ['linear'], SELECTED_TINT, 0, color, 1, mapColors(theme).countrySelected]
 
 /** Feature-state de un país con dato; sin `height` se queda plano. */
 type CountryState = { color: string; height?: number }
@@ -75,9 +73,9 @@ export function choroplethLayers(theme: ThemeName): LayerSpecification[] {
       source: 'countries',
       'source-layer': 'countries',
       paint: {
-        // En 3D el elegido va teñido, también si se queda plano; sin dato, deja ver el rayado.
-        'fill-color': ['case', ['all', IS_EXTRUDED, IS_SELECTED], tinted(color, theme), color],
-        'fill-opacity': ['case', ['!=', ['feature-state', 'color'], null], 1, ['all', IS_EXTRUDED, IS_SELECTED], SELECTED_TINT, 0],
+        // En 3D el elegido va de su color, también si se queda plano; sin dato, deja ver el rayado.
+        'fill-color': ['case', ['all', IS_EXTRUDED, IS_SELECTED], mapColors(theme).countrySelected3d, color],
+        'fill-opacity': ['case', ['!=', ['feature-state', 'color'], null], 1, ['all', IS_EXTRUDED, IS_SELECTED], SELECTED_NODATA_OPACITY, 0],
       },
     },
   ]
@@ -85,7 +83,7 @@ export function choroplethLayers(theme: ThemeName): LayerSpecification[] {
 
 /**
  * Países en 3D, sobre la coropleta plana y sus líneas y bajo las etiquetas. La Antártida no se eleva: cierra en el polo
- * y se le abre una ranura (D84). El elegido va teñido: su contorno se queda en el suelo, tapado.
+ * y se le abre una ranura (D84). El elegido va de un color liso: su contorno se queda en el suelo, tapado.
  */
 export function extrusionLayer(theme: ThemeName): LayerSpecification {
   const color: ExpressionSpecification = ['to-color', ['feature-state', 'color'], mapColors(theme).land]
@@ -102,7 +100,7 @@ export function extrusionLayer(theme: ThemeName): LayerSpecification {
       'fill-extrusion-color': [
         'case',
         IS_SELECTED,
-        tinted(color, theme),
+        mapColors(theme).countrySelected3d,
         color,
       ],
       'fill-extrusion-height': height(OUT_OF_SIGHT, ['number', ['feature-state', 'height'], 0]),

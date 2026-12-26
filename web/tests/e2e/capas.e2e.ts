@@ -65,6 +65,20 @@ test.describe('capas en escritorio', () => {
     await expect(leyenda).toHaveCount(0)
   })
 
+  test('con cinco capas la leyenda deja ver el globo y se recorre con teclado', async ({ page }) => {
+    await simular(page)
+    await page.goto('./?indicador=esperanza-vida&capas=terremotos,migrantes-origen,ciudades,patrimonio,volcanes&cam=0,20,1.5,0,0')
+    await expect(mapa(page)).toHaveAttribute('data-overlays', /volcanes:/, LENTO)
+    const dock = page.getByRole('region', { name: es.dock.title })
+    const lista = dock.getByRole('list')
+    await expect(lista.getByRole('listitem')).toHaveCount(5)
+    await expect(lista).toContainText('≥ 8')
+    expect((await dock.boundingBox())!.height / 800).toBeLessThan(0.32)
+    await lista.focus()
+    await expect(lista).toBeFocused()
+    await axe(page)
+  })
+
   test('un punto manda sobre el país, y sus fichas se sustituyen', async ({ page }) => {
     await simular(page)
     // Con cámara en la URL, el país no se encuadra y el punto queda en el centro.
@@ -241,8 +255,8 @@ test.describe('capas en móvil', () => {
     await expect(mapa(page)).toHaveAttribute('data-overlays', /terremotos:.*poblacion:/, LENTO)
     const dock = page.getByRole('region', { name: es.dock.title })
     const desplegar = dock.getByRole('button', { name: /^Capas: / })
-    // Con teclado: Safari no lleva el foco a un botón al pulsarlo.
-    await desplegar.press('Enter')
+    // Con ratón: Safari no lleva el foco a un botón al pulsarlo, y el Esc tiene que llegar igual.
+    await desplegar.click()
     await expect(dock).toContainText('500 M')
     expect((await dock.boundingBox())!.height / 375).toBeLessThan(0.5)
     await axe(page)

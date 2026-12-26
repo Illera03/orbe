@@ -186,7 +186,7 @@ const flatOnly = (l: LayerSpecification): LayerSpecification =>
   l.layout?.visibility === 'none'
     ? l
     : ({ ...l, layout: { ...l.layout, visibility: ['case', IS_EXTRUDED, 'none', 'visible'] } } as LayerSpecification)
-// El contorno del elegido lo sustituye su tinte, y sin él cada tanda de feature-state cuesta un tercio menos.
+// El contorno del elegido lo sustituye su color, y sin él cada tanda de feature-state cuesta un tercio menos.
 const FLAT_ONLY = ['provinces-line', 'countries-line', 'borders-line', 'borders-disputed', 'countries-selected-halo', 'countries-selected']
 
 /** Límites para `fitBounds`: si oeste > este, el encuadre cruza el antimeridiano y el este pasa a este + 360. */
