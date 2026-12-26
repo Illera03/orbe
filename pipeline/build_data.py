@@ -187,6 +187,7 @@ class LayerField(Model):
     decimals: int | None = Field(default=None, ge=0, le=6)
     unit: Text | None = None
     lang: Literal["es", "en"] | None = None
+    country: Literal[True] | None = None
     title: Literal[True] | None = None
 
     @model_validator(mode="after")
@@ -195,6 +196,8 @@ class LayerField(Model):
             raise ValueError("decimals y unit solo valen con format number")
         if self.lang and (self.format != "text" or isinstance(self.property, Text)):
             raise ValueError("lang solo vale con format text y una única property")
+        if self.country and (self.format != "text" or self.lang or isinstance(self.property, Text)):
+            raise ValueError("country solo vale con format text, sin lang y con una única property")
         return self
 
     def properties(self) -> list[str]:
@@ -446,6 +449,17 @@ def run_facts(data_dir: Path = DATA, fetch=None, today: str | None = None) -> di
 GEOMETRIES = {"points": {"Point"}, "lines": {"LineString", "MultiLineString"}}
 
 
+COUNTRY_VALUE = re.compile(r"[A-Z]{3}(-[A-Z]{3})*|[A-Z]{3}-[A-Z]{3}:(claimed|administered)|:undersea")
+
+
+def countries_in(field: LayerField, data: dict) -> set[str]:
+    """Alfa-3 que salen en un campo con `country`."""
+    values = {f["properties"].get(field.property) for f in data["features"]} - {None}
+    if bad := sorted(v for v in values if not COUNTRY_VALUE.fullmatch(v)):
+        raise ValueError(f"{field.property}: países mal escritos {bad[:10]}")
+    return {a3 for v in values for a3 in re.findall("[A-Z]{3}", v)}
+
+
 def validate_layer(layer: Layer, data, valid: set[str]) -> None:
     """Lanza ValueError si los datos descargados de una capa geojson o flows no se pueden publicar."""
     if layer.data.type == "flows":
@@ -475,12 +489,18 @@ def validate_layer(layer: Layer, data, valid: set[str]) -> None:
     used |= {s.property for s in (layer.style.size, layer.style.minzoom) if s}
     if missing := used - {p for f in data["features"] for p, v in f["properties"].items() if v is not None}:
         raise ValueError(f"ningún elemento tiene {sorted(missing)}")
+    if bad := sorted({a3 for f in layer.fields if f.country for a3 in countries_in(f, data)} - valid):
+        raise ValueError(f"códigos fuera de countries.json: {bad[:10]}")
 
 
-def layer_entry(layer: Layer, accessed: str | None) -> dict:
+def layer_entry(layer: Layer, accessed: str | None, data=None, a3_to_a2: dict[str, str] | None = None) -> dict:
+    """Entrada de layers.json; `data` y `a3_to_a2` solo hacen falta con campos `country`."""
     d = layer.model_dump(mode="json", exclude={"source": {"module"}}, exclude_none=True)
     if layer.data.type != "live":
         d["data"]["file"] = f"layers/{layer.id}.{'pmtiles' if layer.data.type == 'pmtiles' else 'json'}"
+    for field, out in zip(layer.fields, d["fields"]):
+        if out.pop("country", None):
+            out["countries"] = {a3: a3_to_a2[a3] for a3 in sorted(countries_in(field, data))}
     if accessed:
         d["source"]["accessed"] = accessed
     return d
@@ -494,11 +514,12 @@ def run_layers(layers: list[Layer], data_dir: Path = DATA, fetch=None, today: st
     today = today or datetime.date.today().isoformat()
     fetch = fetch or (lambda x, valid: importlib.import_module(f"sources.{x.source.module}").layer(valid))
     valid = valid_codes(data_dir)
+    a3_to_a2 = {a3: a2 for a2, a3 in a2_to_a3(data_dir).items()}
     prev = _read_json(data_dir / "layers.json") or {"generated": None, "layers": []}
     prev_layers = {x["id"]: x for x in prev["layers"]}
     out, failures = [], {}
     for layer in layers:
-        accessed = None
+        accessed = data = None
         try:
             if layer.data.type == "pmtiles":
                 with (data_dir / "layers" / f"{layer.id}.pmtiles").open("rb") as fh:
@@ -523,7 +544,7 @@ def run_layers(layers: list[Layer], data_dir: Path = DATA, fetch=None, today: st
             if layer.id in prev_layers:
                 out.append(prev_layers[layer.id])
             continue
-        out.append(layer_entry(layer, accessed))
+        out.append(layer_entry(layer, accessed, data, a3_to_a2))
         print(f"[{layer.id}] {'sin cambios' if out[-1] == prev_layers.get(layer.id) else 'actualizada'}", file=sys.stderr)
     generated = prev["generated"] if out == prev["layers"] else today
     text = json.dumps({"generated": generated, "layers": out}, ensure_ascii=False, indent=2) + "\n"

@@ -111,6 +111,8 @@ export interface LayerField {
   decimals?: number
   unit?: Localized
   lang?: 'es' | 'en'
+  /** Solo si el campo lleva países: alfa-2 de cada alfa-3 que sale en él, para nombrarlos con `Intl.DisplayNames`. */
+  countries?: Record<string, string>
   title?: true
 }
 

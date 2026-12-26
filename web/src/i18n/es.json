@@ -14,28 +14,6 @@
     },
     "pmtiles": {
       "title": "PoC PMTiles: países"
-    },
-    "extrusion": {
-      "title": "PoC extrusión y capas nativas",
-      "projection": "Plano",
-      "spin": "Girar",
-      "height": "Extrusión",
-      "indicator": "Indicador",
-      "none": "Ninguno",
-      "pib": "PIB",
-      "poblacion": "Población",
-      "base": "Bajo las tapas",
-      "bases": {
-        "none": "Nada",
-        "floor": "Suelo de 20 km",
-        "fill": "Coropleta"
-      },
-      "max": "Altura máxima: {{km}} km",
-      "circles": "Círculos",
-      "points": "Iconos",
-      "lines": "Arcos",
-      "selected": "País: {{id}}",
-      "error": "No se han podido cargar los datos"
     }
   },
   "topbar": {
@@ -131,7 +109,10 @@
     "flowsNone": "No hay datos del país elegido",
     "flowsArrow": "La flecha apunta al destino.",
     "origin": "Origen",
-    "destination": "Destino"
+    "destination": "Destino",
+    "claimed": "{{country}} (reclamado por {{other}})",
+    "administered": "{{country}} (administrado por {{other}})",
+    "undersea": "Ninguno (submarino)"
   },
   "source": {
     "source": "Fuente",
@@ -144,7 +125,8 @@
     "layers": "Fuentes de las capas",
     "publicDomain": "Dominio público",
     "usPublicDomain": "Dominio público (EE. UU.)",
-    "gvpTerms": "Términos del GVP"
+    "gvpTerms": "Términos del GVP",
+    "accessed": "consultado el {{date}}"
   },
   "values": {
     "noData": "Sin dato",
