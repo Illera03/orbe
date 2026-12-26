@@ -46,6 +46,7 @@ function SourceCardView({ meta, overlays }: { meta?: IndicatorMeta; overlays: Ac
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
   const year = useAppStore((s) => s.year)
+  const accessedFormat = new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' })
   const clearIndicator = useAppStore((s) => s.clearIndicator)
   const [expanded, setExpanded] = useState(false)
   const license = meta && <LicenseLink license={meta.license} />
@@ -114,6 +115,7 @@ function SourceCardView({ meta, overlays }: { meta?: IndicatorMeta; overlays: Ac
               <li key={o.id}>
                 <strong>{o.name[language]}</strong>
                 {o.year !== undefined && ` · ${t('layers.dataFrom', { year: yearFormat(language)(o.year) })}`}
+                {o.year === undefined && o.layer?.source.accessed && ` · ${t('source.accessed', { date: accessedFormat.format(new Date(o.layer.source.accessed)) })}`}
                 <br />
                 <ExternalLink href={o.source.url}>{o.source.name}</ExternalLink> · <LicenseLink license={o.license} />
                 <span className="source__attribution" lang="en">

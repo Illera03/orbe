@@ -12,8 +12,6 @@ export default defineConfig({
         main: 'index.html',
         deckgl: 'poc/deckgl.html',
         pmtiles: 'poc/pmtiles.html',
-        extrusion: 'poc/extrusion.html',
-        provincias: 'poc/provincias.html',
       },
     },
   },

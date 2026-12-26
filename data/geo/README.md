@@ -91,7 +91,7 @@ Necesita uv y tippecanoe:
 
 ```bash
 uv run --directory pipeline python geo/build_countries.py
-uv run --directory pipeline python geo/build_provinces.py   # también regenera las dos variantes de data/poc/
+uv run --directory pipeline python geo/build_provinces.py
 uv run --directory pipeline python -m geo.build_country_maps     # data/countries/map/; descarga unos 260 MB
 uv run --directory pipeline pytest
 ```

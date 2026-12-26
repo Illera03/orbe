@@ -14,28 +14,6 @@
     },
     "pmtiles": {
       "title": "PMTiles PoC: countries"
-    },
-    "extrusion": {
-      "title": "Extrusion and native layers PoC",
-      "projection": "Flat",
-      "spin": "Spin",
-      "height": "Extrusion",
-      "indicator": "Indicator",
-      "none": "None",
-      "pib": "GDP",
-      "poblacion": "Population",
-      "base": "Under the caps",
-      "bases": {
-        "none": "Nothing",
-        "floor": "20 km floor",
-        "fill": "Choropleth"
-      },
-      "max": "Maximum height: {{km}} km",
-      "circles": "Circles",
-      "points": "Icons",
-      "lines": "Arcs",
-      "selected": "Country: {{id}}",
-      "error": "The data could not be loaded"
     }
   },
   "topbar": {
@@ -131,7 +109,10 @@
     "flowsNone": "No data for the selected country",
     "flowsArrow": "Arrows point to the destination.",
     "origin": "Origin",
-    "destination": "Destination"
+    "destination": "Destination",
+    "claimed": "{{country}} (claimed by {{other}})",
+    "administered": "{{country}} (administered by {{other}})",
+    "undersea": "None (undersea)"
   },
   "source": {
     "source": "Source",
@@ -144,7 +125,8 @@
     "layers": "Layer sources",
     "publicDomain": "Public domain",
     "usPublicDomain": "Public domain (US)",
-    "gvpTerms": "GVP terms"
+    "gvpTerms": "GVP terms",
+    "accessed": "accessed {{date}}"
   },
   "values": {
     "noData": "No data",

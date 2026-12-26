@@ -10,10 +10,28 @@ export interface FieldValue {
   lang?: string
 }
 
+const countryFormats: Partial<Record<Language, { name: (a2: unknown) => string; list: Intl.ListFormat }>> = {}
+
+/** Nombres de «ITA», «CHL-BOL» o «JPN-RUS:administered» (contrato en pipeline/layers.yaml); vacío en «:undersea». */
+function countryList(value: string, countries: Record<string, string>, language: Language): string {
+  const { name, list } = (countryFormats[language] ??= { name: regionNames(language), list: new Intl.ListFormat(language) })
+  return list.format(value.split(':')[0].split('-').filter(Boolean).map((a3) => name(countries[a3] ?? a3)))
+}
+
+/** Lo mismo, con la nota de la fuente si la hay. */
+function countryText(value: string, countries: Record<string, string>, language: Language, t: TFunction): string {
+  const [codes, note] = value.split(':')
+  if (note === 'undersea') return t('layers.undersea')
+  if (note !== 'claimed' && note !== 'administered') return countryList(value, countries, language)
+  const [country, other] = codes.split('-').map((a3) => countryList(a3, countries, language))
+  return t(`layers.${note}`, { country, other })
+}
+
 /** Valor en bruto del campo, en el idioma activo si hay una propiedad por idioma; `null` sin valor o si no es de su tipo. */
-export function rawValue({ property, format }: LayerField, properties: Properties, language: Language): string | number | null {
+export function rawValue({ property, format, countries }: LayerField, properties: Properties, language: Language): string | number | null {
   const value = properties[typeof property === 'string' ? property : property[language]]
   if (value == null || value === '') return null
+  if (countries) return countryList(String(value), countries, language) || null
   if (format === 'text') return String(value)
   const n = Number(value)
   return Number.isFinite(n) ? n : null
@@ -28,7 +46,12 @@ export function yearFormat(language: Language): (year: number) => string {
 
 /** Formato de un campo, para usarlo con muchos elementos sin volver a crear los objetos `Intl`. */
 export function fieldFormatter(field: LayerField, language: Language, t: TFunction): (properties: Properties) => FieldValue | null {
-  const { format, decimals, lang } = field
+  const { format, decimals, lang, countries, property } = field
+  if (countries)
+    return (properties) => {
+      const value = properties[property as string]
+      return value ? { text: countryText(String(value), countries, language, t) } : null
+    }
   let write: (value: number) => string
   if (format === 'year') write = yearFormat(language)
   else if (format === 'datetime') {

@@ -67,6 +67,15 @@ def publish(data_dir, raws, by_id=None, today="2026-01-01"):
     return failures, {x["id"]: x for x in json.loads((data_dir / "layers.json").read_text())["layers"]}
 
 
+def test_campo_de_paises(data_dir):
+    raw = {**POINTS, "fields": [*POINTS["fields"], {"property": "pais", "label": {"es": "País", "en": "Country"}, "format": "text", "country": True}]}
+    failures, out = publish(data_dir, [raw], {"volcanes": collection(pais="JPN-RUS:administered")})
+    assert failures == {} and out["volcanes"]["fields"][-1]["countries"] == {"JPN": "JP", "RUS": "RU"}
+    assert "country" not in out["volcanes"]["fields"][-1]
+    for bad, msg in (("Italy", "mal escritos"), ("ITA:claimed", "mal escritos"), ("ITA-ZZZ", "countries.json")):
+        assert msg in publish(data_dir, [raw], {"volcanes": collection(pais=bad)})[0]["volcanes"]
+
+
 def test_capa_en_vivo_valida(data_dir):
     failures, out = publish(data_dir, [QUAKES])
     assert failures == {} and not (data_dir / "layers").exists()
@@ -187,6 +196,8 @@ def test_capas_publicadas_al_dia():
     """data/layers.json está generado desde layers.yaml, y cada fichero de data/layers es de una capa."""
     out = json.loads((bd.DATA / "layers.json").read_text())["layers"]
     layers = bd.load_layers(INDICATORS)
-    assert out == [bd.layer_entry(x, o["source"].get("accessed")) for x, o in zip(layers, out, strict=True)]
+    a3_to_a2 = {a3: a2 for a2, a3 in bd.a2_to_a3().items()}
+    data = lambda x: json.loads((bd.DATA / "layers" / f"{x.id}.json").read_text()) if x.source.module else None  # noqa: E731
+    assert out == [bd.layer_entry(x, o["source"].get("accessed"), data(x), a3_to_a2) for x, o in zip(layers, out, strict=True)]
     files = {x["data"]["file"] for x in out if "file" in x["data"]}
     assert {f"layers/{p.name}" for p in (bd.DATA / "layers").glob("*")} == files

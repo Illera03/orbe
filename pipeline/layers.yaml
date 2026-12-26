@@ -27,6 +27,9 @@
 #   format     text | number | year (entero; negativo, antes de nuestra era) | datetime (milisegundos desde 1970, UTC)
 #   decimals, unit   Opcionales, solo con `number`.
 #   lang       Opcional, solo con `text`: idioma del contenido cuando la fuente lo da en uno solo.
+#   country    `true`, solo con `text`: el valor son países en alfa-3 y la web escribe sus nombres. «ITA»; «CHL-BOL», compartido;
+#              «JPN-RUS:administered» y «FRA-VUT:claimed», del primero, pero administrado o reclamado por el segundo según la
+#              fuente; «:undersea», de ninguno. El pipeline lo cambia por `countries`, con el alfa-2 de cada alfa-3 que sale.
 #   title      `true` en el campo que hace de título: uno por capa. En `flows` ninguno: el título es origen → destino.
 # source, license   Como en catalog.yaml. Sin licencia no se publica.
 
@@ -295,9 +298,9 @@
       lang: en
       title: true
     - property: country
-      label: { es: País, en: Country }
+      label: { es: País o territorio, en: Country or territory }
       format: text
-      lang: en
+      country: true
     - property: elevation
       label: { es: Elevación, en: Elevation }
       format: number

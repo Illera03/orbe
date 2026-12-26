@@ -114,6 +114,24 @@ describe('formato de los campos', () => {
   })
 })
 
+describe('campo de países', () => {
+  const field = { property: 'pais', label: { es: 'P', en: 'P' }, format: 'text', countries: { ITA: 'IT', CHL: 'CL', BOL: 'BO', JPN: 'JP', RUS: 'RU', FRA: 'FR', VUT: 'VU', ATA: 'AQ' } } as LayerField
+  const names = (language: 'es' | 'en') =>
+    ['ITA', 'CHL-BOL', 'JPN-RUS:administered', 'FRA-VUT:claimed', ':undersea', 'ATA', undefined].map(
+      (pais) => fieldFormatter(field, language, i18n.getFixedT(language))({ pais })?.text ?? null,
+    )
+
+  it('en el idioma activo, con los compartidos y las notas de la fuente', () => {
+    expect(names('es')).toEqual(['Italia', 'Chile y Bolivia', 'Japón (administrado por Rusia)', 'Francia (reclamado por Vanuatu)', 'Ninguno (submarino)', 'Antártida', null])
+    expect(names('en')).toEqual(['Italy', 'Chile and Bolivia', 'Japan (administered by Russia)', 'France (claimed by Vanuatu)', 'None (undersea)', 'Antarctica', null])
+  })
+
+  it('la tabla ordena por el nombre, no por el código, y deja al final los que no son de ningún país', () => {
+    const rows = [':undersea', 'JPN', 'ITA', 'CHL-BOL', 'ATA'].map((pais) => ({ properties: { pais } }))
+    expect(featureRows(rows, [field], 'es', i18n.t, { field, dir: 'asc' }).map(([c]) => c!.text)).toEqual(['Antártida', 'Chile y Bolivia', 'Italia', 'Japón', 'Ninguno (submarino)'])
+  })
+})
+
 describe('tamaños de referencia', () => {
   it('burbujas: valores redondos, de menor a mayor, con el diámetro del mapa', () => {
     const max = 1.45e9
@@ -272,6 +290,16 @@ describe('contrato: una capa nueva sale en la interfaz solo con sus datos', () =
         expect(card).toContain(s)
       expect(card).not.toContain('US-PD')
     }
+  })
+
+  it('fuentes: sin año fijo, la fecha de consulta en el idioma; con él o en vivo, no', async () => {
+    const card = (layer: Layer, language: 'es' | 'en' = 'es') => html(SourceCard, {}, { layers: [layer], overlays: [layer.id], language })
+    const sinAnio = { ...faros, year: undefined }
+    expect(card(sinAnio)).toContain('consultado el 1 de diciembre de 2026')
+    expect(card(faros)).not.toContain('consultado')
+    expect(card({ ...vivos, source: { name: 'x', url: 'https://ejemplo.test' } })).not.toContain('consultado')
+    await i18n.changeLanguage('en')
+    expect(card(sinAnio, 'en')).toContain('accessed December 1, 2026')
   })
 
   it('dominio público fuera de EE. UU.: también legible', () => {

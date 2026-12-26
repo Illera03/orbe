@@ -54,8 +54,8 @@ def test_punto_dentro_del_bbox():
 
 
 def test_ningun_fichero_de_datos_supera_2_mb():
-    # Las provincias (y las variantes de su prueba, #146) y las capas PMTiles se piden por rangos: el tope es para lo que se descarga entero.
-    por_rangos = {DATA / "geo" / "provinces.pmtiles", *(DATA / "poc").glob("provincias-*.pmtiles"), *(DATA / "layers").glob("*.pmtiles")}
+    # Las provincias y las capas PMTiles se piden por rangos: el tope es para lo que se descarga entero.
+    por_rangos = {DATA / "geo" / "provinces.pmtiles", *(DATA / "layers").glob("*.pmtiles")}
     grandes = [p for p in DATA.rglob("*") if p.is_file() and p not in por_rangos and p.stat().st_size > 2 * 1024 * 1024]
     assert not grandes, grandes
 
