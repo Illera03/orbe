@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../state/store'
 import { useActiveOverlays } from './activeOverlays'
 import { CountrySearch } from './CountrySearch'
+import { ExtrusionButton } from './ExtrusionButton'
 import { lazyChunk, LazyBoundary } from './LoadError'
 import { tableViews } from './table'
 
@@ -189,6 +190,7 @@ export function TopBar() {
           },
         ]}
       />
+      <ExtrusionButton />
     </header>
   )
 }

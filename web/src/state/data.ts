@@ -1,3 +1,5 @@
+import type { FeatureCollection, MultiLineString, MultiPolygon } from 'geojson'
+
 /** Contrato de `data/catalog.json` y `data/indicators/<id>.json` (DAT-2). */
 
 export type Localized = { es: string; en: string }
@@ -65,7 +67,7 @@ export function loadData<T>(path: string): Promise<T> {
   if (!pending) {
     pending = fetch(`${import.meta.env.BASE_URL}data/${path}`)
       .then((r) => {
-        if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`)
+        if (!r.ok) throw new Error(`${path}: HTTP ${r.status}`, { cause: r.status })
         return r.json() as Promise<T>
       })
       .catch((error: unknown) => {
@@ -97,7 +99,8 @@ export interface LayerStyle {
   color: string
   /** Atributo `d` de un trazado SVG sobre un lienzo de 24×24. */
   icon?: string
-  size?: { property: string; domain: [number, number]; range: [number, number] }
+  /** Sin `domain` en los flujos: su tamaño va de 0 al mayor de los que se ven. */
+  size?: { property: string; domain?: [number, number]; range: [number, number] }
   minzoom?: { property: string; steps: [value: number, zoom: number][] }
 }
 
@@ -149,12 +152,61 @@ export interface CountryFacts {
   region?: string
 }
 
+export interface FieldSource {
+  id: string
+  fields: string[]
+  source: IndicatorMeta['source']
+  license: IndicatorMeta['license']
+}
+
 export interface Facts {
-  /** Fuente y licencia de cada campo (la sección de fuentes llega en INT-11). */
-  sources: { id: string; fields: string[]; source: IndicatorMeta['source']; license: IndicatorMeta['license'] }[]
+  /** Fuente y licencia de cada campo. */
+  sources: FieldSource[]
   /** Nombres de los códigos de `languages` y `currencies` (CLDR): los navegadores no saben nombrarlos todos. */
   names: Record<'languages' | 'currencies', Record<string, Localized>>
   countries: Record<string, CountryFacts>
 }
 
 export const loadFacts = () => loadData<Facts>('countries/facts.json')
+
+export interface City {
+  name: Localized
+  lon: number
+  lat: number
+  population?: number
+  capital?: boolean
+}
+
+/** Contrato de `data/countries/map/<a3>.json` (D109). */
+export interface CountryMapFile {
+  /** Rotación de la proyección que centra el país. */
+  rotate: [number, number]
+  /** Sin nombre, el terreno que la fuente no asigna a ninguna (Antártida, una isla rusa). */
+  provinces: FeatureCollection<MultiPolygon, { name?: Localized }>
+  outline: MultiLineString
+  cities: City[]
+  /** Provincias que no se dibujan por su lejanía (Guayana Francesa, Bonaire…). */
+  omitted?: Localized[]
+}
+
+export interface CountryMapData {
+  map: CountryMapFile
+  sources: FieldSource[]
+}
+
+/** Mapa interior de un país (capitales primero y luego por población) con sus fuentes, o `null` si el país no tiene fichero. */
+export async function loadCountryMap(a3: string): Promise<CountryMapData | null> {
+  const [map, { sources }] = await Promise.all([
+    loadData<CountryMapFile>(`countries/map/${a3}.json`).catch((error: unknown) => {
+      if (error instanceof Error && error.cause === 404) return null
+      throw error
+    }),
+    loadData<{ sources: FieldSource[] }>('countries/map.json'),
+  ])
+  if (!map) return null
+  // El fichero no garantiza el orden.
+  const cities = [...map.cities].sort(
+    (a, b) => Number(!!b.capital) - Number(!!a.capital) || (b.population ?? 0) - (a.population ?? 0),
+  )
+  return { map: { ...map, cities }, sources }
+}

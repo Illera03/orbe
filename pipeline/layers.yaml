@@ -17,7 +17,8 @@
 #   color      Nombre de un token de web/src/theme/tokens.ts, nunca un color.
 #   icon       Opcional: trazado SVG (atributo `d`) sobre un lienzo de 24×24.
 #   size       Opcional: diámetro de los puntos o grosor de las líneas y flujos, en px. `domain` [mín, máx] de `property`
-#              va linealmente a `range` [mín, máx]; fuera del dominio se queda en el extremo.
+#              va linealmente a `range` [mín, máx]; fuera del dominio se queda en el extremo. En `flows` no hay `domain`:
+#              `range` va de 0 al mayor de los flujos que se ven.
 #   minzoom    Opcional: zoom desde el que se ve cada elemento. `steps` son pares [valor de `property`, zoom] con valores
 #              crecientes; vale el último par cuyo valor no supera al del elemento (por debajo del primero, el primero).
 # fields       Lo que enseña el tooltip, en orden.
@@ -78,3 +79,239 @@
     url: https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits
     attribution: U.S. Geological Survey
     commercial: true
+
+# Dominio público, consultado el 2026-12-25 en https://www.naturalearthdata.com/about/terms-of-use/:
+# «All versions of Natural Earth raster + vector map data found on this website are in the public domain.»
+# `importance` va de 1 a 9 (los mayores); `minzoom.steps` se repite en geo/build_rivers.py, que genera el fichero.
+- id: rios
+  name:
+    es: Ríos
+    en: Rivers
+  description:
+    es: Principales ríos y canales del mundo. Al acercarse aparecen los menores; el grosor indica su importancia en el mapa, no su caudal.
+    en: The world's main rivers and canals. Smaller ones appear as you zoom in; width shows their importance on the map, not their flow.
+  kind: lines
+  data:
+    type: pmtiles
+    sourceLayer: rivers
+  style:
+    color: river
+    size: { property: importance, domain: [1, 9], range: [0.75, 2.5] }
+    minzoom: { property: importance, steps: [[1, 7], [2, 6], [3, 5], [4, 4], [6, 3], [7, 2], [8, 1], [9, 0]] }
+  fields:
+    - property: { es: name_es, en: name_en }
+      label: { es: Nombre, en: Name }
+      format: text
+      title: true
+    - property: importance
+      label: { es: Importancia en el mapa (de 1 a 9), en: Importance on the map (1 to 9) }
+      format: number
+  source:
+    name: Natural Earth, 1:10m Rivers + lake centerlines (v5.1.2)
+    url: https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-rivers-lake-centerlines/
+    accessed: 2026-12-25
+  license:
+    id: PD
+    url: https://www.naturalearthdata.com/about/terms-of-use/
+    attribution: Natural Earth
+    commercial: true
+
+# Literal del Excel, consultado el 2026-12-25: «Copyright © 2024 by United Nations, made available under a Creative Commons
+# license CC BY 3.0 IGO: http://creativecommons.org/licenses/by/3.0/igo/».
+# Van todos los pares, sin umbral. Fuera quedan «Others» y los territorios sin fila en countries.json (sources/undesa.py).
+- id: migrantes-origen
+  name:
+    es: Migrantes por país de origen
+    en: Migrants by country of origin
+  description:
+    es: Personas que en 2024 vivían en un país distinto del de origen, sea cual sea el año en que llegaron. No son llegadas anuales. No incluye a quienes la fuente cuenta sin detallar su origen.
+    en: People living in 2024 in a country other than their country of origin, whatever year they arrived. These are not annual arrivals. Excludes people whose origin the source does not specify.
+  kind: flows
+  year: 2024
+  data:
+    type: flows
+  style:
+    color: migration
+    size: { property: value, range: [1.5, 8] }
+  fields:
+    - property: value
+      label: { es: Personas, en: People }
+      format: number
+  source:
+    module: undesa
+    name: United Nations DESA, Population Division, International Migrant Stock 2024
+    url: https://www.un.org/development/desa/pd/content/international-migrant-stock
+  license:
+    id: CC-BY-3.0-IGO
+    url: https://creativecommons.org/licenses/by/3.0/igo/
+    attribution: "United Nations Department of Economic and Social Affairs, Population Division (2024). International Migrant Stock 2024. CC BY 3.0 IGO"
+    commercial: true
+
+# CC BY 4.0, consultado el 2026-12-24 en https://download.geonames.org/export/dump/readme.txt: «This work is licensed under
+# a Creative Commons Attribution 4.0 License». Atribución, en https://www.geonames.org/export/: «You should give credit to
+# GeoNames when using data or web services with a link or another reference to GeoNames.»
+# El zoom de cada ciudad va en las teselas (geo/build_cities.py), así que aquí no hay `minzoom`.
+- id: ciudades
+  name:
+    es: Ciudades
+    en: Cities
+  description:
+    es: Ciudades de más de 15.000 habitantes y capitales. El tamaño indica la población. Al acercarte aparecen las más pequeñas.
+    en: Cities with more than 15,000 people, plus capitals. Size shows population. Zoom in to see smaller ones.
+  kind: points
+  data:
+    type: pmtiles
+    sourceLayer: cities
+  style:
+    color: city
+    size: { property: population, domain: [15000, 10000000], range: [5, 16] }
+  fields:
+    - property: { es: name_es, en: name_en }
+      label: { es: Ciudad, en: City }
+      format: text
+      title: true
+    - property: population
+      label: { es: Población, en: Population }
+      format: number
+      decimals: 0
+    - property: status
+      label: { es: Categoría, en: Status }
+      format: text
+  source:
+    name: GeoNames, cities15000
+    url: https://www.geonames.org/
+    accessed: 2026-12-25
+  license:
+    id: CC-BY-4.0
+    url: https://creativecommons.org/licenses/by/4.0/
+    attribution: GeoNames (geonames.org), CC BY 4.0
+    commercial: true
+
+# Dominio público, consultado el 2026-12-24 en https://ourairports.com/data/: «All data is released to the Public Domain,
+# and comes with no guarantee of accuracy or fitness for use.» Sobre la cita: «We'd love you to give us credit […] but
+# you're not required to.» `PD` es un id propio, como en `rios`: SPDX no tiene uno.
+- id: aeropuertos
+  name:
+    es: Aeropuertos
+    en: Airports
+  description:
+    es: Aeropuertos con vuelos regulares de pasajeros. De lejos se ven los más grandes; al acercarte aparecen los demás.
+    en: Airports with regular passenger flights. The largest show first; zoom in to see the rest.
+  kind: points
+  data:
+    type: geojson
+  style:
+    color: airport
+    icon: M12 1C13.2 1 14 2.4 14 4.2V9L23 14.6V17.2L14 14.6V19.2L17.2 21.4V23.4L12 22L6.8 23.4V21.4L10 19.2V14.6L1 17.2V14.6L10 9V4.2C10 2.4 10.8 1 12 1Z
+    minzoom: &by_zoom { property: zoom, steps: [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [5, 5], [6, 6], [7, 7]] }
+  fields:
+    - property: name
+      label: { es: Aeropuerto, en: Airport }
+      format: text
+      lang: en
+      title: true
+    - property: iata
+      label: { es: Código IATA, en: IATA code }
+      format: text
+    - property: city
+      label: { es: Municipio, en: Municipality }
+      format: text
+      lang: en
+  source:
+    module: aeropuertos
+    name: OurAirports
+    url: https://ourairports.com/data/
+  license:
+    id: PD
+    url: https://ourairports.com/data/
+    attribution: OurAirports
+    commercial: true
+
+# CC0, consultado el 2026-12-24 en https://www.wikidata.org/wiki/Wikidata:Licensing: «All structured data (i.e. the main,
+# Property, Lexeme, and EntitySchema namespaces) is released into the public domain under Creative Commons Zero».
+# Nada viene de la UNESCO ni se usa su emblema (D19).
+- id: patrimonio
+  name:
+    es: Patrimonio mundial
+    en: World Heritage
+  description:
+    es: Lugares de la Lista del Patrimonio Mundial de la UNESCO, según Wikidata. Un sitio repartido en varios lugares sale una sola vez.
+    en: Places on the UNESCO World Heritage List, according to Wikidata. A site spread over several places appears only once.
+  kind: points
+  data:
+    type: geojson
+  style:
+    color: heritage
+    icon: M12 1.5L22.5 7.5V10H1.5V7.5ZM3.5 11.5H7V18H3.5ZM10.25 11.5H13.75V18H10.25ZM17 11.5H20.5V18H17ZM1.5 19.5H22.5V22.5H1.5Z
+    minzoom: *by_zoom
+  fields:
+    - property: { es: name_es, en: name_en }
+      label: { es: Sitio, en: Site }
+      format: text
+      title: true
+    - property: year
+      label: { es: Inscrito en, en: Inscribed }
+      format: year
+    - property: { es: type_es, en: type_en }
+      label: { es: Tipo, en: Type }
+      format: text
+  source:
+    module: patrimonio
+    name: Wikidata
+    url: https://www.wikidata.org/wiki/Property:P757
+  license:
+    id: CC0-1.0
+    url: https://creativecommons.org/publicdomain/zero/1.0/
+    attribution: Wikidata (CC0 1.0)
+    commercial: true
+
+# Términos de https://volcano.si.edu/gvp_termsofuse.cfm, leídos en copias de archive.org: el sitio rechaza las peticiones automáticas.
+# - Los de D19 (copia del 2026-11-06): la base de datos «falls under (2)», contenido que «was never eligible for copyright
+#   protection», pero «You may not use the Content for commercial purposes».
+# - Los del 2026-12-04 (copia del 2026-12-22): «Except where otherwise indicated, content on the GVP Website is made available
+#   under the Creative Commons Zero (CC0) Public Domain Dedication license terms.» y «Although no attribution or notification is
+#   required under CC0, we request that users support our ongoing work by acknowledging GVP as the content source».
+# `commercial: false` se mantiene por prudencia y, sin confirmar los términos en vivo, el id no es CC0-1.0 sino `GVP-terms`.
+# La versión de la cita no viene en los datos: sale de https://volcano.si.edu/gvp_votw.cfm (copia del 2026-12-23) y se cambia
+# a mano, con su fecha y su DOI, cuando la actualización mensual traiga cambios en esta capa.
+- id: volcanes
+  name:
+    es: Volcanes
+    en: Volcanoes
+  description:
+    es: Volcanes activos en los últimos 12.000 años, aproximadamente. De lejos se ven los de erupción más reciente.
+    en: Volcanoes active in roughly the past 12,000 years. The most recently erupted show first; zoom in to see the rest.
+  kind: points
+  data:
+    type: geojson
+  style:
+    color: volcano
+    icon: M8.5 9H10.3L12 11L13.7 9H15.5L22.5 22H1.5ZM11 1.5H13V7H11ZM6.2 3.2L7.8 2L10 5.6L8.4 6.8ZM17.8 3.2L16.2 2L14 5.6L15.6 6.8Z
+    minzoom: *by_zoom
+  fields:
+    - property: name
+      label: { es: Volcán, en: Volcano }
+      format: text
+      lang: en
+      title: true
+    - property: country
+      label: { es: País, en: Country }
+      format: text
+      lang: en
+    - property: elevation
+      label: { es: Elevación, en: Elevation }
+      format: number
+      decimals: 0
+      unit: { es: m, en: m }
+    - property: last
+      label: { es: Última erupción, en: Last eruption }
+      format: year
+  source:
+    module: volcanes
+    name: Global Volcanism Program, Smithsonian Institution
+    url: https://volcano.si.edu/
+  license:
+    id: GVP-terms
+    url: https://volcano.si.edu/gvp_termsofuse.cfm
+    attribution: "Global Volcanism Program, 2026. [Database] Volcanoes of the World (v. 5.4.1; 15 Nov 2026). Distributed by Smithsonian Institution, compiled by Venzke, E. https://doi.org/10.5479/si.GVP.VOTW5-2026.5.4"
+    commercial: false

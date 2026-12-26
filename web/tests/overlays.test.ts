@@ -3,7 +3,9 @@ import * as maplibregl from 'maplibre-gl'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BUBBLE_DIAMETER, bubbleDiameter, bubbleMax } from '../src/map/bubbles'
 import { shownYear } from '../src/map/choropleth'
-import { attachOverlays, iconMetrics, minzoomFilter, LIVE, overlayLayers, sizeExpression, useOverlayStore, type FeatureLayer } from '../src/map/overlays'
+import type { Flow } from '../src/map/flows'
+import { keepOneCard } from '../src/ui/oneCard'
+import { attachOverlays, iconMetrics, imageStyle, minzoomFilter, LIVE, overlayLayers, sizeExpression, useOverlayStore } from '../src/map/overlays'
 import type { IndicatorMeta, Layer } from '../src/state/data'
 import { useAppStore } from '../src/state/store'
 import { layerColor, mapLayers, themes } from '../src/theme/tokens'
@@ -11,7 +13,7 @@ import { layerColor, mapLayers, themes } from '../src/theme/tokens'
 vi.mock('../src/map/pmtiles', () => ({ preloadPmtiles: (path: string) => `pmtiles://${path}` }))
 
 const layer = (id: string, kind: Layer['kind'], data: Layer['data'], style: Partial<Layer['style']> = {}) =>
-  ({ id, kind, data, style: { color: 'volcano', ...style }, fields: [] }) as unknown as FeatureLayer
+  ({ id, kind, data, style: { color: 'volcano', ...style }, fields: [] }) as unknown as Layer
 
 const size = { property: 'm', domain: [2, 8], range: [6, 40] } as NonNullable<Layer['style']['size']>
 const minzoom = { property: 'pob', steps: [[0, 5], [1000, 3], [5000, 1]] } as NonNullable<Layer['style']['minzoom']>
@@ -24,7 +26,7 @@ const live = layer('vivos', 'points', {
 const icons = layer('iconos', 'points', { type: 'geojson', file: 'layers/iconos.json' }, { icon: 'M2 22L12 2L22 22Z', size })
 const lines = layer('lineas', 'lines', { type: 'pmtiles', file: 'layers/lineas.pmtiles', sourceLayer: 'r' }, { size, minzoom })
 const bubbles = { id: 'pob', layer: 'bubbles', years: [2000, 2002], latestYear: 2002, file: 'indicators/pob.json' } as IndicatorMeta
-const flows = layer('flujos', 'flows', { type: 'flows', file: 'layers/flujos.json' })
+const flows = layer('flujos', 'flows', { type: 'flows', file: 'layers/flujos.json' }, { size: { property: 'value', range: [1.5, 8] } })
 
 describe('estilo de las capas', () => {
   const evaluate = (value: unknown, properties: Record<string, unknown>) => {
@@ -50,7 +52,7 @@ describe('estilo de las capas', () => {
   })
 
   it.each(['dark', 'light'] as const)('da capas válidas con los colores del tema %s y los grandes debajo', (theme) => {
-    const specs = [live, icons, lines, bubbles].flatMap((l) => overlayLayers(l, theme, l.id))
+    const specs = [live, icons, lines, bubbles, flows].flatMap((l) => overlayLayers(l, theme, l.id))
     const style = {
       version: 8,
       sources: {
@@ -58,18 +60,27 @@ describe('estilo de las capas', () => {
         iconos: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
         lineas: { type: 'vector', url: 'pmtiles://x' },
         pob: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        flujos: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
       },
       layers: specs as LayerSpecification[],
     } as StyleSpecification
     expect(validateStyleMin(style)).toEqual([])
-    expect(specs.map((s) => s.type)).toEqual(['circle', 'symbol', 'line', 'line', 'circle'])
-    const [circle, icon, halo, line, bubble] = specs
+    expect(specs.map((s) => s.type)).toEqual(['circle', 'symbol', 'line', 'line', 'circle', 'line', 'line', 'symbol'])
+    const [circle, icon, halo, line, bubble, , , arrow] = specs
     const { bubbleFill, bubbleOpacity, layerHalo } = themes[theme].map
     expect(bubble.paint).toMatchObject({ 'circle-color': bubbleFill, 'circle-opacity': bubbleOpacity, 'circle-stroke-color': layerHalo, 'circle-stroke-width': mapLayers.bubbleStrokeWidth })
     expect(circle.paint).toMatchObject({ 'circle-color': layerColor(theme, 'volcano'), 'circle-stroke-color': themes[theme].map.layerHalo })
     expect(icon.layout).toMatchObject({ 'icon-image': 'iconos', 'icon-pitch-alignment': 'map', 'icon-rotation-alignment': 'map' })
     expect(halo.paint).toMatchObject({ 'line-color': themes[theme].map.layerHalo })
     expect(line).toMatchObject({ 'source-layer': 'r', filter: minzoomFilter(minzoom) })
+    // La flecha dice el sentido y siempre es más ancha que su línea.
+    expect(arrow.layout).toMatchObject({ 'symbol-placement': 'line', 'icon-image': 'flujos' })
+    const { size: drawn } = iconMetrics(imageStyle(flows)!)
+    expect([0, 0.5, 1].map((share) => evaluate(sizeExpression(flows.style.size!), { share }))).toEqual([1.5, 4.75, 8])
+    for (const share of [0, 1]) {
+      const width = evaluate(sizeExpression(flows.style.size!), { share })
+      expect(evaluate((arrow.layout as Record<string, unknown>)['icon-size'], { share }) * drawn).toBeGreaterThan(width + 5)
+    }
     const key = (icon.layout as Record<string, unknown>)['symbol-sort-key']
     expect(evaluate(key, { m: 8 })).toBeLessThan(evaluate(key, { m: 2 }))
   })
@@ -117,7 +128,7 @@ function fakeMap() {
     style: { _loaded: true },
     getCanvas: () => ({ classList: { add: (c: string) => classes.add(c), toggle: (c: string, on: boolean) => (on ? classes.add(c) : classes.delete(c)), remove: (c: string) => classes.delete(c) } }),
     getLayersOrder: () => layers.map((l) => l.id),
-    getLayer: (id: string) => layers.find((l) => l.id === id),
+    getLayer: (id: string) => (id === 'countries-fill' ? { id } : layers.find((l) => l.id === id)),
     addLayer: (l: { id: string; type: string }, before?: string) => {
       if (layers.some((x) => x.id === l.id)) throw new Error(`capa repetida ${l.id}`)
       insert(l, before)
@@ -217,7 +228,7 @@ describe('attachOverlays', () => {
   it('monta cada tipo de datos en orden de activación, bajo las etiquetas, y lo retira todo', async () => {
     const m = fakeMap()
     detach = attachOverlays(m.map, el)
-    for (const id of ['vivos', 'flujos', 'iconos', 'lineas']) store().toggleOverlay(id)
+    for (const id of ['vivos', 'iconos', 'lineas']) store().toggleOverlay(id)
     // Las teselas no esperan a nadie; las descargas llegan al revés.
     expect(m.own()).toEqual(['overlay-lineas-halo', 'overlay-lineas'])
     request('layers/iconos.json').ok()
@@ -557,6 +568,126 @@ describe('attachOverlays', () => {
     store().toggleOverlay('vivos')
     expect(useOverlayStore.getState()).toMatchObject({ hovered: null, selected: null })
     expect(m.classes.size).toBe(0)
+  })
+
+  describe('flujos', () => {
+    const data: Flow[] = [['AAA', 'BBB', 9], ['BBB', 'CCC', 5], ['CCC', 'AAA', 1]]
+    const points = ['AAA', 'BBB', 'CCC'].map((a3, i) => ({ a3, a2: a3.slice(1), point: [i * 10, 0] }))
+    let m: ReturnType<typeof fakeMap>
+    const shown = () => (m.sources.get('overlay-flujos')!.data as GeoJSON.FeatureCollection).features.map((f) => f.properties!.value)
+    const flow = { layer: { id: 'overlay-flujos' }, properties: { value: 9 }, geometry: { type: 'LineString', coordinates: [] } }
+    const land = (id: string) => ({ layer: { id: 'countries-fill' }, id })
+    const click = () => ({ point: { x: 20, y: 10 }, preventDefault: vi.fn() })
+    let n = 0
+
+    beforeEach(async () => {
+      const file = `layers/flujos-${n++}.json`
+      const main = { id: 'vida', layer: 'choropleth', years: [1990, 2010], latestYear: 2010, file: 'x' } as IndicatorMeta
+      m = fakeMap()
+      useAppStore.setState({
+        layers: [{ ...flows, year: 2024, data: { type: 'flows', file } }] as Layer[],
+        catalog: { generated: '', indicators: [main] }, indicatorId: 'vida', year: 2010, selectedCountry: null,
+      })
+      detach = attachOverlays(m.map, el)
+      store().toggleOverlay('flujos')
+      if (pending.some((p) => p.url.endsWith('countries.json'))) request('countries.json').json(points)
+      request(file).json(data)
+      await vi.waitFor(() => expect(m.own()).toEqual(['overlay-flujos-halo', 'overlay-flujos', 'overlay-flujos-arrow']))
+    })
+    afterEach(() => {
+      shownYear.setState({ year: null })
+      useAppStore.setState({ indicatorId: null, year: null, selectedCountry: null })
+    })
+
+    it('siguen al país elegido', () => {
+      expect(shown()).toEqual([9, 5, 1])
+      store().setSelectedCountry('BBB')
+      expect(shown()).toEqual([9, 5])
+      store().setSelectedCountry(null)
+      expect(shown()).toEqual([9, 5, 1])
+    })
+
+    it('se piden al mapa sin simplificar, y la leyenda sabe el mayor; 0 si el país no tiene', () => {
+      expect(m.sources.get('overlay-flujos')).toMatchObject({ tolerance: 0 })
+      const max = () => useOverlayStore.getState().flowMax.flujos
+      expect(max()).toBe(9)
+      store().setSelectedCountry('ZZZ')
+      expect([max(), shown()]).toEqual([0, []])
+      store().toggleOverlay('flujos')
+      expect(max()).toBeUndefined()
+    })
+
+    it('al cambiar de país se limpia el elemento señalado', () => {
+      m.render([flow])
+      m.fire('mousemove', click())
+      expect(useOverlayStore.getState().hovered?.flow).toBe(true)
+      store().setSelectedCountry('BBB')
+      expect([useOverlayStore.getState().hovered, m.classes.size]).toEqual([null, 0])
+    })
+
+    it('sobre un país solo cuenta el acierto directo, con halo y flechas; el margen, en el mar', () => {
+      const query = m.map.queryRenderedFeatures.bind(m.map)
+      // El arco pasa cerca: solo sale al buscar en una caja.
+      vi.spyOn(m.map, 'queryRenderedFeatures').mockImplementation(((at: unknown, options: { layers: string[] }) =>
+        query(at as never, options).filter((f) => f.layer.id === 'countries-fill' || Array.isArray(at))) as never)
+      const hovers = () => {
+        m.fire('mousemove', click())
+        return !!useOverlayStore.getState().hovered
+      }
+      m.render([flow])
+      expect(hovers()).toBe(true)
+      m.render([flow, land('BBB')])
+      expect(hovers()).toBe(false)
+      vi.mocked(m.map.queryRenderedFeatures).mockRestore()
+      m.map.queryRenderedFeatures = query
+      m.render([{ ...flow, layer: { id: 'overlay-flujos-arrow' } }, land('BBB')])
+      expect(hovers()).toBe(true)
+    })
+
+    it('tocar otro país deja que lo cierre la App; el mar o el mismo país cierran la ficha ya', () => {
+      const card = { layer: 'flujos', properties: { value: 9 }, flow: true as const }
+      const after = (features: unknown[]) => {
+        useOverlayStore.setState({ selected: card })
+        m.render(features)
+        m.fire('click', click())
+        return useOverlayStore.getState().selected
+      }
+      store().setSelectedCountry('BBB')
+      expect(after([land('CCC')])).toBe(card)
+      expect(after([land('BBB')])).toBeNull()
+      expect(after([])).toBeNull()
+    })
+
+    it('no cambian con el deslizador ni al reproducir el tiempo', () => {
+      const source = m.sources.get('overlay-flujos')!
+      const before = source.data
+      const redrawn = vi.spyOn(source, 'setData')
+      const touched = (['addLayer', 'removeLayer', 'moveLayer', 'setFeatureState'] as const).map((f) => vi.spyOn(m.map, f))
+      store().setYear(1990)
+      for (const year of [1990, 1990.5, 1991, 2010]) shownYear.setState({ year })
+      expect([redrawn, ...touched].map((f) => f.mock.calls.length)).toEqual([0, 0, 0, 0, 0])
+      expect(source.data).toBe(before)
+    })
+
+    it('elegir uno lo marca como flujo y conserva el país', () => {
+      const stop = keepOneCard()
+      try {
+        store().setSelectedCountry('BBB')
+        m.render([flow])
+        const event = click()
+        m.fire('click', event)
+        expect(event.preventDefault).toHaveBeenCalled()
+        expect(useOverlayStore.getState().selected).toEqual({ layer: 'flujos', properties: { value: 9 }, flow: true })
+        expect(store().selectedCountry).toBe('BBB')
+        // Otro país sí cierra su ficha; y un punto, la del país.
+        store().setSelectedCountry('CCC')
+        expect(useOverlayStore.getState().selected).toBeNull()
+        useOverlayStore.setState({ selected: { layer: 'vivos', properties: {} } })
+        expect(store().selectedCountry).toBeNull()
+      } finally {
+        stop()
+      }
+    })
   })
 
   describe('burbujas', () => {

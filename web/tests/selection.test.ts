@@ -1,16 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import type * as maplibregl from 'maplibre-gl'
 import { attachSelection } from '../src/map/selection'
-import { FILL_LAYER } from '../src/map/choropleth'
 import { useAppStore } from '../src/state/store'
 
-// Mapa mínimo: feature-state con fusión de claves, como MapLibre, y manejadores por evento y capa.
+// Mapa mínimo: feature-state con fusión de claves, como MapLibre, y manejadores por evento.
 function fakeMap() {
   const states = new Map<string, Record<string, unknown>>()
   const handlers: Record<string, ((e?: unknown) => void)[]> = {}
   const canvas = { style: { cursor: '' } }
   const map = {
     style: { _loaded: true },
+    getLayer: () => ({}),
+    // País de cada píxel según su `y`; el 0 es mar.
+    queryRenderedFeatures: ({ y }: { y: number }) => (y ? [{ id: ['JPN', 'IDN'][y - 1] }] : []),
     getSource: () => ({}),
     getCanvas: () => canvas,
     // El fake trata x < 0 como fuera del disco del globo.
@@ -19,7 +21,7 @@ function fakeMap() {
     getFeatureState: ({ id }: { id: string }) => states.get(id) ?? {},
     setFeatureState: ({ id }: { id: string }, s: Record<string, unknown>) => states.set(id, { ...states.get(id), ...s }),
     removeFeatureState: ({ id }: { id: string }, key: string) => delete states.get(id)?.[key],
-    on: (ev: string, ...rest: unknown[]) => (handlers[rest.length > 1 ? `${ev}:${rest[0]}` : ev] ??= []).push(rest.at(-1) as () => void),
+    on: (ev: string, fn: () => void) => (handlers[ev] ??= []).push(fn),
     off: vi.fn(),
   }
   const fire = (ev: string, arg?: unknown) => handlers[ev]?.forEach((fn) => fn(arg))
@@ -33,16 +35,18 @@ describe('attachSelection', () => {
     const el = { dataset: {} } as HTMLElement
     const detach = attachSelection(map, el)
 
-    fire(`click:${FILL_LAYER}`, { features: [{ id: 'JPN' }], point: { x: 1, y: 0 } })
+    fire('click', { point: { x: 1, y: 1 } })
     expect(useAppStore.getState().selectedCountry).toBe('JPN')
     expect(el.dataset.selected).toBe('JPN')
     expect(states.get('JPN')).toEqual({ selected: true })
 
-    // MapLibre no emite el clic de capa en el océano; aun así, sin país no se toca la selección.
-    fire(`click:${FILL_LAYER}`, { features: [], point: { x: 1, y: 0 } })
+    // El océano no toca la selección, ni un clic que ya se ha quedado un elemento de otra capa.
+    fire('click', { point: { x: 1, y: 0 } })
+    fire('click', { point: { x: 1, y: 2 }, defaultPrevented: true })
+    expect(useAppStore.getState().selectedCountry).toBe('JPN')
 
     // Fuera del disco, el país del horizonte que devuelve MapLibre no se selecciona.
-    fire(`click:${FILL_LAYER}`, { features: [{ id: 'IDN' }], point: { x: -1, y: 0 } })
+    fire('click', { point: { x: -1, y: 2 } })
     expect(useAppStore.getState().selectedCountry).toBe('JPN')
 
     useAppStore.getState().setSelectedCountry('FRA')
@@ -58,12 +62,12 @@ describe('attachSelection', () => {
     expect(el.dataset.selected).toBeUndefined()
     expect(states.get('FRA')).toEqual({})
 
-    fire(`mousemove:${FILL_LAYER}`, { point: { x: 1, y: 0 } })
+    // El país señalado lo publica la coropleta.
+    useAppStore.getState().setHoveredCountry('JPN')
+    fire('mousemove')
     expect(canvas.style.cursor).toBe('pointer')
-    fire(`mousemove:${FILL_LAYER}`, { point: { x: -1, y: 0 } })
-    expect(canvas.style.cursor).toBe('')
-    fire(`mousemove:${FILL_LAYER}`, { point: { x: 1, y: 0 } })
-    fire(`mouseleave:${FILL_LAYER}`)
+    useAppStore.getState().setHoveredCountry(null)
+    fire('mouseout')
     expect(canvas.style.cursor).toBe('')
     detach()
   })

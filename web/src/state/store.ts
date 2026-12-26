@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { ThemeName } from '../theme/tokens'
-import { loadCatalog, loadLayers, type Catalog, type Layer } from './data'
+import { loadCatalog, loadLayers, type Catalog, type IndicatorMeta, type Layer } from './data'
 import { parseUrl, type Camera, type Language, type Mode, type Projection, type UrlState } from './url'
 
 export type { Camera, Language, Mode, Projection }
@@ -35,6 +35,7 @@ export interface AppState {
   overlays: string[]
   /** Variante elegida de las capas `live` activas, por id; si falta, su `defaultVariant`. */
   overlayVariants: Record<string, string>
+  /** Preferencia de ver los países en 3D; si se ven así lo dice `isExtruded`. */
   extrusion: boolean
   setTheme: (theme: ThemeName) => void
   setLanguage: (language: Language) => void
@@ -58,7 +59,7 @@ export interface AppState {
   setExtrusion: (extrusion: boolean) => void
   /**
    * Descargas que han fallado (`indicator` del Dock, `values` de tooltip y clasificación, que incluye
-   * `countries.json`, `facts` y `sheetIndicators` de la ficha, `layers` de `layers.json`,
+   * `countries.json`, `facts`, `sheetIndicators` y `countryMap` de la ficha, `layers` de `layers.json`,
    * `overlay:<id>` de unas burbujas o una capa `geojson` del mapa o `chunk`, un módulo de `lazy()`): si hay alguna, el aviso global
    * (LoadError) ofrece reintentar. Cada una se quita cuando su descarga vuelve a ir bien.
    */
@@ -70,7 +71,7 @@ export interface AppState {
   retryLoad: () => void
 }
 
-export type LoadErrorKind = 'indicator' | 'values' | 'facts' | 'sheetIndicators' | 'layers' | 'chunk' | `overlay:${string}`
+export type LoadErrorKind = 'indicator' | 'values' | 'facts' | 'sheetIndicators' | 'countryMap' | 'layers' | 'chunk' | `overlay:${string}`
 
 export const THEME_KEY = 'orbe.theme'
 export const LANGUAGE_KEY = 'orbe.language'
@@ -112,6 +113,13 @@ function initialLanguage(): Language {
   }
   return 'es'
 }
+
+/** Si un indicador puede verse en 3D: la altura parte de cero, y una escala divergente mide a los dos lados de un centro (D84). */
+export const canExtrude = (meta: Pick<IndicatorMeta, 'scale'> | undefined): boolean => !!meta && meta.scale.kind !== 'diverging'
+
+/** Si los países se ven en 3D: está elegido y el indicador activo lo admite. Entonces no se ve nada superpuesto. */
+export const isExtruded = ({ extrusion, catalog, indicatorId }: Pick<AppState, 'extrusion' | 'catalog' | 'indicatorId'>): boolean =>
+  extrusion && canExtrude(catalog?.indicators.find((i) => i.id === indicatorId))
 
 type Known = Pick<AppState, 'catalog' | 'layers' | 'indicatorId'>
 

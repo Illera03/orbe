@@ -298,6 +298,31 @@ describe('capas y extrusión', () => {
     expect(selected()).toBeNull()
   })
 
+  it('la ficha de un flujo convive con el país elegido; elegir otro la cierra, en una sola entrada', async () => {
+    const { b, get, initLayers } = await start('/orbe/?capas=terremotos&pais=ESP')
+    await initLayers()
+    const { useOverlayStore } = await import('../src/map/overlays')
+    const flow = { layer: 'terremotos', properties: { value: 1 }, flow: true as const }
+    const state = () => [useOverlayStore.getState().selected, get().selectedCountry]
+    const n = b.entries.length
+    useOverlayStore.setState({ selected: flow })
+    expect(b.entries).toHaveLength(n + 1)
+    expect(b.current()).toContain('pais=ESP')
+    b.back()
+    expect(state()).toEqual([null, 'ESP'])
+    b.forward()
+    expect(state()).toEqual([flow, 'ESP'])
+
+    // Desde el buscador: primero cambia el país y después App cierra la ficha.
+    get().setSelectedCountry('FRA')
+    useOverlayStore.setState({ selected: null })
+    expect(b.entries).toHaveLength(n + 2)
+    b.back()
+    expect(state()).toEqual([flow, 'ESP'])
+    b.forward()
+    expect(state()).toEqual([null, 'FRA'])
+  })
+
   it('volver a la variante por defecto o quitar la capa limpia la URL', async () => {
     const { b, get, initLayers } = await start('/orbe/?capas=terremotos:semana,rios')
     await initLayers()

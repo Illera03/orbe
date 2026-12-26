@@ -67,6 +67,14 @@
       "mercator": "Ver en plano"
     }
   },
+  "extrusion": {
+    "label": "Países en 3D",
+    "noIndicator": "Elige un indicador para ver los países en 3D.",
+    "diverging": "Este indicador no se puede ver en 3D: su escala mide a los dos lados de un centro y la altura parte de cero.",
+    "off": "Sin 3D: mide a los dos lados de un centro.",
+    "hidden": "Ocultas en 3D: {{names}}",
+    "layerHidden": "Oculta mientras los países estén en 3D."
+  },
   "map": {
     "noWebgl": "Tu navegador no puede mostrar el mapa porque no tiene WebGL2. Prueba con la última versión de Chrome, Firefox, Safari o Edge, o activa la aceleración por hardware.",
     "title": "Mapa del mundo",
@@ -106,6 +114,8 @@
     "title": "Capas",
     "active_one": "{{count}} activa",
     "active_other": "{{count}} activas",
+    "hidden_one": "{{count}} oculta",
+    "hidden_other": "{{count}} ocultas",
     "isMain": "Ya es el indicador principal.",
     "variant": "Datos de {{name}}",
     "dataFrom": "datos de {{year}}",
@@ -114,7 +124,14 @@
     "updated": "actualizado: {{time}}",
     "unavailable": "La fuente no responde. La capa volverá sola.",
     "nameOff": "{{name}} (no disponible)",
-    "announce": "Capas ocultas porque su fuente no responde: {{names}}. Volverán solas."
+    "announce": "Capas ocultas porque su fuente no responde: {{names}}. Volverán solas.",
+    "flow": "{{origin}} → {{destination}}",
+    "flowsWorld": "Los {{max}} mayores del mundo",
+    "flowsCountry": "Hasta {{max}} con destino en el país elegido y {{max}} con origen en él",
+    "flowsNone": "No hay datos del país elegido",
+    "flowsArrow": "La flecha apunta al destino.",
+    "origin": "Origen",
+    "destination": "Destino"
   },
   "source": {
     "source": "Fuente",
@@ -125,7 +142,9 @@
     "clear": "Quitar indicador",
     "newTab": "(se abre en una pestaña nueva)",
     "layers": "Fuentes de las capas",
-    "usPublicDomain": "Dominio público (EE. UU.)"
+    "publicDomain": "Dominio público",
+    "usPublicDomain": "Dominio público (EE. UU.)",
+    "gvpTerms": "Términos del GVP"
   },
   "values": {
     "noData": "Sin dato",
@@ -204,6 +223,19 @@
       "countryOnly": "solo el país",
       "alt": "{{name}}: {{first}} en {{firstYear}} y {{last}} en {{lastYear}}.",
       "altSingle": "{{name}}: {{first}} en {{firstYear}}, único año con dato."
+    },
+    "map": {
+      "title": "Mapa del país",
+      "hint": "Toca o señala una zona para ver su nombre.",
+      "alt": "{{name}}: mapa con {{parts}}.",
+      "outline": "su contorno",
+      "divisions": "sus provincias, estados o regiones",
+      "mainCities": "sus ciudades principales",
+      "cities": "Ciudades principales ({{total}})",
+      "capital": "capital",
+      "population": "población: {{value}}",
+      "provinces": "Provincias, estados o regiones ({{total}})",
+      "omitted": "No se dibujan por su lejanía: {{names}}."
     },
     "sources": "Fuentes y licencias"
   },

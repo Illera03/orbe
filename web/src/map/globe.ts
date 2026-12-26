@@ -1,18 +1,19 @@
 // Globo de la app: estilo base con tema, capa de países de data/geo y cámara para el buscador.
 import type * as maplibregl from 'maplibre-gl'
 import type {
+  ExpressionSpecification,
   LayerSpecification,
   LngLatBoundsLike,
   ProjectionSpecification,
   StyleSpecification,
 } from 'maplibre-gl'
 // Sin pasar por theme/index, que inyecta CSS y fuentes: así se puede probar sin DOM.
-import { reducedMotion, shared, type ThemeName } from '../theme/tokens'
-import { GLOBENESS_STATE as MORPH_STATE, countryLineWidth, countrySelectedHaloLineWidth, countrySelectedLineWidth, mapColors, themeMapStyle } from '../theme/map'
+import { mapLayers, reducedMotion, shared, type ThemeName } from '../theme/tokens'
+import { GLOBENESS_STATE as MORPH_STATE, countryLineWidth, countrySelectedHaloLineWidth, countrySelectedLineWidth, mapColors, provinceLineWidth, themeMapStyle } from '../theme/map'
 import { prefersReducedMotion, type ProjectionType } from './createMap'
 import type { Language } from '../state/store'
 import { MOBILE } from '../ui/catalog'
-import { choroplethLayers, COUNTRY_ID_PROPERTY, SELECTED_STATE } from './choropleth'
+import { choroplethLayers, COUNTRY_ID_PROPERTY, EXTRUDED_STATE, extrusionLayer, IS_EXTRUDED, SELECTED_STATE } from './choropleth'
 
 /** Encuadre [oeste, sur, este, norte] de `data/geo/countries.json`. */
 export type Bbox = [number, number, number, number]
@@ -61,6 +62,18 @@ const BASE_ATTRIBUTION =
   '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>'
 
 /**
+ * Quién dibuja los límites según el zoom, cada relevo con un fundido de un nivel para que no se vean dobles: de lejos,
+ * `countries-line` (1:50m, también la costa); desde `near`, las provincias y fronteras 1:10m; desde `base`, los del
+ * mapa base (OpenStreetMap), porque los 1:10m ya se separan de ríos y calles.
+ */
+const LIMITS = { near: 4, base: 8 } as const
+const fade = (...stops: number[]): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], ...stops]
+const PROVINCES = { type: 'line', source: 'provinces', minzoom: LIMITS.near, maxzoom: LIMITS.base + 1, layout: { 'line-join': 'round' } } as const
+const PROVINCES_OPACITY = fade(LIMITS.near, 0, LIMITS.near + 1, 1, LIMITS.base, 1, LIMITS.base + 1, 0)
+
+const isBoundary = (l: LayerSpecification) => l.type === 'line' && l['source-layer'] === 'boundary'
+
+/**
  * Estilo final del globo: tema de `theme/`, la proyección elegida, atribución completa de OSM y las capas propias.
  * Se usa como `transformStyle`, así que en cada `setStyle` (cambio de tema) las capas propias viajan con el estilo
  * y el diff no las borra. Sin centro ni zoom: el cambio de tema no mueve la cámara.
@@ -69,33 +82,54 @@ export function globeStyle(
   base: StyleSpecification,
   theme: ThemeName,
   countriesUrl: string,
+  provincesTiles: string,
   projection: ProjectionType,
   language: Language,
+  extruded = false,
 ): StyleSpecification {
   const style = themeMapStyle(base, theme)
   delete style.center
   delete style.zoom
   delete style.bearing
   delete style.pitch
-  const layers = localizeLabels(style.layers)
+  const layers = localizeLabels(style.layers).map((l) =>
+    isBoundary(l)
+      ? ({ ...l, minzoom: LIMITS.base, paint: { ...l.paint, 'line-opacity': fade(LIMITS.base, 0, LIMITS.base + 1, 1) } } as LayerSpecification)
+      : l,
+  )
   // Sobre carreteras y vías (la coropleta las tapa) y bajo los límites y etiquetas del mapa base, que siguen legibles.
   // En dark hay símbolos (nombres de agua) antes que las carreteras: por eso manda la primera capa de límites.
-  const boundary = layers.findIndex((l) => 'source-layer' in l && l['source-layer'] === 'boundary')
+  const boundary = layers.findIndex(isBoundary)
   const firstSymbol = layers.findIndex((l) => l.type === 'symbol')
   const at = boundary >= 0 ? boundary : firstSymbol >= 0 ? firstSymbol : layers.length
   layers.splice(at, 0, ...choroplethLayers(theme), {
+    ...PROVINCES,
+    id: 'provinces-line',
+    'source-layer': 'provinces',
+    paint: { 'line-color': mapColors(theme).provinceBorder, 'line-width': provinceLineWidth, 'line-opacity': PROVINCES_OPACITY },
+  }, {
     id: 'countries-line',
     type: 'line',
     source: 'countries',
     'source-layer': 'countries',
-    // De cerca manda el mapa base: esta línea es de 1:50m, solo tiene detalle hasta z6 y cruzaría el mar en recto.
-    maxzoom: 7,
+    maxzoom: LIMITS.near + 1,
     paint: {
       'line-color': mapColors(theme).countryBorder,
       'line-width': countryLineWidth,
-      'line-opacity': ['interpolate', ['linear'], ['zoom'], 6, 1, 7, 0],
+      'line-opacity': fade(LIMITS.near, 1, LIMITS.near + 1, 0),
     },
-  }, {
+  }, ...[false, true].map((disputed): LayerSpecification => ({
+    ...PROVINCES,
+    id: disputed ? 'borders-disputed' : 'borders-line',
+    'source-layer': 'borders',
+    filter: disputed ? ['has', 'disputed'] : ['!', ['has', 'disputed']],
+    paint: {
+      'line-color': mapColors(theme).countryBorder,
+      'line-width': countryLineWidth,
+      'line-opacity': PROVINCES_OPACITY,
+      ...(disputed && { 'line-dasharray': [...mapLayers.disputedDash] }),
+    },
+  })), {
     // Halo oscuro bajo el contorno: con él la línea da ≥ 3:1 sobre cualquier color de la coropleta (#128).
     id: 'countries-selected-halo',
     type: 'line',
@@ -119,20 +153,41 @@ export function globeStyle(
       'line-width': countrySelectedLineWidth,
       'line-opacity': ['case', ['boolean', ['feature-state', SELECTED_STATE], false], 1, 0],
     },
-  })
+  }, extrusionLayer(theme))
   const baseSource = style.sources[BASE_SOURCE]
+  // El halo se pinta sobre todo lo demás y velaría los países altos: en 3D se apaga.
+  const [interpolate, curve, zoom, z0, halo, ...rest] = style.sky!['atmosphere-blend'] as unknown[]
+  const sky = {
+    ...style.sky,
+    'atmosphere-blend': [interpolate, curve, zoom, z0, ['case', IS_EXTRUDED, 0, halo], ...rest],
+  } as StyleSpecification['sky']
   return {
     ...style,
+    sky,
     projection: projectionSpec(projection),
-    state: { ...style.state, [LANGUAGE_STATE]: { default: language }, [PROJECTION_STATE]: { default: projection } },
+    state: { ...style.state, [LANGUAGE_STATE]: { default: language }, [PROJECTION_STATE]: { default: projection }, [EXTRUDED_STATE]: { default: extruded } },
+    light: { intensity: mapLayers.extrusionLight },
     sources: {
       ...style.sources,
       ...(baseSource?.type === 'vector' && { [BASE_SOURCE]: { ...baseSource, attribution: BASE_ATTRIBUTION } }),
       countries: { type: 'vector', url: countriesUrl, attribution: 'Natural Earth', promoteId: COUNTRY_ID_PROPERTY },
+      // Con `tiles` y no `url`, no se pide ni la cabecera hasta llegar a `minzoom`.
+      provinces: { type: 'vector', tiles: [provincesTiles], minzoom: LIMITS.near, maxzoom: 7, attribution: 'Natural Earth' },
     },
-    layers,
+    layers: layers.map((l) => (l.type === 'symbol' || FLAT_ONLY.includes(l.id) || isBoundary(l) ? flatOnly(l) : l)),
   }
 }
+
+/**
+ * Oculta la capa con los países en 3D. Etiquetas y límites se quedan en el suelo: las etiquetas caerían sobre la tapa de
+ * otro país, y los límites asomarían a trozos entre los más bajos.
+ */
+const flatOnly = (l: LayerSpecification): LayerSpecification =>
+  l.layout?.visibility === 'none'
+    ? l
+    : ({ ...l, layout: { ...l.layout, visibility: ['case', IS_EXTRUDED, 'none', 'visible'] } } as LayerSpecification)
+// El contorno del elegido lo sustituye su tinte, y sin él cada tanda de feature-state cuesta un tercio menos.
+const FLAT_ONLY = ['provinces-line', 'countries-line', 'borders-line', 'borders-disputed', 'countries-selected-halo', 'countries-selected']
 
 /** Límites para `fitBounds`: si oeste > este, el encuadre cruza el antimeridiano y el este pasa a este + 360. */
 export function boundsFor([w, s, e, n]: Bbox): LngLatBoundsLike {
@@ -181,6 +236,13 @@ export function countryPadding(width: number, height: number, mobile: boolean): 
 }
 
 let flying = ''
+let flightPitch: number | null = null
+
+/** Inclinación a la que va la cámara (`attachTilt`); los vuelos la llevan consigo, porque cortan la animación que la ponía. */
+export const getFlightPitch = () => flightPitch
+export function setFlightPitch(pitch: number | null): void {
+  flightPitch = pitch
+}
 
 /**
  * Lleva la cámara al encuadre de un país (buscador, clasificación, selección en el mapa). Con
@@ -197,8 +259,9 @@ export function flyToBounds(bbox: Bbox): void {
   const duration = prefersReducedMotion() ? 0 : cameraMs()
   const globe = active.getProjection()?.type !== 'mercator' && globeFit(bbox, w, h, padding, active.getVerticalFieldOfView())
   // En plano, y en un globo ya casi plano por zoom, el encuadre de MapLibre (Mercator) es el bueno.
-  if (globe && globe.zoom < FLATTEN_ZOOM[0]) active.flyTo({ ...globe, duration })
-  else active.fitBounds(boundsFor(bbox), { padding, maxZoom: MAX_FIT_ZOOM, duration })
+  const pitch = flightPitch !== null && { pitch: flightPitch }
+  if (globe && globe.zoom < FLATTEN_ZOOM[0]) active.flyTo({ ...globe, ...pitch, duration })
+  else active.fitBounds(boundsFor(bbox), { padding, maxZoom: MAX_FIT_ZOOM, ...pitch, duration })
 }
 
 /** Margen sobre el horizonte: fracción del radio angular de la parte visible del globo que se deja libre. */
@@ -475,4 +538,14 @@ export function fitGlobeZoom(width: number, height: number, lat: number, fovDeg:
   const d = height / 2 / Math.tan((fovDeg * Math.PI) / 360)
   const radius = (r * r + r * Math.sqrt(r * r + d * d)) / d
   return Math.log2((radius * 2 * Math.PI * Math.cos((lat * Math.PI) / 180)) / 512)
+}
+
+/**
+ * Por cuánto se multiplican las alturas del 3D, igual para todos los países: 1 hasta el zoom de la vista inicial en ese
+ * lienzo y, más cerca, lo justo para que sigan midiendo en pantalla lo mismo que en ella. Cuenta la latitud, que también
+ * cambia los píxeles por metro, en globo y en plano.
+ */
+export function heightFactor(zoom: number, lat: number, width: number, height: number, fovDeg: number): number {
+  const closer = zoom - Math.log2(Math.cos((lat * Math.PI) / 180)) - fitGlobeZoom(width, height, 0, fovDeg)
+  return Math.min(1, 2 ** -closer)
 }

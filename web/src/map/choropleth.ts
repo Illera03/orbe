@@ -1,16 +1,23 @@
 // Coropleta nativa de MapLibre: color por país con feature-state sobre la fuente `countries`, sin deck.gl.
 import type * as maplibregl from 'maplibre-gl'
-import type { LayerSpecification } from 'maplibre-gl'
+import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl'
 import { createStore } from 'zustand'
 import { mapColors } from '../theme/map'
 import type { ThemeName } from '../theme/tokens'
 import { loadIndicator, type IndicatorData, type IndicatorMeta } from '../state/data'
-import { useAppStore } from '../state/store'
+import { isExtruded, useAppStore } from '../state/store'
+import { bubbleMax } from './bubbles'
 import type { ColorScale } from './colorScale'
 import { countFeatureStateUpdate } from './fps'
+import { heightFactor } from './globe'
+import { raisedAt } from './pick'
 
 export const FILL_LAYER = 'countries-fill'
 export const NODATA_LAYER = 'countries-nodata'
+export const EXTRUSION_LAYER = 'countries-extrusion'
+/** Estado global de MapLibre: si los países se ven en 3D (`isExtruded`). */
+export const EXTRUDED_STATE = 'orbe-extruded'
+export const IS_EXTRUDED: ExpressionSpecification = ['==', ['global-state', EXTRUDED_STATE], true]
 export const SOURCE = { source: 'countries', sourceLayer: 'countries' }
 const NODATA_IMAGE = 'orbe-nodata-'
 /** Propiedad de las teselas de `countries.pmtiles` con el ISO alfa-3; la fuente la promueve a id. */
@@ -22,6 +29,19 @@ export const SELECTED_STATE = 'selected'
 export const shownYear = createStore<{ year: number | null }>()(() => ({ year: null }))
 /** Color de feature-state de un país con dato cuando el indicador va en burbujas: el de la tierra del tema. */
 const LAND = 'land'
+/** Altura, en metros, del mayor valor de todos los años: así es comparable entre ellos. Las demás, en proporción desde cero (D84). De cerca, por `heightFactor`. */
+export const MAX_HEIGHT = 1_500_000
+// Quien no se eleva se manda más allá de lo que alcanza la cámara: a altura cero taparía su rayado, y quitarlo con un
+// filtro recargaría las teselas cada vez que cambia quién tiene dato.
+const OUT_OF_SIGHT = 1e10
+/** Cuánto del color de selección lleva el país elegido en 3D. */
+const SELECTED_TINT = 0.6
+const IS_SELECTED: ExpressionSpecification = ['boolean', ['feature-state', SELECTED_STATE], false]
+const tinted = (color: ExpressionSpecification, theme: ThemeName): ExpressionSpecification =>
+  ['interpolate', ['linear'], SELECTED_TINT, 0, color, 1, mapColors(theme).countrySelected]
+
+/** Feature-state de un país con dato; sin `height` se queda plano. */
+type CountryState = { color: string; height?: number }
 
 let yearTransitionMs = 500
 /** Duración del paso de un año al siguiente; la línea temporal (INT-14) puede igualarla al ritmo de reproducción. */
@@ -38,6 +58,8 @@ const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: re
  * encima, transparente donde no hay color. El relleno existe siempre para que el puntero publique el país.
  */
 export function choroplethLayers(theme: ThemeName): LayerSpecification[] {
+  // `LAND` no es un color CSS: toma el de reserva, que cambia con el tema.
+  const color: ExpressionSpecification = ['to-color', ['feature-state', 'color'], mapColors(theme).land]
   return [
     {
       id: NODATA_LAYER,
@@ -53,12 +75,40 @@ export function choroplethLayers(theme: ThemeName): LayerSpecification[] {
       source: 'countries',
       'source-layer': 'countries',
       paint: {
-        // `LAND` no es un color CSS: toma el de reserva, que cambia con el tema.
-        'fill-color': ['to-color', ['feature-state', 'color'], mapColors(theme).land],
-        'fill-opacity': ['case', ['!=', ['feature-state', 'color'], null], 1, 0],
+        // En 3D el elegido va teñido, también si se queda plano; sin dato, deja ver el rayado.
+        'fill-color': ['case', ['all', IS_EXTRUDED, IS_SELECTED], tinted(color, theme), color],
+        'fill-opacity': ['case', ['!=', ['feature-state', 'color'], null], 1, ['all', IS_EXTRUDED, IS_SELECTED], SELECTED_TINT, 0],
       },
     },
   ]
+}
+
+/**
+ * Países en 3D, sobre la coropleta plana y sus líneas y bajo las etiquetas. La Antártida no se eleva: cierra en el polo
+ * y se le abre una ranura (D84). El elegido va teñido: su contorno se queda en el suelo, tapado.
+ */
+export function extrusionLayer(theme: ThemeName): LayerSpecification {
+  const color: ExpressionSpecification = ['to-color', ['feature-state', 'color'], mapColors(theme).land]
+  const height = (missing: number, value: ExpressionSpecification | number): ExpressionSpecification =>
+    ['case', ['==', ['feature-state', 'height'], null], missing, value]
+  return {
+    id: EXTRUSION_LAYER,
+    type: 'fill-extrusion',
+    source: 'countries',
+    'source-layer': 'countries',
+    filter: ['!=', ['get', COUNTRY_ID_PROPERTY], 'ATA'],
+    layout: { visibility: ['case', IS_EXTRUDED, 'visible', 'none'] },
+    paint: {
+      'fill-extrusion-color': [
+        'case',
+        IS_SELECTED,
+        tinted(color, theme),
+        color,
+      ],
+      'fill-extrusion-height': height(OUT_OF_SIGHT, ['number', ['feature-state', 'height'], 0]),
+      'fill-extrusion-base': height(OUT_OF_SIGHT, 0),
+    },
+  }
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
@@ -87,9 +137,11 @@ export function onMapSurface(map: maplibregl.Map, point: { x: number; y: number 
   return Math.hypot(back.x - point.x, back.y - point.y) < 1
 }
 
-/** País bajo un punto de pantalla. Fuera del disco del globo no hay, aunque MapLibre devuelva el del horizonte. */
+/** País bajo un punto de pantalla, elevado o plano. Fuera del disco del globo solo hay lo que asoma en 3D, aunque MapLibre devuelva el del horizonte. */
 export function countryAt(map: maplibregl.Map, point: maplibregl.Point): string | null {
-  if (!map.style?._loaded || !map.getLayer(FILL_LAYER) || !onMapSurface(map, point)) return null
+  if (!map.style?._loaded || !map.getLayer(FILL_LAYER)) return null
+  if (isExtruded(useAppStore.getState())) return raisedAt(map, point)
+  if (!onMapSurface(map, point)) return null
   return (map.queryRenderedFeatures(point, { layers: [FILL_LAYER] })[0]?.id as string | undefined) ?? null
 }
 
@@ -103,7 +155,7 @@ export function hoverCountry(a3: string | null): void {
  * Conecta la coropleta al store: pinta `indicatorId`/`year` sin recargar el estilo; al cambiar solo el año interpola
  * desde el año pintado hasta el nuevo en `yearTransitionMs` (salto directo con `prefers-reduced-motion`), lo vuelve a pintar si un cambio
  * de tema lo borra (D32) y publica en `hoveredCountry` el país bajo el puntero. Marca `data-choropleth="<id>:<año>"`
- * en `el` cuando el mapa ya lo ha dibujado (e2e). Un indicador en burbujas (`overlays.ts`) solo deja aquí la tierra lisa y el
+ * en `el` cuando el mapa ya lo ha dibujado, y cuántos países se elevan en `data-extruded` (e2e). Un indicador en burbujas (`overlays.ts`) solo deja aquí la tierra lisa y el
  * rayado donde falta el dato. Devuelve la función que lo desconecta.
  */
 export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => void {
@@ -111,8 +163,10 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   let scale: ColorScale | null = null
   let lib: typeof import('./colorScale') | null = null
   let meta: IndicatorMeta | null = null
-  // Colores pintados ahora; `null` sin indicador.
-  let colors: Map<string, string> | null = null
+  // Mayor valor de todos los años.
+  let max = 0
+  // Lo pintado ahora; `null` sin indicador.
+  let painted: Map<string, CountryState> | null = null
   let key = ''
   let frame = 0
 
@@ -122,21 +176,37 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     if (id.startsWith(NODATA_IMAGE) && !map.hasImage(id)) map.addImage(id, stripes(id.slice(NODATA_IMAGE.length) as ThemeName), { pixelRatio: 2 })
   }
 
-  const colorsAt = (year: number) => {
-    const out = new Map<string, string>()
+  const currentFactor = () => {
+    const { clientWidth, clientHeight } = map.getContainer()
+    return heightFactor(map.getZoom(), map.getCenter().lat, clientWidth, clientHeight, map.getVerticalFieldOfView())
+  }
+  // El de las alturas pintadas.
+  let factor = 1
+
+  const statesAt = (year: number) => {
+    const extruded = isExtruded(useAppStore.getState())
+    if (extruded) factor = currentFactor()
+    const out = new Map<string, CountryState>()
     for (const [a3, v] of lib!.valuesAt(data!, year, scale!.transform === 'log')) {
-      const c = meta!.layer === 'bubbles' ? LAND : scale!.color(v)
-      if (c) out.set(a3, c)
+      const color = meta!.layer === 'bubbles' && !extruded ? LAND : scale!.color(v)
+      // Cero y los negativos se quedan planos, con su color.
+      if (color) out.set(a3, extruded && v > 0 ? { color, height: (v / max) * MAX_HEIGHT * factor } : { color })
     }
     return out
   }
 
   // setFeatureState no lanza `dataloading`: se espera al siguiente idle para saber que ya se ve.
   const settle = () => {
-    const painted = key
+    const settled = key
     map.once('idle', () => {
-      if (key === painted && painted) el.dataset.choropleth = painted
+      if (key !== settled || !settled) return
+      const raised = [...painted!.values()].filter((s) => s.height !== undefined).length
+      if (raised) el.dataset.extruded = String(raised)
+      else delete el.dataset.extruded
+      el.dataset.choropleth = settled
     })
+    // Si la última tanda no cambia ningún color no hay nada que pintar, y sin fotograma no llegaría otro `idle`.
+    map.triggerRepaint()
   }
 
   const paint = () => {
@@ -146,20 +216,27 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     // Borrar todo el feature-state también quita la selección: se repone.
     const selected = useAppStore.getState().selectedCountry
     if (selected) map.setFeatureState({ ...SOURCE, id: selected }, { [SELECTED_STATE]: true })
-    for (const [id, color] of colors ?? []) map.setFeatureState({ ...SOURCE, id }, { color })
-    if (colors) addPattern(map.getPaintProperty(NODATA_LAYER, 'fill-pattern') as string)
-    map.setLayoutProperty(NODATA_LAYER, 'visibility', colors ? 'visible' : 'none')
+    for (const [id, state] of painted ?? []) map.setFeatureState({ ...SOURCE, id }, state)
+    if (painted) addPattern(map.getPaintProperty(NODATA_LAYER, 'fill-pattern') as string)
+    map.setLayoutProperty(NODATA_LAYER, 'visibility', painted ? 'visible' : 'none')
     settle()
   }
 
-  // Fotograma de la transición: solo escribe los países cuyo color cambia.
-  const step = (next: Map<string, string>) => {
+  // Fotograma de la transición: solo escribe los países que cambian.
+  const step = (next: Map<string, CountryState>) => {
     if (map.style?._loaded && map.getLayer(FILL_LAYER)) {
       countFeatureStateUpdate()
-      for (const id of colors!.keys()) if (!next.has(id)) map.removeFeatureState({ ...SOURCE, id }, 'color')
-      for (const [id, color] of next) if (colors!.get(id) !== color) map.setFeatureState({ ...SOURCE, id }, { color })
+      for (const [id, old] of painted!) {
+        const state = next.get(id)
+        if (!state) map.removeFeatureState({ ...SOURCE, id }, 'color')
+        if (old.height !== undefined && state?.height === undefined) map.removeFeatureState({ ...SOURCE, id }, 'height')
+      }
+      for (const [id, state] of next) {
+        const old = painted!.get(id)
+        if (old?.color !== state.color || old.height !== state.height) map.setFeatureState({ ...SOURCE, id }, state)
+      }
     }
-    colors = next
+    painted = next
   }
 
   // Última tanda, compartida entre transiciones: el límite vale aunque el año cambie más rápido que las tandas.
@@ -175,10 +252,13 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
       }
       last = now
       const year = from + (to - from) * t
-      step(colorsAt(year))
+      step(statesAt(year))
       shownYear.setState({ year })
       if (t < 1) frame = requestAnimationFrame(tick)
-      else settle()
+      else {
+        frame = 0
+        settle()
+      }
     }
     frame = requestAnimationFrame(tick)
   }
@@ -187,9 +267,9 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   const onStyle = () => {
     if (!map.style?._loaded || !map.getLayer(FILL_LAYER)) return
     const visible = map.getLayoutProperty(NODATA_LAYER, 'visibility') === 'visible'
-    const first = colors?.entries().next().value
-    const lost = first && map.getFeatureState({ ...SOURCE, id: first[0] }).color !== first[1]
-    if (visible !== !!colors || lost) paint()
+    const first = painted?.entries().next().value
+    const lost = first && map.getFeatureState({ ...SOURCE, id: first[0] }).color !== first[1].color
+    if (visible !== !!painted || lost) paint()
   }
 
   const update = async () => {
@@ -199,16 +279,17 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     if (nextKey === key) return
     key = nextKey
     if (frame) cancelAnimationFrame(frame)
+    frame = 0
     delete el.dataset.choropleth
     if (!next || year == null) {
-      colors = null
+      painted = null
       paint()
       shownYear.setState({ year: null })
       return
     }
     // Solo cambia el año del indicador ya pintado: transición desde el año que se ve (también a mitad de otra).
     const shown = shownYear.getState().year
-    if (next === meta && colors && shown != null && !reducedMotion()) {
+    if (next === meta && painted && shown != null && !reducedMotion()) {
       animate(shown, year)
       return
     }
@@ -230,10 +311,33 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
       meta = next
       data = loaded
       scale = lib.colorScaleFor(next, loaded)
+      max = bubbleMax(loaded)
     }
-    colors = colorsAt(year)
+    painted = statesAt(year)
     paint()
     shownYear.setState({ year })
+  }
+
+  // Al pasar a 3D o volver cambian las alturas y, en burbujas, el color. A mitad de una transición lo hace su siguiente tanda.
+  const restate = () => {
+    const { year } = shownYear.getState()
+    if (!painted || year == null || frame) return
+    delete el.dataset.choropleth
+    step(statesAt(year))
+    settle()
+  }
+
+  // Las alturas siguen al zoom por feature-state. Una expresión con `zoom` se calcula para el nivel de cada tesela y el
+  // siguiente: donde se ven teselas de varios niveles, un mismo país saldría partido en dos alturas.
+  const rescale = (e: { type: string }) => {
+    const { year } = shownYear.getState()
+    if (!painted || year == null || frame || !isExtruded(useAppStore.getState())) return
+    const change = Math.abs(currentFactor() / factor - 1)
+    const now = performance.now()
+    // Al parar, exacto; en marcha, solo lo que se nota (un 2 % son menos de 2 px en el país más alto).
+    if (!change || (e.type === 'move' && (change < 0.02 || now - last < MIN_STEP_MS))) return
+    last = now
+    step(statesAt(year))
   }
 
   // Con una burbuja o un elemento de otra capa bajo el puntero (`defaultPrevented`), el país lo publica attachOverlays.
@@ -243,6 +347,9 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
   const onOut = () => hoverCountry(null)
 
   map.on('styledata', onStyle)
+  map.on('move', rescale)
+  map.on('moveend', rescale)
+  map.on('resize', rescale)
   map.on('mousemove', onMove)
   map.on('mouseout', onOut)
   // Respaldo: el rayado sigue al tema y cualquier estilo que lo pida sin tenerlo lo genera al vuelo.
@@ -252,6 +359,7 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     // «Reintentar» (`loadAttempt`) vuelve a pedir los datos si fallaron; si ya están pintados, `update` no hace nada.
     const changed = s.indicatorId !== prev.indicatorId || s.year !== prev.year || s.catalog !== prev.catalog
     if (changed || s.loadAttempt !== prev.loadAttempt) void update()
+    else if (isExtruded(s) !== isExtruded(prev)) restate()
   })
   void update()
   return () => {
@@ -259,6 +367,9 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     unsubscribe()
     shownYear.setState({ year: null })
     map.off('styledata', onStyle)
+    map.off('move', rescale)
+    map.off('moveend', rescale)
+    map.off('resize', rescale)
     map.off('mousemove', onMove)
     map.off('mouseout', onOut)
     map.off('styleimagemissing', onMissing)

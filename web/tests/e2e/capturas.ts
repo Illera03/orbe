@@ -140,7 +140,7 @@ for (const { vista, tema, a3 } of fichas) {
       }
       await ficha.getByRole('heading', { name: es.country.charts.title }).evaluate((el) => el.scrollIntoView())
       await foto('-graficas')
-      await ficha.locator('summary').click()
+      await ficha.locator('summary', { hasText: es.country.sources }).click()
       await ficha.locator('.country__body').evaluate((el) => el.scrollTo(0, el.scrollHeight))
       await foto('-final')
     })

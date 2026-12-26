@@ -1,25 +1,37 @@
 import type { TFunction } from 'i18next'
-import type { IndicatorMeta, LayerField } from '../state/data'
+import type { IndicatorMeta, Layer, LayerField } from '../state/data'
 import type { Language } from '../state/store'
 import type { ActiveOverlay } from './activeOverlays'
 import type { Country } from './countryIndex'
-import { fieldFormatter, rawValue, type FieldValue, type Properties } from './fields'
+import { fieldFormatter, rawValue, regionNames, type FieldValue, type Properties } from './fields'
 
 /** Lo que se puede ver como tabla. */
 export type TableView = { id: string; meta: IndicatorMeta; year?: number } | (ActiveOverlay & { layer: object })
 
-/**
- * El indicador activo, los superpuestos y las capas con elementos.
- * shortcut: los flujos no entran porque el mapa aún no los pinta; añadirlos con sus países cuando lo haga.
- */
+/** El indicador activo y todo lo superpuesto. */
 export const tableViews = (main: IndicatorMeta | undefined, overlays: ActiveOverlay[]): TableView[] => [
   ...(main ? [{ id: main.id, meta: main }] : []),
-  ...overlays.filter((o) => o.layer?.kind !== 'flows'),
+  ...overlays,
 ]
 
 export interface FeatureSort {
   field: LayerField
   dir: 'asc' | 'desc'
+}
+
+/** Columnas de una capa: el título primero y, en los flujos, el origen y el destino delante. */
+export function layerFields({ kind, fields }: Pick<Layer, 'kind' | 'fields'>, t: TFunction): LayerField[] {
+  const ends = (['origin', 'destination'] as const).map((property): LayerField => {
+    const label = t(`layers.${property}`)
+    return { property, label: { es: label, en: label }, format: 'text' }
+  })
+  return [...(kind === 'flows' ? ends : []), ...[...fields].sort((a, b) => Number(!!b.title) - Number(!!a.title))]
+}
+
+/** Flujos con sus países por su nombre en vez de por su código. */
+export function nameFlows(features: readonly { properties: Properties | null }[], language: Language): { properties: Properties }[] {
+  const name = regionNames(language)
+  return features.map(({ properties: p }) => ({ properties: { ...p, origin: name(p?.origin), destination: name(p?.destination) } }))
 }
 
 /** Un elemento por fila y un valor por campo; sin `sort`, en el orden de la fuente. Sin valor, siempre al final. */

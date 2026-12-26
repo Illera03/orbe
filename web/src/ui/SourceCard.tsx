@@ -22,13 +22,15 @@ export function ExternalLink({ href, children }: { href: string; children: React
   )
 }
 
+/** Ids propios: SPDX no tiene uno para el dominio público ni para los términos de una fuente. */
+const LICENSE_NAMES = { PD: 'source.publicDomain', 'US-PD': 'source.usPublicDomain', 'GVP-terms': 'source.gvpTerms' } as const
+
 /** Enlace a la licencia, con «Uso no comercial» si lo es. También en las fuentes de la ficha de país. */
 export function LicenseLink({ license }: { license: IndicatorMeta['license'] }) {
   const { t } = useTranslation()
   return (
     <>
-      {/* `US-PD` es un id propio: SPDX no tiene uno para el dominio público de EE. UU. */}
-      <ExternalLink href={license.url}>{license.id === 'US-PD' ? t('source.usPublicDomain') : license.id}</ExternalLink>
+      <ExternalLink href={license.url}>{license.id in LICENSE_NAMES ? t(LICENSE_NAMES[license.id as keyof typeof LICENSE_NAMES]) : license.id}</ExternalLink>
       {!license.commercial && <strong className="source__nc">{t('source.nonCommercial')}</strong>}
     </>
   )

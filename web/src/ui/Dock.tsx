@@ -5,15 +5,26 @@ import { bubbleMax } from '../map/bubbles'
 import type { ColorScale } from '../map/colorScale'
 import { useOverlayStore } from '../map/overlays'
 import { loadIndicator, type IndicatorMeta } from '../state/data'
-import { useAppStore } from '../state/store'
+import { canExtrude, isExtruded, useAppStore } from '../state/store'
 import { commitYear } from '../state/urlSync'
-import { useActiveOverlays } from './activeOverlays'
+import { useActiveOverlays, useChosenOverlays } from './activeOverlays'
 import { MOBILE } from './catalog'
 import { legendGradient, legendLabels } from './legend'
 import { LayerLegend } from './LayerLegend'
 import { Sizes } from './LayerSymbol'
 import { nextSpeed, play, startYear, stepMs, type Speed } from './playback'
 import { bubbleRefs, type SizeRef } from './sizeRefs'
+
+/** Lo que el 3D no enseña: lo superpuesto, que oculta, o el propio 3D si el indicador no lo admite. */
+function ExtrusionNote({ meta }: { meta: IndicatorMeta }) {
+  const { t } = useTranslation()
+  const language = useAppStore((s) => s.language)
+  const extrusion = useAppStore((s) => s.extrusion)
+  const overlays = useChosenOverlays()
+  if (!extrusion || (canExtrude(meta) && !overlays.length)) return null
+  const names = new Intl.ListFormat(language, { type: 'unit' }).format(overlays.map((o) => o.name[language]))
+  return <p className="dock__note">{canExtrude(meta) ? t('extrusion.hidden', { names }) : t('extrusion.off')}</p>
+}
 
 /** Leyenda de lo superpuesto y leyenda y año del indicador activo, abajo en el centro; nada sin ninguno. */
 export function Dock() {
@@ -24,6 +35,7 @@ export function Dock() {
   return (
     <section className="dock panel" aria-label={t(meta ? 'dock.title' : 'dock.legend')}>
       {overlays.length > 0 && <LayerLegend overlays={overlays} />}
+      {meta && <ExtrusionNote meta={meta} />}
       {/* key: al cambiar de indicador se descarta la escala del anterior. */}
       {meta && <DockView key={meta.id} meta={meta} />}
     </section>
@@ -49,6 +61,8 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
   const reportLoadError = useAppStore((s) => s.reportLoadError)
   const resolveLoadError = useAppStore((s) => s.resolveLoadError)
   const [scale, setScale] = useState<ColorScale | null>(null)
+  /** En 3D las burbujas dejan su sitio a la coropleta de sus colores. */
+  const bubbles = useAppStore((s) => meta.layer === 'bubbles' && !isExtruded(s))
   /** Valor de la burbuja mayor. */
   const [max, setMax] = useState(0)
   const slider = useRef<HTMLInputElement>(null)
@@ -145,8 +159,8 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     Promise.all([loadIndicator(meta), import('../map/colorScale')]).then(
       ([data, lib]) => {
         if (!live) return
-        if (meta.layer === 'bubbles') setMax(bubbleMax(data))
-        else setScale(lib.colorScaleFor(meta, data))
+        setMax(bubbleMax(data))
+        setScale(lib.colorScaleFor(meta, data))
         resolveLoadError('indicator')
       },
       // Sin datos no hay leyenda: lo dice el aviso global, con su «Reintentar» (loadAttempt).
@@ -157,7 +171,7 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     }
   }, [meta, loadAttempt, reportLoadError, resolveLoadError])
 
-  const refs: SizeRef[] = bubbleRefs(max, language, meta.decimals)
+  const refs: SizeRef[] = bubbles ? bubbleRefs(max, language, meta.decimals) : []
   const labels = scale ? legendLabels(scale, language, meta.decimals) : []
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -184,7 +198,7 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
             <span className="legend__unit">{meta.unit[language]}</span>
           </>
         )}
-        {scale && (
+        {scale && !bubbles && (
           <>
             <span className="legend__value">{labels[0]}</span>
             <span className="legend__bar" style={{ background: legendGradient(scale) }}>

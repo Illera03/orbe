@@ -67,6 +67,14 @@
       "mercator": "Show flat map"
     }
   },
+  "extrusion": {
+    "label": "Countries in 3D",
+    "noIndicator": "Choose an indicator to see the countries in 3D.",
+    "diverging": "This indicator can’t be shown in 3D: its scale runs both sides of a midpoint, and heights start at zero.",
+    "off": "Not in 3D: values run both sides of a midpoint.",
+    "hidden": "Hidden in 3D: {{names}}",
+    "layerHidden": "Hidden while countries are in 3D."
+  },
   "map": {
     "noWebgl": "Your browser cannot show the map because it lacks WebGL2. Try the latest Chrome, Firefox, Safari or Edge, or turn on hardware acceleration.",
     "title": "World map",
@@ -106,6 +114,8 @@
     "title": "Layers",
     "active_one": "{{count}} on",
     "active_other": "{{count}} on",
+    "hidden_one": "{{count}} hidden",
+    "hidden_other": "{{count}} hidden",
     "isMain": "Already the main indicator.",
     "variant": "Data for {{name}}",
     "dataFrom": "{{year}} data",
@@ -114,7 +124,14 @@
     "updated": "updated: {{time}}",
     "unavailable": "The source is not responding. The layer will come back on its own.",
     "nameOff": "{{name}} (unavailable)",
-    "announce": "Layers hidden because their source is not responding: {{names}}. They will come back on their own."
+    "announce": "Layers hidden because their source is not responding: {{names}}. They will come back on their own.",
+    "flow": "{{origin}} → {{destination}}",
+    "flowsWorld": "The {{max}} largest in the world",
+    "flowsCountry": "Up to {{max}} to the selected country and {{max}} from it",
+    "flowsNone": "No data for the selected country",
+    "flowsArrow": "Arrows point to the destination.",
+    "origin": "Origin",
+    "destination": "Destination"
   },
   "source": {
     "source": "Source",
@@ -125,7 +142,9 @@
     "clear": "Remove indicator",
     "newTab": "(opens in a new tab)",
     "layers": "Layer sources",
-    "usPublicDomain": "Public domain (US)"
+    "publicDomain": "Public domain",
+    "usPublicDomain": "Public domain (US)",
+    "gvpTerms": "GVP terms"
   },
   "values": {
     "noData": "No data",
@@ -204,6 +223,19 @@
       "countryOnly": "country only",
       "alt": "{{name}}: {{first}} in {{firstYear}} and {{last}} in {{lastYear}}.",
       "altSingle": "{{name}}: {{first}} in {{firstYear}}, the only year with data."
+    },
+    "map": {
+      "title": "Country map",
+      "hint": "Tap or point at an area to see its name.",
+      "alt": "{{name}}: map showing {{parts}}.",
+      "outline": "its outline",
+      "divisions": "its provinces, states or regions",
+      "mainCities": "its main cities",
+      "cities": "Main cities ({{total}})",
+      "capital": "capital",
+      "population": "population: {{value}}",
+      "provinces": "Provinces, states or regions ({{total}})",
+      "omitted": "Not drawn because they are far away: {{names}}."
     },
     "sources": "Sources and licences"
   },
