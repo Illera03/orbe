@@ -27,7 +27,8 @@ MIN_POPULATION = 1_000  # salvo capitales: fuera «Thomas Magena home» (0); que
 JUNK = re.compile(r"duplicate|https?:|\(Kreis \d+\)", re.I)
 NUMBERED = re.compile(r"(.+?) \d\d\b")
 # Pueblos y barrios con una población que no es suya, revisados a mano el 2026-12-28 con Wikipedia y Wikidata: los 100 más poblados
-# sin rango administrativo ni cifra parecida en Wikidata, y nombres repetidos en el país con la misma población. También los quita del mapa interior (build_country_maps.py).
+# sin rango administrativo ni cifra parecida en Wikidata, y nombres repetidos en el país con la misma población.
+# También los quita del mapa interior (build_country_maps.py).
 WRONG = {
     "1431383", "1431384", "1431388", "13734198",  # Hanjishart y Bunagam (Cachemira): la población es un id de GeoNames
     "506182",  # Port-Vladimir (Rusia): abandonado; 1.718 habitantes en 1959
@@ -44,6 +45,9 @@ WRONG = {
     "1259239",  # Punāsa (India): 350.000; 7.225 en el censo de 2011
     "101760",  # Sulţānah (Arabia Saudí): parte de Medina
 }
+# Ciudades reales a las que GeoNames da la población de su distrito o comarca: Nowrangapur, Arifwala, Chunian, Bilimora, Jalalpur
+# Pirwala, Pindi Bhattian y Tando Bago. Salen sin población y, al repartir los zooms, cuentan como el mínimo de cities15000.
+NO_POPULATION, LAYER_MIN = {"1261162", "1184370", "1180942", "1275610", "1176358", "1168021", "1163964"}, 15_000
 # Distritos de más de 100.000 habitantes que GeoNames da como ciudades (ids por ciudad, revisados a mano el 2026-12-25 con las
 # clases de Wikidata). Solo partes de la propia ciudad, ya contadas en su población, no los municipios de su área metropolitana.
 DISTRICTS = {
@@ -131,7 +135,7 @@ def real_cities(cities: list[list[str]]) -> list[list[str]]:
 
 def features(cities: list[list[str]], names: dict[tuple[str, str], str]) -> list[dict]:
     rows = [(c[0], c[1], float(c[5]), float(c[4]), c[7] == "PPLC", int(c[14])) for c in real_cities(cities)]
-    rows.sort(key=lambda r: (-r[5] * (CAPITAL_BONUS if r[4] else 1), int(r[0])))
+    rows.sort(key=lambda r: (-(LAYER_MIN if r[0] in NO_POPULATION else r[5]) * (CAPITAL_BONUS if r[4] else 1), int(r[0])))
     zooms = min_zooms([(r[2], r[3]) for r in rows], GAP, MAX_ZOOM)
     return [
         {
@@ -141,7 +145,7 @@ def features(cities: list[list[str]], names: dict[tuple[str, str], str]) -> list
             "properties": {
                 "name_es": names.get((id_, "es"), name),
                 "name_en": names.get((id_, "en"), name),
-                **({"population": population} if population else {}),
+                **({"population": population} if population and id_ not in NO_POPULATION else {}),
                 **({"status": "Capital"} if capital else {}),
             },
         }

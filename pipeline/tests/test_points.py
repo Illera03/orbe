@@ -96,6 +96,16 @@ def test_ciudades_publicadas_sin_poblaciones_ajenas():
     assert [name for name in wrong if name.encode() in text] == []
 
 
+def test_ciudades_sin_la_poblacion_de_su_distrito():
+    ids = ["1261162", "1184370", "1180942", "1275610", "1176358", "1168021", "1163964"]
+    out = build_cities.features([city(ids[0], "Distrito", 0, population=1_220_946), city("1", "Vecina", 0.1)]
+                                + [city(id_, f"Ciudad {id_}", 20 * i, population=500_000) for i, id_ in enumerate(ids[1:], 1)], {})
+    by_name = {f["properties"]["name_es"]: f for f in out}
+    # Con su cifra saldría antes que la vecina, de 20.000 habitantes.
+    assert [by_name[name]["tippecanoe"]["minzoom"] for name in ("Vecina", "Distrito")] == [0, 8]
+    assert len(out) == 8 and [name for name, f in by_name.items() if "population" in f["properties"]] == ["Vecina"]
+
+
 def test_ciudades():
     out = build_cities.features(
         [city("1", "Grande", 0, population=300_000), city("2", "Capital", 0.1, "PPLC", 100_000), city("3", "Barrio", 50, "PPLX"),
