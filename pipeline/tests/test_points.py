@@ -2,6 +2,8 @@
 
 import http.client
 import urllib.error
+import zlib
+from pathlib import Path
 
 import pytest
 
@@ -70,6 +72,28 @@ def test_ciudades_descarta_distritos_borradores_y_repetidas():
         city("12", "Zhu Cheng City", 9.05, population=900_000), city("13", "Zhucheng", 9.05, region="02"), city("14", "Zhucheng", 12),
     ]
     assert {c[0] for c in build_cities.real_cities(rows)} == {"1", "7", "8", "9", "10", "12", "13", "14"}
+
+
+def test_ciudades_descarta_poblaciones_ajenas():
+    ids = ["506182", "1258393", "60149", "1852139", "11209896", "1865689", "1852383", "1841246", "9931406", "1194041", "1332083", "124878",
+           "193627", "1711082", "3448742", "1723510", "1978681", "1259239", "101760", "1431383", "1431384", "1431388", "13734198"]
+    assert build_cities.real_cities([city(id_, f"Pueblo {id_}", i, population=900_000) for i, id_ in enumerate(ids)]) == []
+
+
+def test_ciudades_publicadas_sin_poblaciones_ajenas():
+    body = (Path(__file__).resolve().parents[2] / "data" / "layers" / "ciudades.pmtiles").read_bytes()
+    text, start = b"", 0
+    while (start := body.find(b"\x1f\x8b\x08", start)) >= 0:  # cada tesela va en su propio gzip, con los nombres en claro
+        try:
+            text += zlib.decompressobj(31).decompress(body[start:])
+        except zlib.error:
+            pass  # tres bytes casuales dentro de otra tesela
+        start += 3
+    assert "Visakhapatnam".encode() in text
+    # Solo los nombres que no lleva ninguna otra ciudad de la capa.
+    wrong = ["Port-Vladimir", "Rasapūdipalem", "El Dibir", "Shinagawa", "Kōtō City", "Aihara", "Budta", "Malingao", "Punāsa", "Sulţānah",
+             "Iligan City", "Bunagam", "Hanjishart"]
+    assert [name for name in wrong if name.encode() in text] == []
 
 
 def test_ciudades():

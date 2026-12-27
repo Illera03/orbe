@@ -64,10 +64,8 @@ MIN_AREA, MIN_RINGS = 0.3, 60  # px²: las islas menores se quitan (más cuanto 
 MIN_CITIES, MAX_CITIES = 8, 10
 GAPS = (36, 28, 20)  # px entre ciudades: se acercan solo si no salen MIN_CITIES
 TOP, TOP_GAP = 4, 14  # a las cuatro mayores les basta menos: Nueva York queda a 16 px de Washington
-SEAT_BONUS = 2  # las sedes administrativas cuentan doble: GeoNames da poblaciones imposibles a algún pueblo (Port-Vladimir, 339.094)
-# Pueblos con una población que no es suya (El Dibir, en Somalia, y Shinagawa, en Shikoku, con la del distrito de Tokio) y
-# asentamientos (STLMT), que GeoNames da como ciudades palestinas.
-SKIP, SKIP_CLASS = {"60149", "1852139"}, "STLMT"
+SEAT_BONUS = 2  # las sedes administrativas cuentan doble: GeoNames da poblaciones imposibles a algún pueblo
+SKIP_CLASS = "STLMT"  # asentamientos, que GeoNames da como ciudades palestinas
 MIN_SHARE = 0.005  # población mínima respecto a la mayor ciudad del país: fuera los pueblos de países con grandes ciudades
 
 
@@ -349,7 +347,7 @@ def main() -> None:
         a3, lon, lat = a3_of.get(c[8]), round(float(c[5]), 3), round(float(c[4]), 3)
         # El país de GeoNames y el del mapa tienen que coincidir (Crimea, Chipre del Norte, asentamientos…); en la costa puede no
         # haber. Las capitales entran siempre: Nicosia queda justo al otro lado de la línea.
-        if c[0] in SKIP or c[7] == SKIP_CLASS:
+        if c[7] == SKIP_CLASS:
             continue
         if a3 and any(in_frame(lon, lat, f) for f in (frames[a3], *far[a3])) and (c[7] == "PPLC" or owner(lon, lat) <= {a3}):
             cities[a3].append({"id": c[0], "pplc": c[7] == "PPLC", "seat": c[7].startswith(("PPLA", "PPLC")),

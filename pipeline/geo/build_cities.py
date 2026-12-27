@@ -26,8 +26,24 @@ MIN_POPULATION = 1_000  # salvo capitales: fuera «Thomas Magena home» (0); que
 # Fichas duplicadas y distritos numerados: «Redford DUPLICATE OF https://…», «Paris 15 Vaugirard», «Seen (Kreis 3)».
 JUNK = re.compile(r"duplicate|https?:|\(Kreis \d+\)", re.I)
 NUMBERED = re.compile(r"(.+?) \d\d\b")
-# Tres fichas idénticas de Cachemira con 1.439.567 habitantes: una población imposible.
-WRONG = {"1431383", "1431384", "13734198"}
+# Pueblos y barrios con una población que no es suya, revisados a mano el 2026-12-28 con Wikipedia y Wikidata: los 100 más poblados
+# sin rango administrativo ni cifra parecida en Wikidata, y nombres repetidos en el país con la misma población. También los quita del mapa interior (build_country_maps.py).
+WRONG = {
+    "1431383", "1431384", "1431388", "13734198",  # Hanjishart y Bunagam (Cachemira): la población es un id de GeoNames
+    "506182",  # Port-Vladimir (Rusia): abandonado; 1.718 habitantes en 1959
+    "1258393",  # Rasapūdipalem (India): barrio con la población de Visakhapatnam
+    "60149",  # El Dibir (Somalia): 200.000 habitantes de otro lugar del mismo nombre
+    "1852139", "11209896",  # Shinagawa (Shikoku) y Kotō (Kumamoto): la de los distritos de Tokio
+    "1865689", "1852383",  # Aihara y Minato (Japón): barrios con la de Sagamihara y la de Wakayama
+    "1841246",  # Masan (Gwangju, Corea del Sur): la de la antigua ciudad de Masan
+    "9931406",  # Jianshui (China): la del condado de Jianshui, en otra prefectura
+    "1194041",  # Mohammadpur (Naogaon, Bangladés): la del distrito de Daca
+    "1332083", "124878", "193627", "1711082",  # Bahawalnagar, Marāgheh, Karuri e Iligan: copias lejos de la ciudad real
+    "3448742",  # São José (Braço do Norte, Brasil): 200.000 en un municipio de 34.000
+    "1723510", "1978681",  # Budta y Malingao (Filipinas): barrios rurales con más de un millón
+    "1259239",  # Punāsa (India): 350.000; 7.225 en el censo de 2011
+    "101760",  # Sulţānah (Arabia Saudí): parte de Medina
+}
 # Distritos de más de 100.000 habitantes que GeoNames da como ciudades (ids por ciudad, revisados a mano el 2026-12-25 con las
 # clases de Wikidata). Solo partes de la propia ciudad, ya contadas en su población, no los municipios de su área metropolitana.
 DISTRICTS = {
