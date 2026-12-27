@@ -293,7 +293,8 @@ body {
 .overlays__toggle,
 .catalog__retry,
 .source__clear,
-.source__more {
+.source__more,
+.export__button {
   border: 0;
   background: transparent;
   color: inherit;
@@ -470,6 +471,7 @@ body {
 .source__clear:focus-visible,
 .source__more:focus-visible,
 .source a:focus-visible,
+.export__button:focus-visible,
 .layers__toggle:focus-visible,
 .layers__option input:focus-visible,
 .overlays__toggle:focus-visible,
@@ -566,6 +568,37 @@ body {
 
 .source__layers .source__attribution {
   display: block;
+  margin: 0;
+}
+
+.export {
+  margin-top: var(--space-2);
+}
+
+.export__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.export__button {
+  min-height: var(--size-control);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-control-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+}
+
+.export__button[aria-disabled='true'] {
+  color: var(--color-control-disabled-text);
+}
+
+.export__status {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.export__status:empty {
   margin: 0;
 }
 
@@ -694,6 +727,10 @@ body {
 
   .source__details {
     padding: 0 var(--space-3) var(--space-3) 0;
+  }
+
+  .export__button {
+    min-height: var(--size-control-touch);
   }
 }
 

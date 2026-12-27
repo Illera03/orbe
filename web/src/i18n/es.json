@@ -115,6 +115,24 @@
     "gvpTerms": "Términos del GVP",
     "accessed": "consultado el {{date}}"
   },
+  "export": {
+    "title": "Descargar",
+    "data": "Datos (CSV)",
+    "working": "Preparando el archivo…",
+    "done": "Archivo creado: {{name}}",
+    "csvFailed": "No se ha podido crear el archivo de datos. Inténtalo de nuevo.",
+    "csv": {
+      "indicator": "Indicador",
+      "description": "Descripción",
+      "url": "URL",
+      "accessed": "Fecha de consulta",
+      "licenseUrl": "URL de la licencia",
+      "attribution": "Atribución",
+      "country": "país",
+      "year": "año",
+      "value": "valor"
+    }
+  },
   "values": {
     "noData": "Sin dato",
     "withUnit": "{{value}} {{unit}}",

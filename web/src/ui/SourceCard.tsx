@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
 import { useActiveOverlays, type ActiveOverlay } from './activeOverlays'
+import { ExportButtons } from './ExportButtons'
 import { yearFormat } from './fields'
 
 /** Fuentes del indicador activo y de todo lo superpuesto; nada sin ninguno. */
@@ -25,12 +27,15 @@ export function ExternalLink({ href, children }: { href: string; children: React
 /** Ids propios: SPDX no tiene uno para el dominio público ni para los términos de una fuente. */
 const LICENSE_NAMES = { PD: 'source.publicDomain', 'US-PD': 'source.usPublicDomain', 'GVP-terms': 'source.gvpTerms' } as const
 
+export const licenseName = ({ id }: IndicatorMeta['license'], t: TFunction) =>
+  id in LICENSE_NAMES ? t(LICENSE_NAMES[id as keyof typeof LICENSE_NAMES]) : id
+
 /** Enlace a la licencia, con «Uso no comercial» si lo es. También en las fuentes de la ficha de país. */
 export function LicenseLink({ license }: { license: IndicatorMeta['license'] }) {
   const { t } = useTranslation()
   return (
     <>
-      <ExternalLink href={license.url}>{license.id in LICENSE_NAMES ? t(LICENSE_NAMES[license.id as keyof typeof LICENSE_NAMES]) : license.id}</ExternalLink>
+      <ExternalLink href={license.url}>{licenseName(license, t)}</ExternalLink>
       {!license.commercial && <strong className="source__nc">{t('source.nonCommercial')}</strong>}
     </>
   )
@@ -125,6 +130,8 @@ function SourceCardView({ meta, overlays }: { meta?: IndicatorMeta; overlays: Ac
             ))}
           </ul>
         )}
+        {/* key: el aviso es del indicador que se exportó. */}
+        <ExportButtons key={meta?.id} meta={meta} />
       </div>
     </section>
   )
