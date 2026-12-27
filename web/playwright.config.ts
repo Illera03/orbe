@@ -6,7 +6,7 @@ const PORT = Number(process.env.PW_PORT ?? 4173)
 export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: !!process.env.CI,
-  // Con más workers las páginas WebGL compiten por la GPU y el rAF de la PoC de deck.gl no llega (como en CI).
+  // Con más workers las páginas WebGL compiten por la GPU y sus fotogramas no llegan a tiempo (como en CI).
   workers: 2,
   retries: process.env.CI ? 1 : 0,
   // Con la máquina cargada (o sin GPU, en el runner) el hilo principal tarda: con 30 s por prueba y 5 s por espera

@@ -32,7 +32,7 @@ export function GlobeMap() {
     // Antes de crear el mapa, para que la cabecera viaje en paralelo con el estilo base (D21).
     const countriesUrl = preloadPmtiles('data/geo/countries.pmtiles')
     const provincesTiles = lazyPmtilesTiles('data/geo/provinces.pmtiles')
-    const map = createMap(el, null)
+    const map = createMap(el)
     const stopRecovering = recoverSources(map)
     const { camera, selectedCountry } = useAppStore.getState()
     // La cámara de la URL manda; si no, el globo llena la ventana: en escritorio lo limita el alto y en móvil el ancho.

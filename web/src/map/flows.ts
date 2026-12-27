@@ -28,8 +28,8 @@ const MAX_LATITUDE = 80
 function arcBetween(a: Country, b: Country, bow: number): [number, number][] {
   for (let k = 0; ; k++) {
     for (const side of [1, -1]) {
-      const arc = greatCircleArc(a.point, b.point, undefined, 0, bow + side * k * 0.02)
-      if (k === 20 || arc.every(([, lat]) => Math.abs(lat) <= MAX_LATITUDE)) return arc.map(([lon, lat]) => [lon, lat])
+      const arc = greatCircleArc(a.point, b.point, undefined, bow + side * k * 0.02)
+      if (k === 20 || arc.every(([, lat]) => Math.abs(lat) <= MAX_LATITUDE)) return arc
     }
   }
 }

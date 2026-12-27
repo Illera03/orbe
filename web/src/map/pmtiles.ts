@@ -34,7 +34,7 @@ export function registerPmtiles(): void {
   registered = true
 }
 
-/** `path` relativo a la base de la web, p. ej. `data/poc/countries.pmtiles`. */
+/** `path` relativo a la base de la web, p. ej. `data/geo/countries.pmtiles`. */
 export function pmtilesUrl(path: string): string {
   return `pmtiles://${httpUrl(path)}`
 }

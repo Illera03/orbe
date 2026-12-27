@@ -1,4 +1,4 @@
-// Coropleta nativa de MapLibre: color por país con feature-state sobre la fuente `countries`, sin deck.gl.
+// Coropleta nativa de MapLibre: color por país con feature-state sobre la fuente `countries`.
 import type * as maplibregl from 'maplibre-gl'
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl'
 import { createStore } from 'zustand'

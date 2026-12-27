@@ -3,19 +3,6 @@
     "title": "Orbe",
     "tagline": "A data atlas of the world"
   },
-  "poc": {
-    "fps": "{{fps}} fps",
-    "deckgl": {
-      "title": "deck.gl on the globe PoC",
-      "toGlobe": "Show as globe",
-      "toMercator": "Show flat",
-      "loading": "Loading deck.gl…",
-      "error": "deck.gl could not start"
-    },
-    "pmtiles": {
-      "title": "PMTiles PoC: countries"
-    }
-  },
   "topbar": {
     "language": "Language",
     "languages": {
