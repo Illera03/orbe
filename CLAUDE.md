@@ -24,7 +24,7 @@ de alcance lo decides tú y lo anotas en `docs/DECISIONS.md`.
 
 ## Presupuestos de rendimiento
 
-- JavaScript inicial ≤ 500 KB comprimido (bloquea el merge). deck.gl y los modos secundarios, con `import()` bajo demanda.
+- JavaScript inicial ≤ 500 KB comprimido (bloquea el merge). Los modos secundarios, con `import()` bajo demanda.
 - LCP < 2,5 s y CLS < 0,1 en escritorio. Lighthouse de rendimiento ≥ 85 en escritorio y ≥ 70 en móvil, medido a mano
   en hardware real al cerrar cada hito; en CI, los umbrales de D39.
 - Globo a 60 fps en un portátil medio y ≥ 30 fps en un móvil de gama media con la coropleta activa.
