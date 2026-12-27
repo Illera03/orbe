@@ -1,21 +1,17 @@
 import type * as maplibregl from 'maplibre-gl'
-import { createFpsCounter } from './fps'
 import { prefersReducedMotion } from './createMap'
 
 const DEG_PER_SECOND = 6
 // Gestos que paran la rotación de entrada. 'dragstart' cubre arrastre con ratón y con el dedo.
 const INTERACTIONS = ['mousedown', 'touchstart', 'wheel', 'dragstart'] as const
 
-/** Gira el globo con requestAnimationFrame y, si se pide, mide los fps. Devuelve la función que lo para. */
-export function spinGlobe(map: maplibregl.Map, onFps?: (fps: number) => void): () => void {
-  const tick = onFps && createFpsCounter(onFps)
-  const spin = !prefersReducedMotion()
+/** Gira el globo con requestAnimationFrame. Devuelve la función que lo para. */
+function spinGlobe(map: maplibregl.Map): () => void {
   let last = performance.now()
   let id = 0
   const frame = (now: number) => {
-    tick?.(now)
     // Se pausa mientras el usuario mueve el mapa para no pelear con su gesto.
-    if (spin && !map.isMoving()) {
+    if (!map.isMoving()) {
       const c = map.getCenter()
       // Delta acotado: al volver a una pestaña oculta el globo no salta.
       map.setCenter([c.lng + (DEG_PER_SECOND * Math.min(now - last, 100)) / 1000, c.lat])

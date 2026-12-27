@@ -112,7 +112,7 @@ def main() -> None:
     (OUT / "countries.json").write_text(
         "[\n" + ",\n".join(json.dumps(r, separators=(",", ":")) for r in rows) + "\n]\n", encoding="utf-8"
     )
-    # Mismos parámetros que data/poc (validados en #7): z0-6, simplificación por zoom sin huecos entre países.
+    # Parámetros validados en #7: z0-6, simplificación por zoom sin huecos entre países.
     # cwd, salida relativa, -n/-N fijos y GeoJSON por stdin: los metadatos no guardan rutas de la máquina.
     subprocess.run(
         ["tippecanoe", "-q", "-o", "countries.pmtiles", "--force", "-l", "countries", "-n", "countries",

@@ -13,7 +13,7 @@ tienen su apartado.
 
 ## countries.pmtiles
 
-Capa `countries`, zoom 0 a 6, simplificada por zoom con tippecanoe 2.79 (mismos parámetros que `data/poc/`,
+Capa `countries`, zoom 0 a 6, simplificada por zoom con tippecanoe 2.79 (parámetros
 validados en #7). Unos 1,4 MB. Propiedades por polígono:
 
 - `ISO_A3`: ISO 3166-1 alfa-3 (con `ADM0_A3` cuando Natural Earth da `-99`, por ejemplo Francia y Noruega).
