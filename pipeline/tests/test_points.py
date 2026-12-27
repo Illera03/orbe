@@ -1,6 +1,9 @@
 """Lógica propia de las capas de puntos (ciudades, aeropuertos y patrimonio), sin red."""
 
 import http.client
+import itertools
+import math
+import random
 import urllib.error
 import zlib
 from pathlib import Path
@@ -9,7 +12,7 @@ import pytest
 
 from geo import build_cities
 from sources import aeropuertos, patrimonio, web
-from sources.spread import min_zooms
+from sources.spread import RADIUS, min_zooms
 
 
 def test_min_zooms_separa_y_no_pierde_a_nadie():
@@ -18,6 +21,25 @@ def test_min_zooms_separa_y_no_pierde_a_nadie():
     zooms = min_zooms(points, 40, 8)
     assert zooms == [0, 8, 0, 8]
     assert min_zooms([(179.9, 0), (-179.9, 0)], 40, 8)[1] > 5  # vecinos a ambos lados del antimeridiano
+
+
+def test_min_zooms_un_punto_menor_no_retrasa_a_otro_mayor():
+    # La segunda, a 20 grados de la primera, cabe a z1 (14 grados); la tercera cabría a z0 (28) y, a 12 de la segunda, la taparía hasta z2.
+    assert min_zooms([(0, 0), (20, 0), (32, 0)], 40, 8) == [0, 1, 2]
+
+
+def test_min_zooms_separacion_en_cada_zoom():
+    rng = random.Random(1)
+    points = [(rng.uniform(-20, 20), rng.uniform(30, 60)) for _ in range(300)]
+    zooms = min_zooms(points, 40, 6)
+    assert set(zooms) >= {0, 6}
+    xyz = [(math.cos(math.radians(y)) * math.cos(math.radians(x)), math.cos(math.radians(y)) * math.sin(math.radians(x)),
+            math.sin(math.radians(y))) for x, y in points]
+    for z in range(6):
+        shown = [p for p, zoom in zip(xyz, zooms) if zoom <= z]
+        assert min((math.dist(p, q) for p, q in itertools.combinations(shown, 2)), default=9) >= 40 / (RADIUS * 2**z)
+    # Quitar los menos importantes no cambia el zoom de los demás.
+    assert min_zooms(points[:100], 40, 6) == zooms[:100]
 
 
 def airport(ident, type_="large_airport", lon=0, scheduled="yes", iata="AAA", city="X"):

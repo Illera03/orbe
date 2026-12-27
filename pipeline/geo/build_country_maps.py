@@ -14,7 +14,7 @@ import zipfile
 from collections import Counter, defaultdict
 
 from geo.build_cities import SRC as GEONAMES
-from geo.build_cities import alternate_names, plain, real_cities, table
+from geo.build_cities import NO_POPULATION, alternate_names, plain, real_cities, table
 from geo.build_countries import camera_bbox
 from geo.build_provinces import DATA, country, load, locator, polygons
 from sources.web import get
@@ -351,7 +351,7 @@ def main() -> None:
             continue
         if a3 and any(in_frame(lon, lat, f) for f in (frames[a3], *far[a3])) and (c[7] == "PPLC" or owner(lon, lat) <= {a3}):
             cities[a3].append({"id": c[0], "pplc": c[7] == "PPLC", "seat": c[7].startswith(("PPLA", "PPLC")),
-                               "lon": lon, "lat": lat, "population": int(c[14]),
+                               "lon": lon, "lat": lat, "population": 0 if c[0] in NO_POPULATION else int(c[14]),
                                "name": {"es": names.get((c[0], "es"), c[1]), "en": names.get((c[0], "en"), c[1])}})
 
     OUT.mkdir(parents=True, exist_ok=True)
