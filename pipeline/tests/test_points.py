@@ -1,13 +1,18 @@
 """Lógica propia de las capas de puntos (ciudades, aeropuertos y patrimonio), sin red."""
 
 import http.client
+import itertools
+import math
+import random
 import urllib.error
+import zlib
+from pathlib import Path
 
 import pytest
 
 from geo import build_cities
 from sources import aeropuertos, patrimonio, web
-from sources.spread import min_zooms
+from sources.spread import RADIUS, min_zooms
 
 
 def test_min_zooms_separa_y_no_pierde_a_nadie():
@@ -16,6 +21,25 @@ def test_min_zooms_separa_y_no_pierde_a_nadie():
     zooms = min_zooms(points, 40, 8)
     assert zooms == [0, 8, 0, 8]
     assert min_zooms([(179.9, 0), (-179.9, 0)], 40, 8)[1] > 5  # vecinos a ambos lados del antimeridiano
+
+
+def test_min_zooms_un_punto_menor_no_retrasa_a_otro_mayor():
+    # La segunda, a 20 grados de la primera, cabe a z1 (14 grados); la tercera cabría a z0 (28) y, a 12 de la segunda, la taparía hasta z2.
+    assert min_zooms([(0, 0), (20, 0), (32, 0)], 40, 8) == [0, 1, 2]
+
+
+def test_min_zooms_separacion_en_cada_zoom():
+    rng = random.Random(1)
+    points = [(rng.uniform(-20, 20), rng.uniform(30, 60)) for _ in range(300)]
+    zooms = min_zooms(points, 40, 6)
+    assert set(zooms) >= {0, 6}
+    xyz = [(math.cos(math.radians(y)) * math.cos(math.radians(x)), math.cos(math.radians(y)) * math.sin(math.radians(x)),
+            math.sin(math.radians(y))) for x, y in points]
+    for z in range(6):
+        shown = [p for p, zoom in zip(xyz, zooms) if zoom <= z]
+        assert min((math.dist(p, q) for p, q in itertools.combinations(shown, 2)), default=9) >= 40 / (RADIUS * 2**z)
+    # Quitar los menos importantes no cambia el zoom de los demás.
+    assert min_zooms(points[:100], 40, 6) == zooms[:100]
 
 
 def airport(ident, type_="large_airport", lon=0, scheduled="yes", iata="AAA", city="X"):
@@ -70,6 +94,38 @@ def test_ciudades_descarta_distritos_borradores_y_repetidas():
         city("12", "Zhu Cheng City", 9.05, population=900_000), city("13", "Zhucheng", 9.05, region="02"), city("14", "Zhucheng", 12),
     ]
     assert {c[0] for c in build_cities.real_cities(rows)} == {"1", "7", "8", "9", "10", "12", "13", "14"}
+
+
+def test_ciudades_descarta_poblaciones_ajenas():
+    ids = ["506182", "1258393", "60149", "1852139", "11209896", "1865689", "1852383", "1841246", "9931406", "1194041", "1332083", "124878",
+           "193627", "1711082", "3448742", "1723510", "1978681", "1259239", "101760", "1431383", "1431384", "1431388", "13734198"]
+    assert build_cities.real_cities([city(id_, f"Pueblo {id_}", i, population=900_000) for i, id_ in enumerate(ids)]) == []
+
+
+def test_ciudades_publicadas_sin_poblaciones_ajenas():
+    body = (Path(__file__).resolve().parents[2] / "data" / "layers" / "ciudades.pmtiles").read_bytes()
+    text, start = b"", 0
+    while (start := body.find(b"\x1f\x8b\x08", start)) >= 0:  # cada tesela va en su propio gzip, con los nombres en claro
+        try:
+            text += zlib.decompressobj(31).decompress(body[start:])
+        except zlib.error:
+            pass  # tres bytes casuales dentro de otra tesela
+        start += 3
+    assert "Visakhapatnam".encode() in text
+    # Solo los nombres que no lleva ninguna otra ciudad de la capa.
+    wrong = ["Port-Vladimir", "Rasapūdipalem", "El Dibir", "Shinagawa", "Kōtō City", "Aihara", "Budta", "Malingao", "Punāsa", "Sulţānah",
+             "Iligan City", "Bunagam", "Hanjishart"]
+    assert [name for name in wrong if name.encode() in text] == []
+
+
+def test_ciudades_sin_la_poblacion_de_su_distrito():
+    ids = ["1261162", "1184370", "1180942", "1275610", "1176358", "1168021", "1163964"]
+    out = build_cities.features([city(ids[0], "Distrito", 0, population=1_220_946), city("1", "Vecina", 0.1)]
+                                + [city(id_, f"Ciudad {id_}", 20 * i, population=500_000) for i, id_ in enumerate(ids[1:], 1)], {})
+    by_name = {f["properties"]["name_es"]: f for f in out}
+    # Con su cifra saldría antes que la vecina, de 20.000 habitantes.
+    assert [by_name[name]["tippecanoe"]["minzoom"] for name in ("Vecina", "Distrito")] == [0, 8]
+    assert len(out) == 8 and [name for name, f in by_name.items() if "population" in f["properties"]] == ["Vecina"]
 
 
 def test_ciudades():
