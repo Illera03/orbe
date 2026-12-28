@@ -1,64 +1,74 @@
-// Entradas por idioma, sitemap.xml, robots.txt y 404.html, generados al construir (INT-24). Los textos salen de i18n y los
+// Entradas por idioma, página «Acerca de» (acerca.ts), sitemap.xml, robots.txt y 404.html, generados al construir (INT-24). Los textos salen de i18n y los
 // colores, de los tokens.
 import type { Plugin } from 'vite'
+import { about, ABOUT_TEXTS, escape } from './acerca'
 import en from './src/i18n/en.json'
 import es from './src/i18n/es.json'
-import { LANGUAGES, type Language } from './src/state/url'
+import { ABOUT_PATHS, LANGUAGES, type Language } from './src/state/url'
 import { shared, themes, type ThemeName } from './src/theme/tokens'
 
 /** Dirección pública de la web: el único sitio donde se escribe. */
 export const SITE = 'https://illera03.github.io/orbe/'
 export const BASE = new URL(SITE).pathname
 
-/** Páginas con versión en cada idioma, relativas a `/es/` y `/en/`; todas salen en el sitemap. */
-const PAGES = ['']
+/** Páginas con versión en cada idioma, relativas a la base; todas salen en el sitemap. */
+type Page = Readonly<Record<Language | 'x-default', string>>
+const HOME: Page = { es: 'es/', en: 'en/', 'x-default': '' }
+const ABOUT: Page = { ...ABOUT_PATHS, 'x-default': ABOUT_PATHS.es }
+const PAGES = [HOME, ABOUT]
+const alternates = (page: Page) => [...LANGUAGES, 'x-default' as const].map((l) => [l, `${SITE}${page[l]}`])
 
 const TEXTS = { es, en }
 const LOCALES = { es: 'es_ES', en: 'en_US' }
 const other = (lang: Language) => LANGUAGES.find((l) => l !== lang)!
 
-const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
-
-/** Portada en `lang`; `null` es la raíz, en español y `x-default`. */
-function home(html: string, lang: Language | null): string {
-  const shown = lang ?? 'es'
-  const { app, seo } = TEXTS[shown]
-  // El mismo título que pone App: al arrancar no cambia.
-  const title = escape(`${app.title} · ${app.tagline}`)
-  const url = lang ? `${SITE}${lang}/` : SITE
+/** Título y metadatos de `page` en `lang`. */
+function head(page: Page, lang: Language, text: { title: string; description: string }, url = `${SITE}${page[lang]}`): string {
+  const { app, seo } = TEXTS[lang]
+  const title = escape(text.title)
+  const description = escape(text.description)
   const og = {
     type: 'website',
     site_name: app.title,
     title,
-    description: escape(seo.description),
+    description,
     url,
-    locale: LOCALES[shown],
-    'locale:alternate': LOCALES[other(shown)],
-    image: `${SITE}social/${shown}.png`,
+    locale: LOCALES[lang],
+    'locale:alternate': LOCALES[other(lang)],
+    image: `${SITE}social/${lang}.png`,
     'image:width': 1200,
     'image:height': 630,
     'image:alt': escape(seo.imageAlt),
   }
   const tags = [
     `<title>${title}</title>`,
-    `<meta name="description" content="${escape(seo.description)}" />`,
+    `<meta name="description" content="${description}" />`,
     `<link rel="canonical" href="${url}" />`,
-    ...LANGUAGES.map((l) => `<link rel="alternate" hreflang="${l}" href="${SITE}${l}/" />`),
-    `<link rel="alternate" hreflang="x-default" href="${SITE}" />`,
+    ...alternates(page).map(([l, href]) => `<link rel="alternate" hreflang="${l}" href="${href}" />`),
     ...Object.entries(og).map(([k, v]) => `<meta property="og:${k}" content="${v}" />`),
     '<meta name="twitter:card" content="summary_large_image" />',
   ]
-  // Con función: en un texto de reemplazo, «$» es especial.
-  return html.replace(/<html lang="\w+">/, `<html lang="${shown}">`).replace(/<title>.*<\/title>/, () => tags.join('\n    '))
+  return tags.join('\n    ')
 }
+
+/** Portada en `lang`; `null` es la raíz, en español y `x-default`. */
+function home(html: string, lang: Language | null): string {
+  const shown = lang ?? 'es'
+  const { app, seo } = TEXTS[shown]
+  // El mismo título que pone App: al arrancar no cambia.
+  const tags = head(HOME, shown, { title: `${app.title} · ${app.tagline}`, description: seo.description }, lang ? undefined : SITE)
+  // Con función: en un texto de reemplazo, «$» es especial.
+  return html.replace(/<html lang="\w+">/, `<html lang="${shown}">`).replace(/<title>.*<\/title>/, () => tags)
+}
+
+const aboutPage = (lang: Language, fontUrl: Parameters<typeof about>[3]) => about(lang, BASE, head(ABOUT, lang, ABOUT_TEXTS[lang]), fontUrl)
 
 function sitemap(): string {
   const urls = PAGES.flatMap((page) => {
-    const alternates = [
-      ...LANGUAGES.map((l) => [l, `${SITE}${l}/${page}`]),
-      ['x-default', `${SITE}${page}`],
-    ].map(([l, href]) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${href}"/>`)
-    return LANGUAGES.map((l) => ['  <url>', `    <loc>${SITE}${l}/${page}</loc>`, ...alternates, '  </url>'].join('\n'))
+    const links = alternates(page).map(([l, href]) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${href}"/>`)
+    // La raíz es `x-default` y dirección propia; en «Acerca de», `x-default` repite la española.
+    const locs = new Set(alternates(page).map(([, href]) => href))
+    return [...locs].map((loc) => ['  <url>', `    <loc>${loc}</loc>`, ...links, '  </url>'].join('\n'))
   })
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
@@ -138,12 +148,28 @@ export function seo(): Plugin {
     // En desarrollo no hay ficheros: Vite sirve index.html en cualquier ruta y aquí se pone el idioma.
     transformIndexHtml: (html, { server, originalUrl }) =>
       server ? home(html, LANGUAGES.find((l) => originalUrl?.startsWith(`${BASE}${l}/`)) ?? null) : html,
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const lang = LANGUAGES.find((l) => req.url?.split('?')[0] === `${BASE}${ABOUT_PATHS[l]}`)
+        if (!lang) return next()
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.end(aboutPage(lang, (pkg, file) => `${BASE}node_modules/@fontsource/${pkg}/files/${file}.woff2`))
+      })
+    },
     generateBundle(_, bundle) {
       const index = bundle['index.html']
       if (index?.type !== 'asset') throw new Error('No hay index.html en el build')
       const html = String(index.source)
       const emit = (fileName: string, source: string) => this.emitFile({ type: 'asset', fileName, source })
-      for (const l of LANGUAGES) emit(`${l}/index.html`, home(html, l))
+      const fontUrl = (_pkg: string, file: string) => {
+        const font = Object.keys(bundle).find((f) => f.startsWith(`assets/${file}-`) && f.endsWith('.woff2'))
+        if (!font) throw new Error(`No está la fuente ${file} en el build`)
+        return `${BASE}${font}`
+      }
+      for (const l of LANGUAGES) {
+        emit(`${l}/index.html`, home(html, l))
+        emit(`${ABOUT_PATHS[l]}index.html`, aboutPage(l, fontUrl))
+      }
       index.source = home(html, null)
       emit('sitemap.xml', sitemap())
       emit('robots.txt', robots)

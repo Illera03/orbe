@@ -82,7 +82,8 @@
   "catalog": {
     "title": "Indicators and layers",
     "loading": "Loading indicators…",
-    "error": "The indicator catalogue could not be loaded."
+    "error": "The indicator catalogue could not be loaded.",
+    "about": "About Orbe and its sources"
   },
   "layers": {
     "title": "Layers",

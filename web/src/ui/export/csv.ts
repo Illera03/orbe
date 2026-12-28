@@ -3,7 +3,7 @@ import { loadIndicator, type IndicatorData, type IndicatorMeta } from '../../sta
 import type { Language } from '../../state/store'
 import { loadCountries, type Country } from '../countryIndex'
 import { regionNames } from '../fields'
-import { licenseName } from '../SourceCard'
+import { licenseName } from '../licenseName'
 
 /** Campo de RFC 4180: entre comillas, dobladas las de dentro, solo si le hace falta. */
 export const csvField = (value: string | number) => {

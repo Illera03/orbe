@@ -148,3 +148,15 @@ for (const { vista, tema, a3 } of fichas) {
     })
   })
 }
+
+for (const vista of vistas)
+  for (const tema of ['dark', 'light'] as const)
+    test.describe(() => {
+      test.use({ viewport: vista.viewport, isMobile: vista.isMobile, hasTouch: vista.isMobile, colorScheme: tema })
+
+      test(`${vista.nombre}-${tema}-acerca`, async ({ page }) => {
+        await page.goto('./es/acerca/')
+        await page.evaluate(() => document.fonts.ready)
+        await page.screenshot({ path: `capturas/${vista.nombre}-${tema}-acerca.png`, fullPage: true })
+      })
+    })

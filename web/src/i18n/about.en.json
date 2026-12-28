@@ -1,0 +1,68 @@
+{
+  "title": "About Orbe",
+  "description": "What Orbe is, where its data comes from and under which licences, how borders are drawn, and what happens with your privacy.",
+  "home": "Back to the atlas",
+  "language": "Leer esta página en español",
+  "intro": {
+    "what": "Orbe is a world atlas on an interactive globe. It brings together indicators on population, the economy, health, education, energy and the environment, and maps them country by country.",
+    "how": "You can move through the years, rank countries, open a profile for each one, add layers such as rivers, volcanoes or recent earthquakes, and download the data or an image of the map. It is free and there is nothing to sign up for."
+  },
+  "sources": {
+    "title": "Sources and licences",
+    "intro": "Orbe does not produce any data of its own: everything comes from the sources below. Each one is credited in the wording it asks for.",
+    "data": "Data",
+    "base": "Base map and borders",
+    "license": "Licence:",
+    "live": "live",
+    "series": "Show all {{count}} series",
+    "facts": "Country profile: {{fields}}",
+    "fields": {
+      "officialName": "official name",
+      "capitals": "capitals",
+      "languages": "languages",
+      "currencies": "currencies",
+      "region": "region",
+      "provinces": "provinces",
+      "outline": "outline",
+      "cities": "cities"
+    },
+    "osm": "Streets, rivers, names and boundaries on the base map",
+    "openmaptiles": "Base map schema and design",
+    "openfreemap": "Service that delivers the base map",
+    "countries": "Countries, at 1:50m scale",
+    "borders": "Borders and province boundaries, at 1:10m scale"
+  },
+  "borders": {
+    "title": "Borders",
+    "criterion": "Borders follow Natural Earth’s de facto view: they show who administers each territory in practice, not who claims it. This is a technical choice, not a political position.",
+    "zoom": "As you zoom in, borders that are disputed or not internationally recognised appear as dashed lines. Closer still, boundaries come from OpenStreetMap and may not match the earlier ones.",
+    "codes": "Data is matched to countries by ISO 3166-1 code, except for Kosovo: it has no official code, so Orbe uses XKX, as the World Bank does. Other territories without a code, such as Somaliland or Northern Cyprus, appear on the map but have no data. For volcanoes in disputed areas, Orbe states who administers or claims the territory according to the Global Volcanism Program."
+  },
+  "limits": {
+    "title": "Limits of the data",
+    "years": "Indicators do not all run to the same year, so two maps may show different points in time.",
+    "gaps": "There are gaps. If a country has no figure for the chosen year, it is shown as “No data”; Orbe does not estimate it or borrow one from another year.",
+    "estimates": "Many figures are estimates made by the organisations that publish them, and they can change when a series is revised. Orbe checks for updates once a month.",
+    "community": "Cities, airports and world heritage sites come from databases that many people contribute to, so expect some errors and omissions.",
+    "licenses": "Each indicator and layer keeps the licence of its source. Check it before reusing the data, especially if it is marked “Non-commercial use”."
+  },
+  "privacy": {
+    "title": "Privacy",
+    "none": "Orbe does not use cookies and has no user accounts.",
+    "storage": "If you change the theme or the language, your choice is saved in your browser’s local storage (localStorage). It stays on your device, and you can delete it along with the site’s data.",
+    "url": "The page address records what you are looking at, such as the indicator, the country or the map position, so that you can share it.",
+    "services": "To work, your browser requests files from these services, which receive your IP address:",
+    "github": "hosts the site and its data. It also receives the full page address, including what you are looking at, when you open the page and each time more data loads.",
+    "openfreemap": "delivers the base map, so it receives which areas of the map are loaded.",
+    "usgs": "provides recent earthquakes. It is only contacted while the earthquake layer is on.",
+    "policy": "{{name}} privacy policy"
+  },
+  "code": {
+    "title": "Code and contact",
+    "author": "Orbe is made by Jorge Illera. The code is open source under the MIT licence; the data keeps the licences of its sources.",
+    "repository": "Orbe’s code on GitHub",
+    "license": "Code licence",
+    "issues": "Report a problem on GitHub",
+    "account": "requires a GitHub account"
+  }
+}
