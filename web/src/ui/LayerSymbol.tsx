@@ -6,8 +6,8 @@ import type { SizeRef } from './sizeRefs'
 /** Lado del lienzo de los trazados de `style.icon`. */
 const ICON_BOX = 24
 /** Tamaño del símbolo junto al nombre, en px. */
-const DEFAULT_SIZE = { circle: 12, icon: 18, line: 3 }
-const LINE_LENGTH = 18
+export const DEFAULT_SIZE = { circle: 12, icon: 18, line: 3 }
+export const LINE_LENGTH = 18
 const HALO = 'var(--map-layer-halo)'
 
 /** Símbolo de una capa o de las burbujas de un indicador, como en el mapa: círculo, icono o trazo con su halo. */

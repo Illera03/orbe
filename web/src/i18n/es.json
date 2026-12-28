@@ -115,6 +115,29 @@
     "gvpTerms": "Términos del GVP",
     "accessed": "consultado el {{date}}"
   },
+  "export": {
+    "title": "Descargar",
+    "image": "Imagen (PNG)",
+    "data": "Datos (CSV)",
+    "working": "Preparando el archivo…",
+    "done": "Archivo creado: {{name}}",
+    "failed": {
+      "map": "No hay ningún mapa del que crear la imagen: este navegador no puede mostrarlo.",
+      "busy": "No se ha podido crear la imagen. Espera a que el mapa termine de cargar y vuelve a intentarlo.",
+      "data": "No se ha podido crear el archivo porque faltan datos por cargar. Comprueba la conexión y vuelve a intentarlo."
+    },
+    "csv": {
+      "indicator": "Indicador",
+      "description": "Descripción",
+      "url": "URL",
+      "accessed": "Fecha de consulta",
+      "licenseUrl": "URL de la licencia",
+      "attribution": "Atribución",
+      "country": "país",
+      "year": "año",
+      "value": "valor"
+    }
+  },
   "values": {
     "noData": "Sin dato",
     "withUnit": "{{value}} {{unit}}",

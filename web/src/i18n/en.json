@@ -115,6 +115,29 @@
     "gvpTerms": "GVP terms",
     "accessed": "accessed {{date}}"
   },
+  "export": {
+    "title": "Download",
+    "image": "Image (PNG)",
+    "data": "Data (CSV)",
+    "working": "Preparing the file…",
+    "done": "File created: {{name}}",
+    "failed": {
+      "map": "There is no map to create an image from: this browser cannot display it.",
+      "busy": "The image could not be created. Wait for the map to finish loading and try again.",
+      "data": "The file could not be created because some data has not loaded. Check your connection and try again."
+    },
+    "csv": {
+      "indicator": "Indicator",
+      "description": "Description",
+      "url": "URL",
+      "accessed": "Date accessed",
+      "licenseUrl": "Licence URL",
+      "attribution": "Attribution",
+      "country": "country",
+      "year": "year",
+      "value": "value"
+    }
+  },
   "values": {
     "noData": "No data",
     "withUnit": "{{value}} {{unit}}",
