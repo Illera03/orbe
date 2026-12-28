@@ -98,6 +98,6 @@ Antes de abrir un PR: build, lint y tests en verde en local.
 - Uno por tarea, pequeño, con criterios de aceptación en la descripción.
 - Si el cambio es visual, adjunta capturas en ambos temas y en móvil.
 - QA revisa todos y Diseño los visuales. No se integra con el check `ci` en rojo ni con comentarios abiertos.
-- CI en dos jobs (D41): `ci` es la puerta obligatoria y rápida (lint, tests, build, presupuesto de JS y pytest, ≈ 30 s);
-  `pesado` (Lighthouse, e2e en Chromium y WebKit y capturas) avisa en el PR sin bloquear y se vigila en main tras
+- CI (D41 y D128): `ci` (lint, tests, build, presupuesto de JS y pytest, ≈ 45 s) y `lighthouse` (≈ 3 min) son obligatorios;
+  `pesado` (e2e en Chromium, WebKit y Firefox, y capturas) avisa en el PR sin bloquear y se vigila en main tras
   integrar. Un rojo de `pesado` en el PR se mira antes de integrar; uno en main se arregla en el momento.

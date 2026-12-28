@@ -167,7 +167,13 @@ El agente de diseño mantiene los tokens (colores, espaciados, radios, sombras, 
 
 Orbe es una aplicación de una sola página sin servidor propio: el pipeline genera los datos en el repositorio, la CI construye la web y GitHub Pages sirve ambas cosas como ficheros estáticos. El navegador solo habla con tres servicios externos gratuitos.
 
-&#91;embedded content: arquitectura de Orbe · de las fuentes al navegador\]
+```mermaid
+flowchart LR
+  F[Fuentes abiertas] --> P[Pipeline en Python] --> D[data/: JSON, GeoJSON y PMTiles]
+  D --> B[Build de Vite] --> G[GitHub Pages] --> N[Navegador]
+  O[OpenFreeMap: mapa base] --> N
+  U[USGS: terremotos] --> N
+```
 
 El mapa base sale de OpenFreeMap; las geometrías y los datos de Orbe se superponen encima.
 
@@ -227,21 +233,21 @@ Es la operación más frecuente y no debe requerir tocar la interfaz: se añade 
 
 ## Requisitos de calidad
 
-Los umbrales de esta tabla se comprueban en CI y los marcados como manuales se revisan al cerrar cada hito. Bloquean el merge el presupuesto de JS, los tests y el build (check `ci`, D41); Lighthouse, las e2e y axe-core corren en el job `pesado`, que avisa en el PR y se vigila en `main` tras integrar.
+Los umbrales de esta tabla se comprueban en CI y los marcados como manuales se revisan al cerrar cada hito. Bloquean el merge el presupuesto de JS, los tests y el build (check `ci`, D41) y Lighthouse (check `lighthouse`, D128); las e2e y axe-core corren en el job `pesado`, que avisa en el PR y se vigila en `main` tras integrar.
 
 | Área | Requisito | Cómo se comprueba |
 | --- | --- | --- |
 | Carga inicial | JavaScript inicial de 500 KB comprimido como máximo; los modos secundarios se cargan bajo demanda | Presupuesto de tamaño en el build |
-| Velocidad | LCP por debajo de 2,5 s y CLS por debajo de 0,1 en escritorio; Lighthouse de rendimiento de 85 o más en escritorio y 70 o más en móvil | Lighthouse CI |
+| Velocidad | LCP por debajo de 2,5 s y CLS por debajo de 0,1 en escritorio; Lighthouse de rendimiento de 85 o más en escritorio y 70 o más en móvil | Los objetivos, a mano en un equipo real; en CI, sin GPU, los umbrales de D39 |
 | Fluidez | Globo a 60 fps en un portátil medio y 30 fps o más en un móvil de gama media, con la coropleta activa | Manual, con el panel de rendimiento del navegador |
 | Datos | Un indicador se carga en menos de 300 ms con caché; ningún fichero de datos que se descargue entero supera 2 MB (D86) | Test del pipeline |
-| Accesibilidad | WCAG 2.2 AA en toda la interfaz; navegación completa con teclado; alternativa textual al mapa (tabla ordenable del indicador activo) | axe-core en Playwright y revisión manual |
+| Accesibilidad | WCAG 2.2 AA en toda la interfaz; navegación completa con teclado; alternativa textual al mapa (tabla ordenable del indicador activo) | axe-core en Playwright, una prueba por fallo corregido y la auditoría de `docs/accesibilidad.md` |
 | Idiomas | Español e inglés completos, español por defecto; ningún texto fijo en el código | Test que falla si falta una clave en un idioma |
-| Navegadores | Últimas dos versiones de Chrome, Firefox, Safari y Edge; Safari en iOS 17 o superior; si no hay WebGL2, mensaje claro | Playwright en Chromium, Firefox y WebKit |
+| Navegadores | Últimas dos versiones de Chrome, Firefox, Safari y Edge; Safari en iOS 17 o superior; si no hay WebGL2, mensaje claro | Playwright en Chromium y WebKit; en Firefox, los recorridos esenciales (D128) |
 | SEO | Título, descripción e imagen para redes sociales por idioma; `sitemap.xml` | Lighthouse SEO de 90 o más |
 | Privacidad | Sin cookies ni rastreadores de terceros; analítica con GoatCounter | Revisión manual |
 
-**Pruebas.** Vitest para lógica (escalas, formateo, parseo de URL, carga de datos), Playwright para recorridos completos y capturas de pantalla comparadas en ambos temas y en tamaño móvil, y pytest para el pipeline. Cada pull request ejecuta todo y adjunta capturas de las pantallas afectadas para que la revisión visual sea rápida.
+**Pruebas.** Vitest para lógica (escalas, formateo, parseo de URL, carga de datos), Playwright para recorridos completos y capturas de pantalla en ambos temas y en tamaño móvil, que se revisan a ojo, y pytest para el pipeline. Cada pull request ejecuta todo y deja las capturas como artefacto de la CI para que la revisión visual sea rápida.
 
 ## Equipo de agentes y flujo de trabajo
 
@@ -286,7 +292,10 @@ Este documento se guarda como `docs/SPEC.md`. Además, en la raíz va un `CLAUDE
 
 La v1 se construye en seis hitos de una o dos semanas cada uno, con la web publicada al cerrar cada hito. No hay fechas fijas: el ritmo lo marca la validación de Jorge.
 
-&#91;embedded content: hoja de ruta · 6 hitos hasta la v1 y ampliación v2\]
+```mermaid
+flowchart LR
+  M0[M0 · Cimientos] --> M1[M1 · Globo y mapa] --> M2[M2 · Datos v1] --> M3[M3 · Ficha y tiempo] --> M4[M4 · Capas] --> M5[M5 · Lanzar v1] --> V2[v2 · Ampliación]
+```
 
 Cada hito está terminado solo si cumple todos sus criterios, pasa la CI completa y Jorge lo valida en la web publicada.
 
@@ -333,12 +342,13 @@ Cada hito está terminado solo si cumple todos sus criterios, pasa la CI complet
 **M5 · Lanzar v1.**
 
 - Tarjetas de mapas destacados configurables en la entrada.
-- Exportación a PNG y CSV si cabe en el esfuerzo previsto; si no, se pasa a v2 y se anota.
+- Exportación a PNG y CSV (D123).
 - Página "Acerca de" con fuentes, licencias y criterio de fronteras.
 - GoatCounter, SEO por idioma e imagen para redes.
+- Botones del mapa y corrección de los fallos de la auditoría WCAG 2.2 AA (D129 y D130).
 - Todos los requisitos de calidad cumplidos y revisión manual en móvil real.
 
-**v2 · Ampliación.** Modo comparar, cartograma, vista Equal Earth, mapa de calor, relieve, datos subnacionales de Europa, EE. UU. y España, y nuevas capas en tiempo real (NASA EONET). Se planifica al cerrar la v1 con lo aprendido.
+**v2 · Ampliación.** Modo comparar, cartograma, vista Equal Earth, mapa de calor, relieve, datos subnacionales de Europa, EE. UU. y España, y nuevas capas en tiempo real (NASA EONET). Se planifica al cerrar la v1 con lo aprendido; los candidatos, por prioridad, están en `docs/v2.md`.
 
 ## Riesgos y registro de decisiones
 
@@ -346,7 +356,7 @@ Cada hito está terminado solo si cumple todos sus criterios, pasa la CI complet
 
 | Riesgo | Impacto | Mitigación |
 | --- | --- | --- |
-| deck.gl no se integra bien con el globo de MapLibre | Capas sin proyección esférica | Prueba de concepto en M0; plan B: capas nativas de MapLibre en el globo y deck.gl solo en plano |
+| Una versión nueva de MapLibre cambia su API interna | Fallan el clic en 3D y el límite de zoom de los botones | Está aislada en `pick.ts` y en los botones del mapa; se revisa al subir de versión y lo cubren las e2e (D114 y D130) |
 | GitHub Pages no sirve bien PMTiles por peticiones de rango | Geometrías lentas o rotas | Comprobación en M0; plan B: TopoJSON troceado por nivel de zoom |
 | Límites de GitHub Pages (sitio de 1 GB, ficheros de menos de 100 MB, unos 100 GB de tráfico al mes) | Despliegue rechazado o lento | Presupuesto de tamaño en CI; si el tráfico crece, pasar a Cloudflare Pages (también gratis) |
 | Licencias incompatibles con un uso comercial futuro | Retirar datos más adelante | Licencia obligatoria en metadatos; CI rechaza indicadores sin licencia o con NC sin marcar |
