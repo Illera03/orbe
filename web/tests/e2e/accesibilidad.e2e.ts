@@ -7,6 +7,7 @@ const json = (ruta: string) => JSON.parse(readFileSync(new URL(ruta, import.meta
 const es = json('../../src/i18n/es.json')
 const indicadores: { id: string; layer: string; unit: Record<string, string> }[] = json('../../../data/catalog.json').indicators
 const LENTO = { timeout: 30_000 }
+const ESPACIADO = '* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; line-height: 1.5 !important }'
 
 test.use({ viewport: { width: 1280, height: 800 }, locale: 'es-ES', colorScheme: 'dark', reducedMotion: 'reduce' })
 
@@ -39,12 +40,15 @@ test('F1: ríos y ciudades se listan por importancia y población, y la fila abr
   await expect(dialogo.getByRole('columnheader', { name: 'Población' })).toHaveAttribute('aria-sort', 'descending')
   await expect(dialogo).toContainText(es.table.visibleTop.replace('{{count}}', '100').replace('{{field}}', 'Población'))
   await expect(nombres).toHaveCount(100)
+  await expect(dialogo).not.toContainText(es.values.noData)
   expect((await axeWcag(page).analyze()).violations.map((v) => v.id)).toEqual([])
 
   await nombres.first().getByRole('button').focus()
   await page.keyboard.press('Enter')
   await expect(dialogo).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'São Paulo' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('button', { name: es.table.open })).toBeFocused()
 })
 
 for (const [width, height, tactil] of [[640, 400, false], [640, 360, false], [812, 375, true], [320, 256, false]] as const)
@@ -84,6 +88,35 @@ for (const [width, height, tactil] of [[640, 400, false], [640, 360, false], [81
     })
   })
 
+test.describe('F1 con el globo girando', () => {
+  test.use({ girar: true, reducedMotion: 'no-preference' })
+
+  test('la lista no cambia mientras está abierta', async ({ page }) => {
+    await page.goto('./?capas=ciudades')
+    await page.locator('#map[data-spinning]').waitFor()
+    await page.getByRole('button', { name: es.table.open }).click()
+    const nombres = page.getByRole('dialog').getByRole('rowheader')
+    await expect(nombres.nth(3)).toBeVisible(LENTO)
+    const antes = await nombres.allTextContents()
+    await page.waitForTimeout(8000)
+    await expect(page.locator('#map[data-spinning]')).toHaveCount(1)
+    expect(await nombres.allTextContents()).toEqual(antes)
+  })
+})
+
+test('F1: si las teselas fallaron, abrir la tabla otra vez las vuelve a pedir', async ({ page }) => {
+  await page.route('**/data/layers/rios.pmtiles', (r) => r.abort())
+  await page.goto('./?capas=rios&cam=-60,-5,4,0,0')
+  const abrir = page.getByRole('button', { name: es.table.open })
+  await abrir.click()
+  const dialogo = page.getByRole('dialog')
+  await expect(dialogo.getByRole('alert')).toHaveText(es.table.error, LENTO)
+  await page.unroute('**/data/layers/rios.pmtiles')
+  await page.keyboard.press('Escape')
+  await abrir.click()
+  await expect(dialogo.getByRole('rowheader', { name: 'Amazonas' })).toBeVisible(LENTO)
+})
+
 test.describe('F1 en móvil', () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true })
 
@@ -105,7 +138,7 @@ test.describe('F3: leyenda', () => {
       const largas = [...indicadores].sort((a, b) => b.unit[idioma].length - a.unit[idioma].length).slice(0, 7)
       const burbujas = indicadores.find((i) => i.layer === 'bubbles')!
       await page.goto(`./${idioma}/?indicador=${indicadores[0].id}`)
-      await page.addStyleTag({ content: '* { letter-spacing: 0.12em !important; word-spacing: 0.16em !important; line-height: 1.5 !important }' })
+      await page.addStyleTag({ content: ESPACIADO })
       for (const { id } of [...largas, burbujas]) {
         await page.evaluate((indicador) => {
           const url = new URL(location.href)
@@ -128,6 +161,15 @@ test.describe('F3: leyenda', () => {
       }
     }
     expect(cortadas).toEqual([])
+  })
+
+  test('«Ocultas en 3D» se lee entera a 660 px', async ({ page }) => {
+    await page.setViewportSize({ width: 660, height: 800 })
+    await page.goto('./?indicador=desempleo&capas=rios,ciudades,volcanes,aeropuertos,patrimonio&extrusion=1')
+    await page.addStyleTag({ content: ESPACIADO })
+    const nota = page.locator('.dock__note')
+    await expect(nota).toBeVisible()
+    expect(await nota.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true)
   })
 
   test('el botón de la clasificación no tapa la fuente desplegada', async ({ page }) => {
@@ -165,6 +207,21 @@ test('F5: Esc quita los datos del puntero y la explicación del 3D, que admite e
   }
   await page.keyboard.press('Escape')
   await expect(pista).toHaveCSS('opacity', '0')
+  // Un Esc, una sola cosa: con la ficha abierta, primero la explicación, tanto con el puntero como con el foco.
+  await page.goto('./?pais=ESP')
+  const ficha = page.getByRole('complementary')
+  await expect(ficha).toBeVisible()
+  await page.mouse.move(640, 400)
+  for (const mostrar of [() => boton.hover(), () => boton.focus()]) {
+    await mostrar()
+    await expect(pista).toHaveCSS('opacity', '1')
+    await page.keyboard.press('Escape')
+    await expect(pista).toHaveCSS('opacity', '0')
+    await expect(ficha).toBeVisible()
+    await page.mouse.move(640, 400)
+  }
+  await page.keyboard.press('Escape')
+  await expect(ficha).toHaveCount(0)
   await page.mouse.move(640, 400)
   await boton.hover()
   await expect(pista).toHaveCSS('opacity', '1')
@@ -244,3 +301,31 @@ test('F11: la clasificación enseña enteros los nombres largos', async ({ page 
   await expect(nombres.filter({ hasText: 'República Democrática del Congo' })).toHaveCount(1)
   expect(await nombres.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent))).toEqual([])
 })
+
+for (const [width, height] of [[667, 375], [740, 360]] as const)
+  test.describe(`móvil apaisado, ${width}×${height}`, () => {
+    test.use({ viewport: { width, height }, isMobile: true, hasTouch: true })
+
+    test('el deslizador del año conserva un ancho útil con capas y con el espaciado de 1.4.12', async ({ page }) => {
+      const mal: string[] = []
+      for (const idioma of ['es', 'en']) {
+        const largas = [...indicadores].sort((a, b) => b.unit[idioma].length - a.unit[idioma].length).slice(0, 4)
+        for (const { id } of [...largas, indicadores.find((i) => i.layer === 'bubbles')!]) {
+          await page.goto(`./${idioma}/?indicador=${id}&capas=rios,ciudades`)
+          await page.locator('.legend__bar, .legend .sizes__ref').first().waitFor()
+          await expect(page.locator('.overlays')).toBeVisible()
+          for (const espaciado of [false, true]) {
+            if (espaciado) await page.addStyleTag({ content: ESPACIADO })
+            const cabe = await page.evaluate(() => {
+              const dock = document.querySelector('.dock')!.getBoundingClientRect()
+              const anio = document.querySelector('.year__slider')!.getBoundingClientRect()
+              const stage = document.querySelector('.stage')!
+              return anio.width >= 90 && anio.right <= dock.right && stage.scrollWidth <= stage.clientWidth
+            })
+            if (!cabe) mal.push(`${id} (${idioma}${espaciado ? ', con espaciado' : ''})`)
+          }
+        }
+      }
+      expect(mal).toEqual([])
+    })
+  })
