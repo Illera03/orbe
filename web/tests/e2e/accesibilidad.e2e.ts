@@ -243,6 +243,8 @@ for (const colorScheme of ['dark', 'light'] as const)
       await page.goto('./?indicador=desempleo&extrusion=1')
       const activos = page.getByRole('banner').locator('button[aria-pressed="true"]')
       await expect(activos).toHaveCount(4)
+      // A mitad de la transición del fondo el contraste es otro.
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
       const contrastes = await activos.evaluateAll((botones) => {
         const lienzo = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
         const luz = (...capas: string[]) => {
