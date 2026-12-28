@@ -1,6 +1,11 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test as base, type Page } from '@playwright/test'
 
 export { expect }
+
+/** Con las etiquetas se activa también lo que axe trae apagado, como `target-size` (WCAG 2.5.8). */
+export const axeWcag = (page: Page) =>
+  new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
 
 /**
  * Para la rotación de entrada con una tecla sobre el mapa, sin mover la cámara ni el foco: mientras gira, MapLibre

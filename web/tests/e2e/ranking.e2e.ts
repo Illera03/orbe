@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from './mapa'
+import { axeWcag, expect, test } from './mapa'
 
 const json = (ruta: string) => JSON.parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'))
 const es = json('../../src/i18n/es.json')
@@ -72,7 +71,7 @@ test.describe('clasificación en escritorio', () => {
     await expect(fila).toHaveAttribute('data-hovered', 'true')
     expect(await tooltip.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none')
 
-    const { violations } = await new AxeBuilder({ page }).analyze()
+    const { violations } = await axeWcag(page).analyze()
     expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
 
     // En inglés cambian título, filas y pie.
@@ -109,7 +108,7 @@ test.describe('clasificación en móvil', () => {
     await expect(page.getByRole('region', { name: vida.name.es })).toBeHidden()
     const hoja = (await page.locator('.ranking').boundingBox())!
     expect(hoja.height / 812).toBeLessThan(0.6)
-    const { violations } = await new AxeBuilder({ page }).analyze()
+    const { violations } = await axeWcag(page).analyze()
     expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
 
     const antes = (await camara(page)).join()

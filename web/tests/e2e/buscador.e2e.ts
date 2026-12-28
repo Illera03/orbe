@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { expect, test } from './mapa'
-import AxeBuilder from '@axe-core/playwright'
+import { axeWcag, expect, test } from './mapa'
 
 const textos = (lng: string) =>
   JSON.parse(readFileSync(new URL(`../../src/i18n/${lng}.json`, import.meta.url), 'utf8'))
@@ -70,7 +69,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 640 
       await page.getByRole('option').first().waitFor()
       await page.keyboard.press('ArrowDown')
       await expect(page.getByRole('option').first()).toHaveAttribute('aria-selected', 'true')
-      const { violations } = await new AxeBuilder({ page }).analyze()
+      const { violations } = await axeWcag(page).analyze()
       expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
     })
   })
@@ -113,7 +112,7 @@ test.describe('buscador de indicadores', () => {
     await caja.fill('esperanza')
     const grupo = page.getByRole('group', { name: t.groups.indicator })
     await expect(grupo.getByRole('option').first()).toHaveText(/^Esperanza de vida/)
-    const { violations } = await new AxeBuilder({ page }).analyze()
+    const { violations } = await axeWcag(page).analyze()
     expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')

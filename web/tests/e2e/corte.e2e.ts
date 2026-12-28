@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from './mapa'
+import { axeWcag, expect, test } from './mapa'
 
 // Corte vertical de M2 de punta a punta (QA-4). Lo fino de cada pieza está en su propia e2e; aquí, que encajen.
 const json = (ruta: string) => JSON.parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'))
@@ -31,7 +30,7 @@ const pintado = (page: Page, año: number) =>
   expect(page.locator('#map')).toHaveAttribute('data-choropleth', `esperanza-vida:${año}`, { timeout: 30_000 })
 
 async function sinErroresAxe(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze()
+  const { violations } = await axeWcag(page).analyze()
   const graves = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
   expect(graves.map((v) => `${v.id}: ${v.help}`)).toEqual([])
 }

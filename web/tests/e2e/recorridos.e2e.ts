@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from './mapa'
+import { axeWcag, expect, test } from './mapa'
 
 // Recorridos de M3 (QA-7): enlace compartido con todos los parámetros y navegación por el historial.
 const json = (ruta: string) => JSON.parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'))
@@ -46,7 +45,7 @@ test('un enlace con todos los parámetros reproduce la vista sin tocar la URL', 
   await expect(ficha.locator('.country__active')).toContainText(`${vida.unit.en} in 1990`)
   await expect(ficha.locator('.country__plot svg')).toHaveCount(3, LENTO)
   // La ficha en español ya pasa axe en ficha.e2e.ts.
-  const { violations } = await new AxeBuilder({ page }).analyze()
+  const { violations } = await axeWcag(page).analyze()
   expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
 
   expect(new URL(page.url()).search).toBe(consulta)

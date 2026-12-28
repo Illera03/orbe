@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, test } from './mapa'
-import AxeBuilder from '@axe-core/playwright'
+import { axeWcag, expect, test } from './mapa'
 
 const json = (ruta: string) => JSON.parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'))
 const es = json('../../src/i18n/es.json')
@@ -28,7 +27,7 @@ test.describe('catálogo en escritorio', () => {
     await expect(ficha).toContainText(vida.unit.es)
     await expect(ficha).toContainText(vida.license.attribution)
 
-    const { violations } = await new AxeBuilder({ page }).analyze()
+    const { violations } = await axeWcag(page).analyze()
     const graves = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
     expect(graves.map((v) => `${v.id}: ${v.help}`)).toEqual([])
 
@@ -160,7 +159,7 @@ test.describe('catálogo en móvil, claro y en inglés', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
     await page.getByRole('button', { name: en.catalog.title }).click()
     await expect(page.getByRole('button', { name: vida.name.en })).toBeVisible()
-    const { violations } = await new AxeBuilder({ page }).analyze()
+    const { violations } = await axeWcag(page).analyze()
     const graves = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
     expect(graves.map((v) => `${v.id}: ${v.help}`)).toEqual([])
   })
