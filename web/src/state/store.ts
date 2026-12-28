@@ -100,7 +100,7 @@ function initialTheme(): ThemeName {
   return globalThis.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
 }
 
-const urlAtStart = (): UrlState => parseUrl(globalThis.location?.search ?? '')
+const urlAtStart = (): UrlState => parseUrl(globalThis.location?.search ?? '', globalThis.location?.pathname)
 
 function initialLanguage(): Language {
   const fromUrl = urlAtStart().language

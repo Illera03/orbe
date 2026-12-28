@@ -18,6 +18,7 @@ async function loadStore() {
 }
 
 beforeEach(() => {
+  vi.stubEnv('BASE_URL', '/orbe/')
   storage = new Map()
 })
 afterEach(() => {
@@ -47,6 +48,20 @@ describe('store', () => {
     expect(store.getState().language).toBe('es')
     store.getState().setLanguage('en')
     expect((await loadStore()).getState().language).toBe('en')
+  })
+
+  it('idioma: `idioma=`, luego la ruta, lo guardado y el navegador', async () => {
+    stubBrowser({ languages: ['en-US'] })
+    const at = async (pathname: string, search = '') => {
+      vi.stubGlobal('location', { pathname, search })
+      return (await loadStore()).getState().language
+    }
+    expect(await at('/orbe/')).toBe('en')
+    storage.set('orbe.language', 'es')
+    expect(await at('/orbe/')).toBe('es')
+    expect(await at('/orbe/en/')).toBe('en')
+    expect(await at('/orbe/en/', '?idioma=es')).toBe('es')
+    expect(await at('/orbe/en/', '?idioma=fr')).toBe('en')
   })
 
   it('funciona sin localStorage (lanza al acceder)', async () => {

@@ -47,7 +47,7 @@ export function FeaturedMaps() {
       <ul className="featured__list">
         {featured.map(({ id, question, url }) => (
           <li key={id} className="featured__item">
-            <a className="featured__card" href={`${url}&idioma=${language}`} onFocus={onFocus} onClick={(e) => onClick(e, url)}>
+            <a className="featured__card" href={`${import.meta.env.BASE_URL}${language}/${url}`} onFocus={onFocus} onClick={(e) => onClick(e, url)}>
               <img
                 className="featured__image"
                 src={`${import.meta.env.BASE_URL}destacados/${id}-${theme}.webp`}

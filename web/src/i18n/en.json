@@ -3,6 +3,15 @@
     "title": "Orbe",
     "tagline": "A data atlas of the world"
   },
+  "seo": {
+    "description": "Explore the world’s countries on an interactive globe: population, economy, health and climate, plus live earthquakes, rankings and country profiles. Free, with open sources.",
+    "imageAlt": "Globe with countries shaded by life expectancy, under the title “Orbe, a data atlas of the world”."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "message": "This address doesn’t exist or has changed.",
+    "home": "Go to the map"
+  },
   "topbar": {
     "language": "Language",
     "languages": {

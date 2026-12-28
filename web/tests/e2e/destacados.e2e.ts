@@ -36,7 +36,7 @@ test.describe('tarjetas destacadas en escritorio', () => {
     await expect(grupo(page).getByRole('link')).toHaveCount(tarjetas.length)
     const antes = await entradas(page)
     const enlace = grupo(page).getByRole('link', { name: co2.question.es })
-    await expect(enlace).toHaveAttribute('href', `${co2.url}&idioma=es`)
+    await expect(enlace).toHaveAttribute('href', `/orbe/es/${co2.url}`)
     await enlace.focus()
     await page.keyboard.press('Enter')
 

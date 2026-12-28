@@ -1,6 +1,6 @@
 import { useOverlayStore, type OverlayFeature } from '../map/overlays'
 import { applyUrlState, useAppStore, type AppState } from './store'
-import { parseUrl, serializeUrl } from './url'
+import { parseUrl, pathLanguage, serializeUrl } from './url'
 
 /** Cambios que crean una entrada en el historial; año y cámara solo reescriben la actual. */
 const DISCRETE = ['indicatorId', 'selectedCountry', 'mode', 'language', 'projection', 'overlays', 'overlayVariants', 'extrusion'] as const
@@ -53,7 +53,12 @@ export function withoutHistory(change: () => void): void {
   }
 }
 
-function urlOf(s: AppState): string {
+/**
+ * URL del estado. El idioma va en la ruta (`/es/`, `/en/`) y sin `idioma`. La raíz, que no redirige, lo lleva en `idioma`
+ * para que un enlace muestre el de quien lo comparte, hasta que se cambia de idioma (`toLanguagePath`).
+ */
+function urlOf(s: AppState, toLanguagePath = false): string {
+  const inPath = toLanguagePath || !!pathLanguage(location.pathname)
   const meta = s.catalog?.indicators.find((i) => i.id === s.indicatorId)
   const query = serializeUrl(
     {
@@ -62,8 +67,7 @@ function urlOf(s: AppState): string {
       mode: s.mode,
       camera: s.camera,
       country: s.selectedCountry,
-      // Siempre explícito: un enlace muestra el idioma de quien lo comparte, no el del navegador de quien lo abre.
-      language: s.language,
+      language: inPath ? null : s.language,
       projection: s.projection,
       overlays: s.overlays,
       overlayVariants: s.overlayVariants,
@@ -71,7 +75,8 @@ function urlOf(s: AppState): string {
     },
     location.search,
   )
-  return `${location.pathname}${query}${location.hash}`
+  const path = inPath ? `${import.meta.env.BASE_URL}${s.language}/` : location.pathname
+  return `${path}${query}${location.hash}`
 }
 
 /**
@@ -112,7 +117,7 @@ export function startUrlSync(): () => void {
   restoreFeature()
   const unsubscribe = useAppStore.subscribe((s, prev) => {
     if (!s.catalog || applying) return
-    const url = urlOf(s)
+    const url = urlOf(s, !!prev.catalog && s.language !== prev.language)
     // Al llegar las capas solo se quitan de la URL los ids que no existen: tampoco es una navegación.
     if (prev.catalog && s.layers === prev.layers && !replacing && DISCRETE.some((k) => s[k] !== prev[k])) {
       // Otro país cierra la ficha del elemento, pero App lo hace después de esto: ya no va en la entrada.
@@ -137,7 +142,7 @@ export function startUrlSync(): () => void {
   const onPopState = () => {
     applying = true
     try {
-      applyUrlState(parseUrl(location.search))
+      applyUrlState(parseUrl(location.search, location.pathname))
       restoreFeature()
     } finally {
       applying = false

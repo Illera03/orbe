@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "postbuild": "node tests/seo-dist.mjs",
     "preview": "vite preview",
     "imagen-social": "node tests/imagen-social.mjs",
     "lint": "eslint .",
