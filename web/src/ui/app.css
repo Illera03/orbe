@@ -177,6 +177,8 @@ body {
 .toggle__button[aria-pressed='true'],
 .topbar__action[aria-pressed='true'] {
   background: var(--color-control-active-bg);
+  /* El tinte solo da 1,2:1: el contorno, del color del texto activo, es lo que dice cuál está puesto (WCAG 1.4.11). */
+  box-shadow: inset 0 0 0 var(--border-width) currentcolor;
   color: var(--color-control-active-text);
   font-weight: var(--font-weight-strong);
 }
@@ -1375,13 +1377,25 @@ body {
   pointer-events: none;
 }
 
-.topbar__action:focus-visible + .topbar__hint {
+/* Cubre el hueco hasta el botón: se puede llevar el puntero a la explicación sin que desaparezca (WCAG 1.4.13). */
+.topbar__hint::before {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: calc(var(--space-2) + var(--border-width));
+  content: '';
+}
+
+.topbar__action:focus-visible + .topbar__hint:not([data-dismissed]) {
   opacity: 1;
+  pointer-events: auto;
 }
 
 @media (hover: hover) {
-  .topbar__action:hover + .topbar__hint {
+  .topbar__extrusion:hover .topbar__hint:not([data-dismissed]) {
     opacity: 1;
+    pointer-events: auto;
   }
 }
 
@@ -1414,6 +1428,11 @@ body {
 
   .topbar {
     justify-content: flex-end;
+  }
+
+  /* Aquí el hueco incluye el relleno de la barra. */
+  .topbar__hint::before {
+    height: calc(var(--space-2) + var(--space-1) + var(--border-width) * 2);
   }
 }
 

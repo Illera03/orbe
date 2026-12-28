@@ -1,10 +1,10 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { canExtrude, useAppStore } from '../state/store'
 
 /**
  * Botón de los países en 3D. Si no se puede, sigue admitiendo el foco (`aria-disabled`) para dar su explicación, que se ve
- * al señalarlo, enfocarlo o pulsarlo; la preferencia (`aria-pressed`) no se pierde.
+ * al señalarlo, enfocarlo o pulsarlo, y que Esc quita hasta la próxima vez (WCAG 1.4.13); la preferencia (`aria-pressed`) no se pierde.
  */
 export function ExtrusionButton() {
   const { t } = useTranslation()
@@ -12,10 +12,17 @@ export function ExtrusionButton() {
   const extrusion = useAppStore((s) => s.extrusion)
   const setExtrusion = useAppStore((s) => s.setExtrusion)
   const [shown, setShown] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
   const hintId = useId()
   const hint = canExtrude(meta) ? null : t(meta ? 'extrusion.diverging' : 'extrusion.noIndicator')
+  // En la ventana: al señalarlo, el foco está en otro sitio.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && setDismissed(true)
+    addEventListener('keydown', onKeyDown)
+    return () => removeEventListener('keydown', onKeyDown)
+  }, [])
   return (
-    <span className="topbar__extrusion">
+    <span className="topbar__extrusion" onPointerEnter={() => setDismissed(false)}>
       <button
         type="button"
         className="topbar__action"
@@ -29,7 +36,9 @@ export function ExtrusionButton() {
           // Safari no enfoca los botones al pulsarlos, y sin foco no llegaría el `blur` que quita la explicación.
           e.currentTarget.focus()
           setShown(true)
+          setDismissed(false)
         }}
+        onFocus={() => setDismissed(false)}
         onBlur={() => setShown(false)}
         onKeyDown={(e) => {
           if (e.key !== 'Escape' || !shown) return
@@ -50,7 +59,7 @@ export function ExtrusionButton() {
         </svg>
       </button>
       {hint && (
-        <span id={hintId} className="topbar__hint panel" data-shown={shown || undefined}>
+        <span id={hintId} className="topbar__hint panel" data-shown={shown || undefined} data-dismissed={dismissed || undefined}>
           {hint}
         </span>
       )}
