@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
-import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from './mapa'
+import { axeWcag, expect, test } from './mapa'
 
 const json = (lng: string) => JSON.parse(readFileSync(new URL(`../../src/i18n/${lng}.json`, import.meta.url), 'utf8'))
 const textos = { es: json('es'), en: json('en') }
@@ -51,7 +50,7 @@ for (const colorScheme of ['dark', 'light'] as const)
       await page.goto('./404.html')
       await expect(page.getByRole('heading')).toHaveText(textos.en.notFound.title)
       await expect(page.locator('html')).toHaveAttribute('lang', 'en')
-      const { violations } = await new AxeBuilder({ page }).analyze()
+      const { violations } = await axeWcag(page).analyze()
       expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
       await page.getByRole('link', { name: textos.en.notFound.home }).click()
       await expect(page).toHaveURL(/\/orbe\/en\//)

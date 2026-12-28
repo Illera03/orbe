@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Locator, Page } from '@playwright/test'
-import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from './mapa'
+import { axeWcag, expect, test } from './mapa'
 
 const json = (ruta: string) => JSON.parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'))
 const es = json('../../src/i18n/es.json')
@@ -9,7 +8,7 @@ const en = json('../../src/i18n/en.json')
 const poblacion = json('../../../data/catalog.json').indicators.find((i: { id: string }) => i.id === 'poblacion')
 
 async function sinErroresAxe(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze()
+  const { violations } = await axeWcag(page).analyze()
   expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
 }
 

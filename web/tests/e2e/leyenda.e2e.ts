@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { expect, test } from './mapa'
-import AxeBuilder from '@axe-core/playwright'
+import { axeWcag, expect, test } from './mapa'
 
 const json = (ruta: string) => JSON.parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'))
 const es = json('../../src/i18n/es.json')
@@ -13,7 +12,7 @@ const pintado = (page: Page, año: number) =>
   expect(page.locator('#map')).toHaveAttribute('data-choropleth', `esperanza-vida:${año}`, { timeout: 30_000 })
 
 async function graves(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).analyze()
+  const { violations } = await axeWcag(page).analyze()
   return violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.help}`)
 }
 

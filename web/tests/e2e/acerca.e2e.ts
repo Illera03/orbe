@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs'
-import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from './mapa'
+import { axeWcag, expect, test } from './mapa'
 
 const json = (f: string) => JSON.parse(readFileSync(new URL(`../../src/i18n/${f}.json`, import.meta.url), 'utf8'))
 const app = { es: json('es'), en: json('en') }
@@ -59,7 +58,7 @@ for (const tema of ['dark', 'light'] as const)
         await expect(page.locator('html')).toHaveCSS('color-scheme', tema)
         for (const resumen of await page.locator('summary').all()) await resumen.click()
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
-        const { violations } = await new AxeBuilder({ page }).analyze()
+        const { violations } = await axeWcag(page).analyze()
         expect(violations.map((v) => `${v.id}: ${v.help}`)).toEqual([])
       }
     })

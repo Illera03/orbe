@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs'
-import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { expect, test } from './mapa'
+import { axeWcag, expect, test } from './mapa'
 
 // Cruces de M4 (QA-9): los países en 3D con las capas, sus fichas, la reproducción y el mapa interior.
 const es = JSON.parse(readFileSync(new URL('../../src/i18n/es.json', import.meta.url), 'utf8'))
@@ -12,7 +11,7 @@ const quieto = (page: Page) => page.locator('#map[data-idle]').waitFor(LENTO)
 const elevado = (page: Page) => expect(mapa(page)).toHaveAttribute('data-extruded', /^\d{3}$/, LENTO)
 
 async function axe(page: Page, donde: string) {
-  const { violations } = await new AxeBuilder({ page }).analyze()
+  const { violations } = await axeWcag(page).analyze()
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`), donde).toEqual([])
 }
 
