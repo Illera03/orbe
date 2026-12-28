@@ -23,7 +23,8 @@ module.exports = {
         ...(desktop ? { preset: 'desktop' } : {}),
         // Chrome sin sandbox en el runner de Linux y con WebGL por software: ya no lo activa solo cuando falta la GPU, y
         // sin él se mediría el aviso de «sin WebGL2» en vez del mapa (lo comprueba tests/lighthouse-resumen.mjs).
-        chromeFlags: '--no-sandbox --enable-unsafe-swiftshader',
+        chromeFlags: `--no-sandbox --enable-unsafe-swiftshader ${process.env.TMP_FLAGS ?? ''}`,
+        ...(process.env.TMP_WAIT ? { maxWaitForLoad: Number(process.env.TMP_WAIT) } : {}),
       },
     },
     assert: {

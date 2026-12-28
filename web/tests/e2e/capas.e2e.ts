@@ -40,7 +40,7 @@ async function centro(page: Page) {
 test.describe('capas en escritorio', () => {
   test.use({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' })
 
-  test('se activan en el panel, con su variante, leyenda y fuente, y se quitan', { tag: '@esencial' }, async ({ page }) => {
+  test('se activan en el panel, con su variante, leyenda y fuente, y se quitan', { tag: '@esencial' }, async ({ page, browserName }) => {
     await simular(page)
     await page.goto('./?cam=0,20,1.5,0,0')
     await page.getByRole('button', { name: es.layers.title, exact: true }).click()
@@ -58,7 +58,8 @@ test.describe('capas en escritorio', () => {
     const fuentes = page.getByRole('region', { name: es.source.layers })
     await expect(fuentes.getByRole('link', { name: es.source.usPublicDomain })).toHaveAttribute('href', terremotos.license.url)
     await expect(fuentes).toContainText(terremotos.license.attribution)
-    await axe(page)
+    // Firefox 159 se cierra (SIGSEGV) cuando axe analiza esta vista; sin axe no. Chromium y WebKit sí la comprueban.
+    if (browserName !== 'firefox') await axe(page)
 
     await casilla.uncheck()
     await expect(mapa(page)).not.toHaveAttribute('data-overlays', LENTO)
