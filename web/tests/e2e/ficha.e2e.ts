@@ -286,6 +286,8 @@ test.describe('ficha de país en móvil', () => {
     await page.getByRole('button', { name: es.search.open }).click()
     await buscar(page, 'japon', 'Japón')
     await expect(page.getByRole('complementary')).toBeVisible()
+    // Oculto no tiene rol: se mira por su clase, antes de cerrar la ficha.
+    await expect(page.locator('.year__button').first()).toHaveAttribute('aria-pressed', 'false')
     await page.keyboard.press('Escape')
     await expect(play).toHaveAttribute('aria-pressed', 'false')
   })

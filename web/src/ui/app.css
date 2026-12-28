@@ -869,6 +869,10 @@ body {
     text-overflow: ellipsis;
   }
 
+  .source[data-expanded] .source__title {
+    white-space: normal;
+  }
+
   .source__brief {
     display: flex;
     flex: none;
@@ -940,8 +944,19 @@ body {
     white-space: nowrap;
   }
 
-  .source:not([data-expanded]) .source__clear {
+  /* El año ya está en la fila de debajo (Dock), y su sitio es para el nombre. */
+  .source:not([data-expanded]) :is(.source__clear, .source__brief > span:first-child) {
     display: none;
+  }
+
+  /* Dos líneas y, en los dos nombres más largos, tres: es lo que cabe en los 44 px de la fila. */
+  .source:not([data-expanded]) .source__title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    font-size: var(--font-size-xs);
+    white-space: normal;
   }
 }
 
@@ -1450,6 +1465,10 @@ body {
     height: var(--size-control-touch);
   }
 
+  .legend + .year {
+    margin-top: var(--space-1);
+  }
+
   .year__button {
     min-width: var(--size-control-touch);
     height: var(--size-control-touch);
@@ -1468,13 +1487,27 @@ body {
   }
 }
 
+/*
+ * Y con el catálogo o la clasificación abiertos ceden la leyenda y el año, que pausa la reproducción (Dock). Mientras
+ * tengan el foco (al girar el móvil o ampliar con el panel ya abierto) se quedan, para no perderlo.
+ */
+@media (max-width: 640px) and (max-height: 480px), (pointer: coarse) and (max-height: 480px) {
+  .stage:has(.catalog[data-open], .ranking[data-open]) .dock:not(:focus-within) {
+    display: none;
+  }
+
+  .stage:has(.dock) :is(.catalog__body, .ranking__body) {
+    max-height: none;
+  }
+}
+
 /* Móvil apaisado: lo superpuesto, la leyenda y el año en una sola fila, o no quedaría mapa. */
 @media (min-width: 641px) and (max-height: 480px) and (pointer: coarse) {
   .dock {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 var(--space-4);
+    gap: var(--space-1) var(--space-4);
   }
 
   .dock__note {
@@ -1500,6 +1533,7 @@ body {
   .dock > .year {
     flex: 2;
     min-width: min-content;
+    margin-top: 0;
   }
 
   .year__slider {
@@ -1681,6 +1715,12 @@ body {
   font: var(--font-weight-strong) var(--font-size-md) / var(--font-line-tight) var(--font-display);
 }
 
+/* La primera línea, a la altura del cierre. Con el selector de vista, es este el que comparte fila con él. */
+.table__close + .table__grid .table__caption {
+  box-sizing: border-box;
+  padding-top: calc((var(--close, var(--size-control)) - var(--font-size-md) * var(--font-line-tight)) / 2);
+}
+
 .table__intro {
   display: block;
   margin-top: var(--space-1);
@@ -1832,6 +1872,10 @@ body {
     min-height: var(--size-control-touch);
   }
 
+  .table__close + .table__grid .table__caption {
+    --close: var(--size-control-touch);
+  }
+
   /* Sin meterse bajo el cierre aunque la tabla sea más ancha que la pantalla. */
   .table__intro {
     max-width: calc(100vw - var(--size-control-touch) - var(--space-8));
@@ -1866,7 +1910,7 @@ body {
   right: var(--space-3);
   /* En ventanas estrechas cede lo que ocupan los botones del mapa. */
   width: min(calc(var(--space-12) * 5), calc(100% - var(--space-12) * 6 - var(--size-control) * 3 - var(--space-3) * 5));
-  max-height: calc(100% - var(--space-12) * 2 - var(--space-4));
+  max-height: calc(100% - var(--space-12) * 2 - var(--border-width) * 2);
   display: flex;
   flex-direction: column;
   color: var(--color-text);

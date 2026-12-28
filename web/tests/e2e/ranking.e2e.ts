@@ -87,6 +87,16 @@ test.describe('clasificación en escritorio', () => {
   })
 })
 
+for (const [width, height] of [[1280, 800], [1440, 900]] as const)
+  test(`acaba a la altura de la columna izquierda y de la leyenda a ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await abrir(page)
+    await expect(page.locator('.ranking__row').first()).toBeVisible()
+    const abajo = (selector: string) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().bottom)
+    expect(await abajo('.ranking')).toBeCloseTo(await abajo('.source'), 0)
+    expect(await abajo('.ranking')).toBeCloseTo(await abajo('.dock'), 0)
+  })
+
 test.describe('clasificación en móvil', () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, locale: 'es-ES' })
 
