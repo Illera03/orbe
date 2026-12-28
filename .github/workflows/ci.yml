@@ -29,21 +29,63 @@ jobs:
         run: |
           uv sync --directory pipeline --locked
           uv run --directory pipeline pytest
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund # la auditoría llega a tardar más de un minuto y aquí nadie la lee
       - run: npm run lint
       - run: npm test
       - run: npm run build
       - name: Presupuesto de JS inicial (500 KB gzip)
         run: node tests/presupuesto-js.mjs
 
-  # Comprobaciones lentas (D41): Lighthouse, e2e y capturas. En los PR avisan sin bloquear el merge;
-  # en main se ejecutan tras integrar y un rojo se arregla en el momento. En tres partes paralelas: en fila rozaban los
-  # 20 min en un runner lento.
+  # Pensado como check obligatorio: sin `needs`, `if` ni filtros por ruta, para que siempre se ejecute e informe (un job
+  # saltado cuenta como superado y uno filtrado se queda pendiente). Umbrales en lighthouserc.cjs (D39).
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Lighthouse escritorio
+        run: npx lhci autorun --config=lighthouserc.cjs
+        env:
+          LH_FORM: desktop
+      - name: Lighthouse móvil
+        if: ${{ !cancelled() }}
+        run: npx lhci autorun --config=lighthouserc.cjs
+        env:
+          LH_FORM: mobile
+      # También falla si la portada se midió sin mapa.
+      - name: Resumen
+        if: ${{ !cancelled() }}
+        run: node tests/lighthouse-resumen.mjs >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse
+          path: web/lighthouse/
+          retention-days: 14
+
+  # Comprobaciones lentas (D41): e2e y capturas. En los PR avisan sin bloquear el merge; en main se ejecutan tras
+  # integrar y un rojo se arregla en el momento. Chromium va en dos partes porque en una rozaba los 20 min.
   pesado:
+    name: pesado (${{ matrix.parte }})
     strategy:
       fail-fast: false
       matrix:
-        parte: [chromium, webkit, lighthouse-capturas]
+        include:
+          - { parte: chromium-1, navegador: chromium, orden: --project=chromium --shard=1/2 }
+          - { parte: chromium-2, navegador: chromium, orden: --project=chromium --shard=2/2 }
+          - { parte: webkit, navegador: webkit, orden: --project=webkit }
+          - { parte: firefox, navegador: firefox, orden: --project=firefox --headed, lanzador: xvfb-run -a }
+          - { parte: capturas, navegador: chromium, orden: --project=capturas }
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -56,47 +98,22 @@ jobs:
           node-version-file: web/.nvmrc
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
-      # Aserciones con los umbrales de lighthouserc.cjs (D39).
-      - name: Lighthouse escritorio
-        if: ${{ matrix.parte == 'lighthouse-capturas' }}
-        run: npx lhci autorun --config=lighthouserc.cjs
-        env:
-          LH_FORM: desktop
-      - name: Lighthouse móvil
-        if: ${{ !cancelled() && matrix.parte == 'lighthouse-capturas' }}
-        run: npx lhci autorun --config=lighthouserc.cjs
-        env:
-          LH_FORM: mobile
-      - if: ${{ !cancelled() && matrix.parte == 'lighthouse-capturas' }}
-        run: node tests/lighthouse-resumen.mjs >> "$GITHUB_STEP_SUMMARY"
-      - if: ${{ !cancelled() && matrix.parte == 'lighthouse-capturas' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: lighthouse
-          path: web/lighthouse/
-          retention-days: 14
-      # Las capturas corren aunque Lighthouse dé rojo, para no ocultar sus fallos.
       - name: Versión de Playwright
-        if: ${{ !cancelled() }}
         id: pw
         run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - if: ${{ !cancelled() }}
-        uses: actions/cache@v6
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.parte == 'webkit' && 'webkit' || 'chromium' }}
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ matrix.navegador }}
       # Con caché solo se instalan las dependencias del sistema; sin ella, también los navegadores.
-      - if: ${{ !cancelled() }}
-        run: npx playwright install --with-deps ${{ matrix.parte == 'webkit' && 'webkit' || 'chromium' }}
+      - run: npx playwright install --with-deps ${{ matrix.navegador }}
         timeout-minutes: 8
+      # Firefox sin ventana no da WebGL2 en el runner; con ventana, bajo Xvfb, pinta el mapa por software (llvmpipe).
       # Traza de los fallos (con los tiempos de cada paso) en el artefacto informe-playwright-<parte>.
-      - if: ${{ !cancelled() && matrix.parte != 'lighthouse-capturas' }}
-        run: npx playwright test --project=${{ matrix.parte }} --trace=retain-on-failure
-      - if: ${{ !cancelled() && matrix.parte == 'lighthouse-capturas' }}
-        run: npm run capturas
-      - if: ${{ !cancelled() && matrix.parte == 'lighthouse-capturas' }}
+      - run: ${{ matrix.lanzador }} npx playwright test ${{ matrix.orden }} --trace=retain-on-failure
+      - if: ${{ !cancelled() && matrix.parte == 'capturas' }}
         uses: actions/upload-artifact@v7
         with:
           name: capturas

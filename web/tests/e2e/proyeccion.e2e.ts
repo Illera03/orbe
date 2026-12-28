@@ -5,7 +5,7 @@ const es = JSON.parse(readFileSync(new URL('../../src/i18n/es.json', import.meta
 
 test.use({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' })
 
-test('el botón alterna globo y plano sin perder la cámara y el tema conserva la proyección', async ({ page }) => {
+test('el botón alterna globo y plano sin perder la cámara y el tema conserva la proyección', { tag: '@esencial' }, async ({ page }) => {
   await page.goto('./')
   const mapa = page.locator('#map')
   const idle = () => page.locator('#map[data-idle]').waitFor({ timeout: 30_000 })

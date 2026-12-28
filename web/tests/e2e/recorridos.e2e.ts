@@ -52,7 +52,7 @@ test('un enlace con todos los parámetros reproduce la vista sin tocar la URL', 
   expect(await entradas(page)).toBe(await page.evaluate(() => (window as unknown as { alEntrar: number }).alEntrar))
 })
 
-test('atrás y adelante por indicador, país, año e idioma devuelven cada estado', async ({ page }) => {
+test('atrás y adelante por indicador, país, año e idioma devuelven cada estado', { tag: '@esencial' }, async ({ page }) => {
   await page.goto('./?indicador=poblacion&cam=0,20,2,0,0&idioma=es')
   const mapa = page.locator('#map')
   const año = page.locator('.year__slider')

@@ -56,7 +56,7 @@ async function quieto(page: Page, año: string) {
   expect(page.url()).toBe(url)
 }
 
-test('reproduce a 2×, pausa con Espacio y deja una sola entrada en el historial', async ({ page }) => {
+test('reproduce a 2×, pausa con Espacio y deja una sola entrada en el historial', { tag: '@esencial' }, async ({ page }) => {
   const c = await cargar(page, '', 2000)
 
   await c.play.click()
