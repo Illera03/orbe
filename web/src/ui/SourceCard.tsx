@@ -6,6 +6,7 @@ import { useActiveOverlays, type ActiveOverlay } from './activeOverlays'
 import { ExportButtons } from './ExportButtons'
 import { yearFormat } from './fields'
 import { licenseName } from './licenseName'
+import { focusFallback } from './LoadError'
 
 /** Fuentes del indicador activo y de todo lo superpuesto; nada sin ninguno. */
 export function SourceCard() {
@@ -14,11 +15,12 @@ export function SourceCard() {
   return meta || overlays.length ? <SourceCardView meta={meta} overlays={overlays} /> : null
 }
 
-export function ExternalLink({ href, children }: { href: string; children: ReactNode }) {
+/** `lang`: idioma del texto, si no es el de la página; el aviso de la otra pestaña va siempre en el de la página. */
+export function ExternalLink({ href, lang, children }: { href: string; lang?: string; children: ReactNode }) {
   const { t } = useTranslation()
   return (
     <a href={href} target="_blank" rel="noreferrer">
-      {children}
+      <span lang={lang}>{children}</span>
       <span className="visually-hidden"> {t('source.newTab')}</span>
     </a>
   )
@@ -48,6 +50,11 @@ function SourceCardView({ meta, overlays }: { meta?: IndicatorMeta; overlays: Ac
   const accessedFormat = new Intl.DateTimeFormat(language, { dateStyle: 'long', timeZone: 'UTC' })
   const clearIndicator = useAppStore((s) => s.clearIndicator)
   const [expanded, setExpanded] = useState(false)
+  const onClear = () => {
+    clearIndicator()
+    // El botón desaparece con el indicador: el foco no debe caer en <body>.
+    focusFallback()
+  }
   const license = meta && <LicenseLink license={meta.license} />
 
   return (
@@ -75,7 +82,7 @@ function SourceCardView({ meta, overlays }: { meta?: IndicatorMeta; overlays: Ac
           </svg>
         </button>
         {meta && (
-          <button type="button" className="source__clear" aria-label={t('source.clear')} title={t('source.clear')} onClick={clearIndicator}>
+          <button type="button" className="source__clear" aria-label={t('source.clear')} title={t('source.clear')} onClick={onClear}>
             <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
@@ -89,7 +96,7 @@ function SourceCardView({ meta, overlays }: { meta?: IndicatorMeta; overlays: Ac
               <div>
                 <dt>{t('source.source')}</dt>
                 <dd>
-                  <ExternalLink href={meta.source.url}>{meta.source.name}</ExternalLink>
+                  <ExternalLink href={meta.source.url} lang="en">{meta.source.name}</ExternalLink>
                 </dd>
               </div>
               <div>
@@ -118,7 +125,7 @@ function SourceCardView({ meta, overlays }: { meta?: IndicatorMeta; overlays: Ac
                 {o.year !== undefined && ` · ${t('layers.dataFrom', { year: yearFormat(language)(o.year) })}`}
                 {o.year === undefined && o.layer?.source.accessed && ` · ${t('source.accessed', { date: accessedFormat.format(new Date(o.layer.source.accessed)) })}`}
                 <br />
-                <ExternalLink href={o.source.url}>{o.source.name}</ExternalLink> · <LicenseLink license={o.license} />
+                <ExternalLink href={o.source.url} lang="en">{o.source.name}</ExternalLink> · <LicenseLink license={o.license} />
                 <span className="source__attribution" lang="en">
                   {o.license.attribution}
                 </span>

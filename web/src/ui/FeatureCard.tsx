@@ -71,7 +71,7 @@ export function FeatureCard({ feature }: { feature: OverlayFeature }) {
       </header>
       <FeatureRows rows={rows} />
       <p className="feature__source">
-        <ExternalLink href={layer.source.url}>{layer.source.name}</ExternalLink> · <LicenseLink license={layer.license} />
+        <ExternalLink href={layer.source.url} lang="en">{layer.source.name}</ExternalLink> · <LicenseLink license={layer.license} />
       </p>
     </aside>
   )
