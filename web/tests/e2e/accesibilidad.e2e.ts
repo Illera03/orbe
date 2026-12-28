@@ -132,9 +132,9 @@ test.describe('F3: leyenda', () => {
   test.use({ viewport: { width: 320, height: 640 } })
 
   // Las de unidad más larga y las burbujas, con el espaciado de texto de 1.4.12, que ocupa más que el normal.
-  test('ninguna se corta a 320, 375 ni 660 px, en los dos idiomas', async ({ page }) => {
-    const cortadas: string[] = []
-    for (const idioma of ['es', 'en']) {
+  for (const idioma of ['es', 'en']) {
+    test(`ninguna se corta a 320, 375 ni 660 px, ${idioma}`, async ({ page }) => {
+      const cortadas: string[] = []
       const largas = [...indicadores].sort((a, b) => b.unit[idioma].length - a.unit[idioma].length).slice(0, 7)
       const burbujas = indicadores.find((i) => i.layer === 'bubbles')!
       await page.goto(`./${idioma}/?indicador=${indicadores[0].id}`)
@@ -159,9 +159,9 @@ test.describe('F3: leyenda', () => {
           if (mal) cortadas.push(`${id} (${idioma}, ${width} px)`)
         }
       }
-    }
-    expect(cortadas).toEqual([])
-  })
+      expect(cortadas).toEqual([])
+    })
+  }
 
   test('«Ocultas en 3D» se lee entera a 660 px', async ({ page }) => {
     await page.setViewportSize({ width: 660, height: 800 })
