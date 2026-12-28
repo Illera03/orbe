@@ -82,7 +82,8 @@
   "catalog": {
     "title": "Indicadores y capas",
     "loading": "Cargando indicadores…",
-    "error": "No se ha podido cargar el catálogo de indicadores."
+    "error": "No se ha podido cargar el catálogo de indicadores.",
+    "about": "Acerca de Orbe y sus fuentes"
   },
   "layers": {
     "title": "Capas",

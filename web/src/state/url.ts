@@ -47,6 +47,8 @@ export const PARAMS = {
 
 export const MODES: readonly Mode[] = ['explorar', 'tiempo']
 export const LANGUAGES: readonly Language[] = ['es', 'en']
+/** Página «Acerca de» (web/acerca.ts), relativa a la base. No es una ruta de la app: se carga como otro documento. */
+export const ABOUT_PATHS: Readonly<Record<Language, string>> = { es: 'es/acerca/', en: 'en/about/' }
 /** Valor en la URL de cada proyección interna del mapa. */
 export const PROJECTIONS: Readonly<Record<Projection, string>> = { globe: 'globo', mercator: 'plano' }
 

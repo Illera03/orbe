@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { initIndicator, useAppStore } from '../state/store'
+import { ABOUT_PATHS } from '../state/url'
 import { groupByCategory, MOBILE } from './catalog'
 import { LayersPanel } from './LayersPanel'
 
@@ -126,6 +127,10 @@ export function CatalogPanel() {
           </>
         )}
       </div>
+      {/* Fuera de la lista, que es larga: a la vista sin desplazarla. */}
+      <a className="catalog__about" href={`${import.meta.env.BASE_URL}${ABOUT_PATHS[language]}`} hidden={!open}>
+        {t('catalog.about')}
+      </a>
     </section>
   )
 }

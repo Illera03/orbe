@@ -332,6 +332,21 @@ body {
   display: none;
 }
 
+.catalog__about {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--size-control);
+  padding: 0 var(--space-4);
+  border-top: var(--border-width) solid var(--color-panel-border);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  color: var(--color-accent);
+}
+
+.catalog__about[hidden] {
+  display: none;
+}
+
 .catalog__group + .catalog__group {
   margin-top: var(--space-2);
 }
@@ -468,6 +483,7 @@ body {
 .catalog__toggle:focus-visible,
 .catalog__option:focus-visible,
 .catalog__retry:focus-visible,
+.catalog__about:focus-visible,
 .source__clear:focus-visible,
 .source__more:focus-visible,
 .source a:focus-visible,
@@ -663,7 +679,8 @@ body {
     max-height: 50vh;
   }
 
-  .catalog__option {
+  .catalog__option,
+  .catalog__about {
     min-height: var(--size-control-touch);
   }
 
