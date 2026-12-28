@@ -169,6 +169,7 @@ test.describe('capas en escritorio', () => {
       kind: 'lines',
       data: { type: 'pmtiles', file: 'geo/countries.pmtiles', sourceLayer: 'countries' },
       style: { color: 'river' },
+      fields: [{ property: 'ISO_A3', label: { es: 'Nombre', en: 'Name' }, format: 'text', title: true }],
     }
     await page.route('**/data/layers.json', (r) => r.fulfill({ json: { ...publicadas, layers: [...publicadas.layers, faros, rutas] } }))
     await page.route('**/data/layers/faros.json', (r) =>
@@ -204,8 +205,9 @@ test.describe('capas en escritorio', () => {
     await expect(dialogo.getByRole('row').nth(2)).toHaveText(`Cape${en.values.noData}1890`)
     await axe(page)
     await dialogo.getByRole('combobox', { name: en.table.view }).selectOption('rutas')
-    await expect(dialogo).toContainText(en.table.tiles)
-    await expect(dialogo.getByRole('table')).toHaveCount(0)
+    // De teselas: lo que enseña el mapa, por nombre si la capa no tiene tamaño.
+    await expect(dialogo.getByRole('columnheader')).toHaveText(['Name'])
+    await expect(dialogo.getByRole('rowheader', { name: 'DZA' })).toHaveCount(1)
   })
 })
 

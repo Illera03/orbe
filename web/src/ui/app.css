@@ -84,6 +84,19 @@ body {
 .search__popup {
   position: fixed;
   z-index: 10;
+  /* Hasta el borde de la ventana: si es baja, la lista se desplaza. */
+  bottom: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.search__popup > * {
+  pointer-events: auto;
+}
+
+.search__list {
+  overflow-y: auto;
 }
 
 .search__list,
@@ -1556,6 +1569,9 @@ body {
 
 .table__grid .table__numeric {
   text-align: right;
+}
+
+.table__grid td.table__numeric {
   white-space: nowrap;
 }
 
@@ -1675,6 +1691,11 @@ body {
 
   .table__caption {
     min-height: var(--size-control-touch);
+  }
+
+  /* Sin meterse bajo el cierre aunque la tabla sea más ancha que la pantalla. */
+  .table__intro {
+    max-width: calc(100vw - var(--size-control-touch) - var(--space-8));
   }
 
   .table__th:last-child,

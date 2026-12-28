@@ -70,8 +70,29 @@ for (const [width, height, tactil] of [[640, 400, false], [640, 360, false], [81
       await expect(nombre).toBeVisible()
       expect((await nombre.boundingBox())!.width).toBeGreaterThan(100)
       await alcanzable(page.getByRole('button', { name: es.country.close }))
+
+      // La última opción del buscador, con las flechas.
+      await page.goto('./')
+      await page.getByRole('button', { name: es.search.open }).click()
+      await page.getByRole('combobox').fill('co')
+      const opciones = page.getByRole('option')
+      await expect(opciones.first()).toBeVisible()
+      for (let i = await opciones.count(); i > 0; i--) await page.keyboard.press('ArrowDown')
+      await expect(opciones.last()).toHaveAttribute('aria-selected', 'true')
+      await expect(opciones.last()).toBeInViewport({ ratio: 1 })
     })
   })
+
+test.describe('F1 en móvil', () => {
+  test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true })
+
+  test('la tabla de ríos cabe a lo ancho', async ({ page }) => {
+    await page.goto('./?capas=rios')
+    await page.getByRole('button', { name: es.table.open }).click()
+    await expect(page.locator('.table__open').first()).toBeVisible(LENTO)
+    expect(await page.getByRole('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  })
+})
 
 test.describe('F3: leyenda', () => {
   test.use({ viewport: { width: 320, height: 640 } })

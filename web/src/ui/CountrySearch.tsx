@@ -119,6 +119,11 @@ export function CountrySearch() {
     if (expanded) collapse()
   }
 
+  // En una ventana baja la lista se desplaza: la opción elegida con las flechas, siempre a la vista.
+  useEffect(() => {
+    if (active >= 0) document.getElementById(`${listId}-${active}`)?.scrollIntoView({ block: 'nearest' })
+  }, [active, listId])
+
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     const n = results.length
     switch (e.key) {

@@ -41,7 +41,7 @@ export function visibleFeatures(map: MaplibreMap, layer: Layer, language: Langua
   // MapLibre también devuelve lo que queda justo tras el horizonte del globo: ahí el píxel es de otro sitio (como en overlays.ts).
   const inFront = ([lng, lat]: GeoJSON.Position) => map.unproject(map.project([lng, lat])).distanceTo(new LngLat(lng, lat)) < 111_000
   const isVisible = ({ geometry: g }: GeoJSON.Feature) =>
-    g.type === 'Point' ? inFront(g.coordinates) : g.type === 'LineString' ? g.coordinates.some(inFront) : g.type === 'MultiLineString' && g.coordinates.flat().some(inFront)
+    g.type === 'Point' ? inFront(g.coordinates) : g.type === 'LineString' ? g.coordinates.some(inFront) : g.type !== 'MultiLineString' || g.coordinates.flat().some(inFront)
   const features = map.queryRenderedFeatures({ layers: [id] }).filter(isVisible)
   return rankFeatures(layer, features.map((f) => f.properties), language)
 }
