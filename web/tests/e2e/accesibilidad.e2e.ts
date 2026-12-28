@@ -71,13 +71,14 @@ for (const [width, height, tactil] of [[640, 400, false], [640, 360, false], [81
       expect((await nombre.boundingBox())!.width).toBeGreaterThan(100)
       await alcanzable(page.getByRole('button', { name: es.country.close }))
 
-      // La última opción del buscador, con las flechas.
+      // La última opción del buscador, a la que se llega con la flecha hacia arriba.
       await page.goto('./')
       await page.getByRole('button', { name: es.search.open }).click()
       await page.getByRole('combobox').fill('co')
+      // Países e indicadores llegan por separado.
+      for (const grupo of Object.values<string>(es.search.groups)) await expect(page.getByRole('group', { name: grupo })).toBeVisible()
       const opciones = page.getByRole('option')
-      await expect(opciones.first()).toBeVisible()
-      for (let i = await opciones.count(); i > 0; i--) await page.keyboard.press('ArrowDown')
+      await page.keyboard.press('ArrowUp')
       await expect(opciones.last()).toHaveAttribute('aria-selected', 'true')
       await expect(opciones.last()).toBeInViewport({ ratio: 1 })
     })
