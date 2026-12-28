@@ -74,7 +74,7 @@ en `controles.e2e.ts`.
 | 2.4.6 Encabezados y etiquetas | AA | Cumple | Revisados en el árbol de accesibilidad: cada panel, grupo y control se describe por su nombre |
 | 2.4.7 Foco visible | AA | Cumple | Contorno de 2 px en los controles. En el mapa es el del navegador, en el borde de la ventana: se ve en ambos temas (cambian entre 1.900 y 4.200 píxeles), aunque es fino |
 | 2.4.11 Foco no tapado (mínimo) | AA | Cumple | F2, corregido: la barra ya no tapa la cabecera de ningún panel a 640 × 360, 640 × 400, 812 × 375 ni 320 × 256. A 1280 × 800, 1024 × 600 y 320 × 640 no se tapa del todo ningún control |
-| 2.5.1 Gestos del puntero | A | Cumple | F8, corregido: acercar y alejar tienen botón, y «Mover el mapa» despliega los de desplazar, girar, inclinar y volver al norte. Con zoom del 400 % (menos de 320 px de alto) se quitan: ahí los paneles no dejan mapa a la vista |
+| 2.5.1 Gestos del puntero | A | Cumple | F8, corregido: acercar y alejar tienen botón, y «Mover el mapa» despliega los de desplazar, girar, inclinar y volver al norte. Se quitan donde los paneles no dejan mapa a la vista: con la ficha entera, con un panel abierto en ventanas bajas y con zoom del 400 % |
 | 2.5.2 Cancelación del puntero | A | Cumple | Pulsar un botón y soltar fuera no hace nada; el mapa actúa al soltar y arrastrar no elige país |
 | 2.5.3 Etiqueta en el nombre | A | Cumple | Regla `label-content-name-mismatch` de axe sin infracciones, y revisión de los nombres (`EN, cambiar idioma a inglés`, `Velocidad 1×`) |
 | 2.5.4 Activación por movimiento | A | No aplica | No se usan los sensores del dispositivo |

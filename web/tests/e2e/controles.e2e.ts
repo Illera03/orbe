@@ -90,7 +90,7 @@ test.describe('pausa del giro', () => {
     })
 })
 
-/** Piezas que se ven y se solapan con los botones del mapa o entre sí con ellos fuera de la ventana. */
+/** Piezas a la vista que se solapan con los botones del mapa; «fuera», si estos se salen de la ventana. */
 const solapes = (page: Page) =>
   page.evaluate(() => {
     const visibles = (s: string) => [...document.querySelectorAll(s)].map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height)
@@ -113,6 +113,8 @@ for (const [width, height, tactil] of TAMANOS)
 
     test('no tapan nada ni nada los tapa', async ({ page }) => {
       const mal: string[] = []
+      // En ventanas bajas, un panel abierto o la ficha entera tapan el mapa: los botones se quitan.
+      const panel = async (vista: string) => (height > 480 ? mira(vista) : expect(await solapes(page)).toEqual(['sin botones']))
       const mira = async (vista: string) => mal.push(...(await solapes(page)).map((s) => `${vista}: ${s}`))
       await page.goto('./')
       await expect(boton(page, c.move)).toBeVisible()
@@ -129,7 +131,7 @@ for (const [width, height, tactil] of TAMANOS)
       await mira('flechas')
       if (movil) {
         await page.locator('.catalog__toggle').click()
-        await mira('catálogo')
+        await panel('catálogo')
         await page.locator('.catalog__option').first().scrollIntoViewIfNeeded()
         await page.locator('.catalog__option').first().click()
       } else await page.locator('.catalog__option').first().click()
@@ -139,7 +141,7 @@ for (const [width, height, tactil] of TAMANOS)
       if (movil) {
         for (const pieza of ['.source__more', '.ranking__toggle']) {
           await page.locator(pieza).click()
-          await mira(pieza)
+          await panel(pieza)
           await page.locator(pieza).click()
         }
       }
