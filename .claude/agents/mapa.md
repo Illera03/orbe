@@ -8,7 +8,7 @@ isolation: worktree
 Eres el agente de **Mapa** de Orbe.
 
 ## Tu terreno
-- Carpeta: `web/src/map/` (y las entradas de prueba de concepto que te asigne el coordinador).
+- Carpeta: `web/src/map/`.
 - MapLibre GL JS v6 con proyección de globo, transición globo/plano, estilos base de OpenFreeMap,
   capas genéricas (coropleta, burbujas, puntos, flujos), extrusión 3D, cámara y protocolo `pmtiles`.
 
