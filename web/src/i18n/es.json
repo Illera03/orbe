@@ -52,7 +52,23 @@
   "map": {
     "noWebgl": "Tu navegador no puede mostrar el mapa porque no tiene WebGL2. Prueba con la última versión de Chrome, Firefox, Safari o Edge, o activa la aceleración por hardware.",
     "title": "Mapa del mundo",
-    "fps": "{{fps}} fps · {{updates}} act./s"
+    "fps": "{{fps}} fps · {{updates}} act./s",
+    "controls": {
+      "title": "Controles del mapa",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "move": "Mover el mapa",
+      "up": "Desplazar hacia arriba",
+      "down": "Desplazar hacia abajo",
+      "left": "Desplazar a la izquierda",
+      "right": "Desplazar a la derecha",
+      "rotateLeft": "Girar a la izquierda",
+      "rotateRight": "Girar a la derecha",
+      "tiltMore": "Inclinar más",
+      "tiltLess": "Inclinar menos",
+      "north": "Volver al norte",
+      "pause": "Pausar el giro"
+    }
   },
   "search": {
     "label": "Buscar un país o un indicador",
