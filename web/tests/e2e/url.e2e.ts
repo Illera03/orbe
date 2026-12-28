@@ -18,7 +18,7 @@ test('arrastre del año: una entrada; atrás vuelve', async ({ page }) => {
   await expect(slider).toHaveValue('1960')
   await expect(page).toHaveURL(/anio=1960/)
   await page.getByRole('button', { name: 'EN', exact: true }).click()
-  await expect(page).toHaveURL(/idioma=en/)
+  await expect(page).toHaveURL(/\/orbe\/en\/\?indicador=poblacion&anio=1960&fps=0$/)
   await page.goBack()
   await expect(page.locator('html')).toHaveAttribute('lang', 'es')
 })

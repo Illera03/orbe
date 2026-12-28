@@ -3,6 +3,15 @@
     "title": "Orbe",
     "tagline": "Atlas de datos del mundo"
   },
+  "seo": {
+    "description": "Explora los países en un globo interactivo: población, economía, salud y clima, con terremotos en directo, clasificaciones y fichas de cada país. Gratis y con fuentes abiertas.",
+    "imageAlt": "Globo terráqueo con los países coloreados según su esperanza de vida, bajo el título «Orbe, atlas de datos del mundo»."
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "message": "Esta dirección no existe o ha cambiado.",
+    "home": "Ir al mapa"
+  },
   "topbar": {
     "language": "Idioma",
     "languages": {

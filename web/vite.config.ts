@@ -1,7 +1,8 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { BASE, seo } from './seo'
 
 export default defineConfig({
-  base: '/orbe/',
-  plugins: [react()],
+  base: BASE,
+  plugins: [react(), seo()],
 })

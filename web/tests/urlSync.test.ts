@@ -62,6 +62,7 @@ async function load() {
 
 let stop = () => {}
 beforeEach(() => {
+  vi.stubEnv('BASE_URL', '/orbe/')
   vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, json: () => Promise.resolve(catalog) }))
 })
 afterEach(() => {
@@ -170,7 +171,7 @@ describe('urlSync', () => {
     expect([app.store.getState().year, app.store.getState().camera]).toEqual([1960, null])
   })
 
-  it('idioma: siempre en la URL; la URL manda sobre el navegador; una entrada sin idioma mantiene el actual', async () => {
+  it('idioma en la raíz: siempre en la URL, y al cambiarlo pasa a la ruta; la URL manda sobre el navegador; una entrada sin idioma mantiene el actual', async () => {
     const b = fakeBrowser('/orbe/?idioma=es&indicador=poblacion', ['en-US'])
     const app = await load()
     stop = app.stop
@@ -178,10 +179,38 @@ describe('urlSync', () => {
     const { initIndicator } = await import('../src/state/store')
     await initIndicator()
     app.store.getState().setLanguage('en')
-    expect(b.current()).toBe('/orbe/?indicador=poblacion&idioma=en')
+    expect(b.current()).toBe('/orbe/en/?indicador=poblacion')
     // Enlace antiguo sin idioma, abierto por historial: no cambia el idioma.
     b.push('/orbe/?indicador=densidad')
     expect([app.store.getState().indicatorId, app.store.getState().language]).toEqual(['densidad', 'en'])
+  })
+
+  it('idioma en la ruta: cambiarlo es una entrada que conserva el estado; «atrás» restaura los dos', async () => {
+    const b = fakeBrowser('/orbe/es/?indicador=poblacion&anio=2000&fps=1', ['en-US'])
+    const app = await load()
+    stop = app.stop
+    const { initIndicator } = await import('../src/state/store')
+    await initIndicator()
+    app.store.getState().setLanguage('en')
+    app.store.getState().setSelectedCountry('ESP')
+    expect(b.entries).toEqual([
+      '/orbe/es/?indicador=poblacion&anio=2000&fps=1',
+      '/orbe/en/?indicador=poblacion&anio=2000&fps=1',
+      '/orbe/en/?indicador=poblacion&anio=2000&pais=ESP&fps=1',
+    ])
+    b.back()
+    expect(app.store.getState().language).toBe('en')
+    b.back()
+    expect([app.store.getState().language, app.store.getState().year]).toEqual(['es', 2000])
+  })
+
+  it('`idioma` manda sobre la ruta, que se corrige sin crear una entrada', async () => {
+    const b = fakeBrowser('/orbe/es/?idioma=en')
+    const app = await load()
+    stop = app.stop
+    const { initIndicator } = await import('../src/state/store')
+    await initIndicator()
+    expect(b.entries).toEqual(['/orbe/en/'])
   })
 })
 

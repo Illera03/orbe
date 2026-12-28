@@ -23,7 +23,7 @@ export interface UrlState {
   mode: Mode
   camera: Camera | null
   country: string | null
-  /** `null`: sin preferencia en la URL (vale la guardada o la del navegador). */
+  /** `null`: sin preferencia en la URL, ni en `idioma` ni en la ruta (vale la guardada o la del navegador). */
   language: Language | null
   projection: Projection
   /** Ids de capas o de indicadores `bubbles`, en orden de activación; aquí aún sin comprobar que existan. */
@@ -100,8 +100,15 @@ function parseOverlays(raw: string | null): Pick<UrlState, 'overlays' | 'overlay
   return { overlays, overlayVariants }
 }
 
-/** Estado leído de `search`; cada parámetro ausente o inválido queda con su valor por defecto. */
-export function parseUrl(search: string): UrlState {
+/** Idioma de una entrada `/es/` o `/en/`; `null` en la raíz. */
+export const pathLanguage = (pathname: string): Language | null =>
+  LANGUAGES.find((l) => pathname.startsWith(`${import.meta.env.BASE_URL}${l}/`)) ?? null
+
+/**
+ * Estado leído de `search`; cada parámetro ausente o inválido queda con su valor por defecto. Sin `idioma` vale el de la
+ * ruta.
+ */
+export function parseUrl(search: string, pathname = ''): UrlState {
   const p = new URLSearchParams(search)
   const get = (key: keyof typeof PARAMS) => p.get(PARAMS[key])
   const year = get('year')
@@ -113,7 +120,7 @@ export function parseUrl(search: string): UrlState {
     mode: MODES.find((m) => m === get('mode')) ?? DEFAULTS.mode,
     camera: parseCamera(get('camera')),
     country: A3.test(country) ? country : null,
-    language: LANGUAGES.find((l) => l === get('language')) ?? null,
+    language: LANGUAGES.find((l) => l === get('language')) ?? pathLanguage(pathname),
     projection: projection ?? DEFAULTS.projection,
     ...parseOverlays(get('overlays')),
     extrusion: get('extrusion') === '1',
