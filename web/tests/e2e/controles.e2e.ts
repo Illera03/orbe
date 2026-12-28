@@ -97,7 +97,7 @@ const solapes = (page: Page) =>
     const propias = visibles('.map-controls > *')
     if (!propias.length) return ['sin botones']
     const mal = propias.some((p) => p.left < 0 || p.right > innerWidth || p.bottom > innerHeight) ? ['fuera'] : []
-    for (const s of ['.topbar', '.catalog', '.source', '.ranking', '.dock', '.featured', '.country', '.feature', '.maplibregl-ctrl-attrib', '.map-controls > :last-child:not(:first-child)'])
+    for (const s of ['.topbar', '.catalog', '.source', '.ranking', '.dock', '.featured', '.country', '.feature', '.load-error', '.maplibregl-ctrl-attrib', '.map-controls > :last-child:not(:first-child)'])
       for (const r of visibles(s))
         if (propias.some((p) => p.x !== r.x && p.left < r.right - 0.5 && r.left < p.right - 0.5 && p.top < r.bottom - 0.5 && r.top < p.bottom - 0.5)) mal.push(s)
     return mal
@@ -168,6 +168,111 @@ for (const [width, height, tactil] of TAMANOS)
       expect(mal).toEqual([])
     })
   })
+
+test('pulsaciones seguidas: cada una parte del destino de la anterior', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('./?cam=10,20,2,0,0')
+  await page.locator('#map[data-idle]').waitFor(LENTO)
+  await boton(page, c.move).click()
+  /** Sin esperar entre una y otra. */
+  const seguidas = (...nombres: string[]) =>
+    page.evaluate((etiquetas) => etiquetas.forEach((n) => document.querySelector<HTMLElement>(`button[aria-label="${n}"]`)!.click()), nombres)
+  await seguidas(c.rotateLeft, c.rotateLeft, c.rotateLeft, c.rotateLeft)
+  await expect.poll(() => camara(page)[3]).toBe(120)
+  await seguidas(c.zoomIn, c.zoomIn, c.zoomIn)
+  await expect.poll(() => camara(page)[2]).toBe(5)
+  // Mezcladas, cada una hace lo suyo.
+  await seguidas(c.tiltMore, c.zoomOut, c.tiltMore)
+  await expect.poll(() => camara(page).slice(2)).toEqual([4, 120, 30])
+  // Tras un arrastre no queda nada pendiente.
+  await boton(page, c.rotateLeft).click()
+  await page.mouse.move(700, 450)
+  await page.mouse.down()
+  await page.mouse.move(650, 450, { steps: 4 })
+  await page.mouse.up()
+  await page.locator('#map[data-idle]').waitFor(LENTO)
+  await seguidas(c.tiltLess, c.tiltLess)
+  await expect.poll(() => camara(page)[4]).toBe(0)
+})
+
+test('alejar se queda en zoom 0, el mínimo de la URL', async ({ page }) => {
+  await page.goto('./?cam=10,20,0.5,0,0')
+  await boton(page, c.zoomOut).click()
+  await expect.poll(() => camara(page)[2]).toBe(0)
+  await expect(boton(page, c.zoomOut)).toHaveAttribute('aria-disabled', 'true')
+})
+
+test.describe('con zoom del 400 % (320×256)', () => {
+  test.use({ viewport: { width: 320, height: 256 }, girar: true, reducedMotion: 'no-preference' })
+
+  test('se puede parar el giro y mover el mapa, con y sin indicador', async ({ page }) => {
+    for (const url of ['./', './?indicador=desempleo']) {
+      await page.goto(url)
+      // Con clic de verdad: Playwright comprueba que está a la vista y que nada lo tapa.
+      await expect(boton(page, c.pause)).toBeInViewport({ ratio: 1 })
+      if (url !== './') await expect(page.locator('.ranking')).toBeVisible()
+      await boton(page, c.pause).click()
+      await expect(page.locator('#map')).not.toHaveAttribute('data-spinning')
+      await boton(page, c.zoomIn).click()
+      await expect.poll(() => camara(page).length).toBe(5)
+      await paso(page, () => boton(page, c.zoomIn).click(), 2, (z) => z + 1)
+      await boton(page, c.move).click()
+      await paso(page, () => boton(page, c.rotateLeft).click(), 3, () => 30)
+      await paso(page, () => boton(page, c.tiltMore).click(), 4, () => 15)
+      expect(await solapes(page)).toEqual([])
+      // Lo de debajo se alcanza desplazándose.
+      await page.locator(url === './' ? '.featured__card' : '.year__slider').first().click()
+    }
+  })
+})
+
+test.describe('cuando los botones se ocultan', () => {
+  test.use({ viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true, girar: true, reducedMotion: 'no-preference' })
+
+  test('abrir un panel que tapa la pausa para el giro', async ({ page }) => {
+    await page.goto('./')
+    await expect(boton(page, c.pause)).toBeVisible()
+    await page.locator('.catalog__toggle').click()
+    await expect(boton(page, c.move)).toBeHidden()
+    await expect(page.locator('#map')).not.toHaveAttribute('data-spinning')
+  })
+
+  test('el foco pasa al mapa al girar el móvil con un panel abierto y al parar el giro con la rueda', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('./')
+    await boton(page, c.pause).focus()
+    await page.locator('#map canvas').dispatchEvent('wheel', { deltaY: 1 })
+    await expect(boton(page, c.pause)).toHaveCount(0)
+    await expect(page.locator('#map canvas')).toBeFocused()
+
+    await page.locator('.catalog__toggle').click()
+    await boton(page, c.zoomIn).focus()
+    await page.setViewportSize({ width: 667, height: 375 })
+    await expect(page.locator('#map canvas')).toBeFocused()
+  })
+})
+
+test.describe('avisos y fichas con las flechas desplegadas', () => {
+  test('el aviso de error de carga no las tapa a 1024×600', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 600 })
+    await page.route('**/data/indicators/desempleo*', (r) => r.abort())
+    await page.goto('./?indicador=desempleo')
+    await expect(page.locator('.load-error')).toBeVisible()
+    await boton(page, c.move).click()
+    expect(await solapes(page)).toEqual([])
+  })
+
+  test('la ficha de un elemento tampoco a 320×568, aunque sea larga', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto('./?capas=rios&cam=-60,-5,4,0,0')
+    await page.getByRole('button', { name: es.table.open }).click()
+    await page.locator('.table__open').first().click()
+    await expect(page.locator('.feature')).toBeVisible()
+    await page.locator('.feature').evaluate((el) => el.append(...Array.from({ length: 30 }, () => document.createElement('hr'))))
+    await boton(page, c.move).click()
+    expect(await solapes(page)).toEqual([])
+  })
+})
 
 for (const colorScheme of ['dark', 'light'] as const)
   test.describe(`axe en tema ${colorScheme}`, () => {

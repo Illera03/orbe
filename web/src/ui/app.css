@@ -365,9 +365,9 @@ body {
     display: none;
   }
 
-  /* A media altura cede la hoja, no los botones. */
-  .stage:has(.map-controls__pad) ~ .country:not([data-snap='full']) {
-    max-height: calc(100dvh - var(--space-12) - var(--space-4) - var(--space-12) - var(--size-control-touch) * 4 - var(--space-4));
+  /* A media altura cede la ficha, no los botones. */
+  .stage:has(.map-controls__pad) ~ :is(.country:not([data-snap='full']), .feature) {
+    max-height: min(var(--layout-sheet-half), calc(100dvh - var(--space-12) * 2 - var(--size-control-touch) * 4 - var(--space-8)));
   }
 }
 
@@ -385,8 +385,8 @@ body {
     --controls: var(--controls-row);
   }
 
-  .stage:has(.map-controls__pad) ~ .country:not([data-snap='full']) {
-    max-height: calc(100dvh - var(--space-12) * 2 - var(--space-4));
+  .stage:has(.map-controls__pad) ~ :is(.country:not([data-snap='full']), .feature) {
+    max-height: var(--layout-sheet-half);
   }
 }
 
@@ -397,17 +397,6 @@ body {
   }
 
   .stage:has(.catalog[data-open], .source[data-expanded], .ranking[data-open], .overlays[data-expanded]) .map-controls {
-    display: none;
-  }
-}
-
-/* Con zoom del 400 % no queda sitio ni para el mapa. */
-@media (max-width: 640px) and (max-height: 319px), (pointer: coarse) and (max-height: 319px) {
-  .stage {
-    --controls: 0px;
-  }
-
-  .map-controls {
     display: none;
   }
 }
@@ -2711,6 +2700,10 @@ body {
   font: var(--font-weight-regular) var(--font-size-sm) / var(--font-line-base) var(--font-sans);
 }
 
+.stage:has(.map-controls__pad) .load-error {
+  top: calc(var(--space-12) + var(--space-4) + var(--size-control) * 4 + var(--space-4));
+}
+
 .load-error__retry {
   flex: none;
   min-height: var(--size-control);
@@ -2730,11 +2723,78 @@ body {
 }
 
 @media (max-width: 640px), (pointer: coarse) {
-  .load-error {
+  .load-error,
+  .stage:has(.map-controls__pad) .load-error {
     top: calc(var(--below-bar) + var(--controls));
   }
 
   .load-error__retry {
     min-height: var(--size-control-touch);
+  }
+}
+
+/*
+ * Muy baja (zoom del 400 %): los botones del mapa entran en la rejilla, encima de la fila del catálogo, y lo que no cabe
+ * se desplaza. Desplegados van en columna junto a las flechas. Con una ficha no queda mapa a la vista: se quitan.
+ */
+@media (max-width: 640px) and (max-height: 319px), (pointer: coarse) and (max-height: 319px) {
+  .stage,
+  .stage:has(.map-controls__pad) {
+    --controls: 0px;
+  }
+
+  .stage:not(:has(.dock, .catalog[data-open])) {
+    top: var(--below-bar);
+    bottom: var(--space-12);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: safe end;
+    padding: 0 var(--space-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .stage:not(:has(.dock, .catalog[data-open])) :is(.sidebar, .featured) {
+    position: relative;
+    inset: auto;
+  }
+
+  .featured {
+    margin-top: var(--space-2);
+  }
+
+  .map-controls {
+    position: relative;
+    inset: auto;
+    grid-area: 1 / 1;
+    margin-bottom: var(--space-2);
+  }
+
+  /* El hueco del botón de la clasificación. */
+  .stage:has(.dock) .map-controls {
+    margin-right: calc(var(--size-control-touch) + var(--border-width) * 2 + var(--space-2));
+  }
+
+  .map-controls__panel {
+    display: flex;
+  }
+
+  .map-controls__panel:has(.map-controls__pad) .map-controls__grid:first-child {
+    grid-template-columns: auto;
+  }
+
+  .map-controls__pad {
+    grid-template-columns: repeat(3, auto);
+  }
+
+  .stage:has(~ .country, ~ .feature) .map-controls {
+    display: none;
+  }
+
+  /* Abajo: arriba taparía los botones. */
+  .load-error,
+  .stage:has(.map-controls__pad) .load-error {
+    top: auto;
+    bottom: var(--space-12);
   }
 }

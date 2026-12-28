@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { moveMap, useMovesStore, type Move } from '../map/moves'
 import { useAppStore } from '../state/store'
@@ -49,6 +49,33 @@ function MoveButton({ move }: { move: Move }) {
   )
 }
 
+function PauseButton() {
+  const { t } = useTranslation()
+  const button = useRef<HTMLButtonElement>(null)
+  // Desaparece al parar el giro, también con la rueda o al buscar: si tenía el foco, pasa al mapa.
+  useLayoutEffect(() => {
+    const el = button.current
+    return () => {
+      if (el && el === document.activeElement) focusFallback()
+    }
+  }, [])
+  return (
+    <button
+      ref={button}
+      type="button"
+      className="map-controls__pause panel"
+      onClick={() => {
+        // Safari no enfoca los botones al pulsarlos: así el foco queda en el mapa en todos.
+        focusFallback()
+        useAppStore.getState().markInteraction()
+      }}
+    >
+      <Icon d={ICONS.pause} />
+      {t('map.controls.pause')}
+    </button>
+  )
+}
+
 /** Mover el mapa sin gestos (WCAG 2.5.1 y 2.5.7): el zoom, siempre a la vista; el resto, tras un botón. Mientras el globo gira al entrar, también su pausa (2.2.2). */
 export function MapControls() {
   const { t } = useTranslation()
@@ -56,9 +83,34 @@ export function MapControls() {
   const spinning = useMovesStore((s) => s.spinning)
   const [open, setOpen] = useState(false)
   const padId = useId()
+  const root = useRef<HTMLDivElement>(null)
+  const focused = useRef(false)
+  // Donde un panel abierto necesita el sitio, app.css los oculta: sin la pausa a la vista el globo no sigue girando, y el
+  // foco no se queda en un botón que ya no se ve.
+  useEffect(() => {
+    if (!root.current) return
+    const observer = new ResizeObserver(([{ target }]) => {
+      if (target.getClientRects().length) return
+      if (useMovesStore.getState().spinning) useAppStore.getState().markInteraction()
+      if (focused.current && (document.activeElement === document.body || target.contains(document.activeElement))) focusFallback()
+      focused.current = false
+    })
+    observer.observe(root.current)
+    return () => observer.disconnect()
+  }, [ready])
   if (!ready) return null
   return (
-    <div className="map-controls" role="group" aria-label={t('map.controls.title')}>
+    <div
+      ref={root}
+      className="map-controls"
+      role="group"
+      aria-label={t('map.controls.title')}
+      onFocus={() => (focused.current = true)}
+      onBlur={(e) => {
+        // Al ocultarlos, el navegador también avisa: eso no es que el usuario se haya ido.
+        if (e.currentTarget.getClientRects().length) focused.current = false
+      }}
+    >
       <div className="map-controls__panel panel">
         <div className="map-controls__grid">
           <MoveButton move="zoomIn" />
@@ -86,20 +138,7 @@ export function MapControls() {
           </div>
         )}
       </div>
-      {spinning && (
-        <button
-          type="button"
-          className="map-controls__pause panel"
-          onClick={() => {
-            // El botón desaparece con el foco: pasa al mapa.
-            focusFallback()
-            useAppStore.getState().markInteraction()
-          }}
-        >
-          <Icon d={ICONS.pause} />
-          {t('map.controls.pause')}
-        </button>
-      )}
+      {spinning && <PauseButton />}
     </div>
   )
 }
