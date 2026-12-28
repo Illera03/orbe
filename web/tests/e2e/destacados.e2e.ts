@@ -113,6 +113,32 @@ for (const colorScheme of ['dark', 'light'] as const)
     })
   })
 
+for (const width of [320, 375])
+  test.describe(`tarjetas destacadas con teclado a ${width} px`, () => {
+    test.use({ viewport: { width, height: 700 }, isMobile: true, hasTouch: true, locale: 'es-ES' })
+
+    test('la tarjeta enfocada se ve entera, hacia delante y hacia atrás', async ({ page, browserName }) => {
+      // WebKit en macOS solo lleva el Tab a botones y enlaces con Alt.
+      const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
+      await page.goto('./')
+      const enlaces = grupo(page).getByRole('link')
+      await expect(enlaces).toHaveCount(tarjetas.length)
+      const entera = async (i: number) => {
+        await expect(enlaces.nth(i)).toBeFocused()
+        await expect(enlaces.nth(i)).toBeInViewport({ ratio: 1 })
+      }
+      await page.getByRole('button', { name: es.catalog.title }).focus()
+      for (let i = 0; i < tarjetas.length; i++) {
+        await page.keyboard.press(tab)
+        await entera(i)
+      }
+      for (let i = tarjetas.length - 2; i >= 0; i--) {
+        await page.keyboard.press(`Shift+${tab}`)
+        await entera(i)
+      }
+    })
+  })
+
 for (const colorScheme of ['dark', 'light'] as const)
   test.describe(`axe en escritorio, ${colorScheme}`, () => {
     test.use({ viewport: { width: 1280, height: 800 }, locale: 'es-ES', colorScheme })

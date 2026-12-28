@@ -20,8 +20,8 @@
     "url": "?cam=40,30,1.7,0,0&capas=migrantes-origen"
   },
   {
-    "id": "riqueza",
-    "question": { "es": "¿Dónde se concentra la riqueza por persona?", "en": "Which countries are richest per person?" },
+    "id": "pib",
+    "question": { "es": "¿Qué países producen más por persona?", "en": "Which countries produce the most per person?" },
     "url": "?indicador=pib-per-capita-ppa&extrusion=1"
   },
   {

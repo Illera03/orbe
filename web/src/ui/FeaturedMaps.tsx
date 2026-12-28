@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react'
+import type { FocusEvent, MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import featured from '../config/featured.json'
 import { useOverlayStore } from '../map/overlays'
@@ -33,6 +33,12 @@ export function FeaturedMaps() {
     openLink(url)
   }
 
+  // El navegador no desplaza la tira si la tarjeta enfocada ya asoma. Solo con teclado: con el ratón se movería entre
+  // pulsar y soltar, y se perdería el clic. Sin animación, también sin movimiento reducido.
+  const onFocus = (e: FocusEvent) => {
+    if (e.currentTarget.matches(':focus-visible')) e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+
   return (
     <section className="featured panel" aria-labelledby="featured-title">
       <h2 id="featured-title" className="visually-hidden">
@@ -41,7 +47,7 @@ export function FeaturedMaps() {
       <ul className="featured__list">
         {featured.map(({ id, question, url }) => (
           <li key={id} className="featured__item">
-            <a className="featured__card" href={`${url}&idioma=${language}`} onClick={(e) => onClick(e, url)}>
+            <a className="featured__card" href={`${url}&idioma=${language}`} onFocus={onFocus} onClick={(e) => onClick(e, url)}>
               <img
                 className="featured__image"
                 src={`${import.meta.env.BASE_URL}destacados/${id}-${theme}.webp`}
