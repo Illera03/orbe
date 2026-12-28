@@ -141,6 +141,10 @@ test.describe('F3: leyenda', () => {
       const cortadas: string[] = []
       const largas = [...indicadores].sort((a, b) => b.unit[idioma].length - a.unit[idioma].length).slice(0, 7)
       const burbujas = indicadores.find((i) => i.layer === 'bubbles')!
+      // La leyenda no necesita el mapa, y pintarlo por software en CI se comía casi todo el tiempo de la prueba.
+      await page.addInitScript(() => {
+        HTMLCanvasElement.prototype.getContext = () => null
+      })
       await page.goto(`./${idioma}/?indicador=${indicadores[0].id}`)
       await page.addStyleTag({ content: ESPACIADO })
       for (const { id } of [...largas, burbujas]) {
