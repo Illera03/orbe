@@ -57,7 +57,7 @@ async function load() {
   const { useAppStore } = await import('../src/state/store')
   const sync = await import('../src/state/urlSync')
   const stop = sync.startUrlSync()
-  return { store: useAppStore, commitYear: sync.commitYear, withoutHistory: sync.withoutHistory, stop }
+  return { store: useAppStore, openLink: sync.openLink, commitYear: sync.commitYear, withoutHistory: sync.withoutHistory, stop }
 }
 
 let stop = () => {}
@@ -103,6 +103,35 @@ describe('urlSync', () => {
     b.back()
     expect(app.store.getState().selectedCountry).toBeNull()
     expect(b.entries).toHaveLength(4)
+  })
+
+  it('openLink: una sola entrada con todo el estado, aunque el mapa publique la cámara al colocarse; conserva idioma y cámara', async () => {
+    const b = fakeBrowser('/orbe/?idioma=en')
+    const app = await load()
+    const { initIndicator } = await import('../src/state/store')
+    await initIndicator()
+    const camera = { lon: 1, lat: 2, zoom: 3, bearing: 0, pitch: 0 }
+    app.store.getState().setCamera(camera)
+    // El mapa se conecta antes que la URL y publica la cámara dentro del mismo aviso del store.
+    app.stop()
+    const offMap = app.store.subscribe((s, prev) => {
+      if (s.camera?.lon === 75 && s.camera !== prev.camera) s.setCamera({ ...s.camera, lon: 75.001 })
+    })
+    const { startUrlSync } = await import('../src/state/urlSync')
+    const stopSync = startUrlSync()
+    stop = () => {
+      offMap()
+      stopSync()
+    }
+    app.openLink('?indicador=densidad')
+    expect(b.entries).toEqual(['/orbe/?cam=1,2,3,0,0&idioma=en', '/orbe/?indicador=densidad&cam=1,2,3,0,0&idioma=en'])
+    app.openLink('?indicador=poblacion&cam=75,30,1.7,0,0')
+    expect(b.entries).toHaveLength(3)
+    expect(b.current()).toBe('/orbe/?indicador=poblacion&cam=75.001,30,1.7,0,0&idioma=en')
+    b.back()
+    expect(app.store.getState().indicatorId).toBe('densidad')
+    b.back()
+    expect(app.store.getState().indicatorId).toBeNull()
   })
 
   it('withoutHistory: quitar un país inexistente reescribe la entrada y «atrás» sale de verdad', async () => {

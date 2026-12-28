@@ -208,6 +208,9 @@
     },
     "sources": "Sources and licences"
   },
+  "featured": {
+    "title": "Featured maps"
+  },
   "loadError": {
     "message": "Some data could not be loaded.",
     "retry": "Try again"

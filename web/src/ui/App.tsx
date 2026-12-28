@@ -7,6 +7,7 @@ import { startUrlSync } from '../state/urlSync'
 import { CatalogPanel } from './CatalogPanel'
 import { Dock } from './Dock'
 import { FeatureCard } from './FeatureCard'
+import { FeaturedMaps } from './FeaturedMaps'
 import { LiveLayerStatus } from './LayerLegend'
 import { lazyChunk, LazyBoundary, LoadError } from './LoadError'
 import { keepOneCard } from './oneCard'
@@ -18,7 +19,8 @@ import './app.css'
 
 const CountrySheet = lazyChunk(() => import('./CountrySheet'))
 
-// Disposición (app.css): columna izquierda con catálogo y ficha de fuente; leyenda y año abajo en el centro (Dock).
+// Disposición (app.css): columna izquierda con catálogo y ficha de fuente; leyenda y año abajo en el centro (Dock) o,
+// con el mapa vacío, las tarjetas de mapas destacados (FeaturedMaps).
 // Clasificación a la derecha (Ranking) y botón de tabla en la barra superior. Ficha de país (CountrySheet) a la
 // derecha en lugar de la clasificación, o abajo en móvil, y en su mismo sitio la de un elemento de una capa
 // (FeatureCard); van fuera de <main> porque son regiones complementarias.
@@ -67,6 +69,7 @@ export function App() {
         <Ranking />
         <Tooltip />
         <Dock />
+        <FeaturedMaps />
         <LoadError />
         <LiveLayerStatus />
       </main>

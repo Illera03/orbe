@@ -87,6 +87,23 @@ export function commitYear(): void {
 }
 
 /**
+ * Aplica el estado de un enlace propio (`search`) sin recargar y con una sola entrada en el historial: con `applying`,
+ * lo que el mapa publique al colocarse no se escribe por su cuenta. Sin `cam`, la cámara se queda donde está; idioma y
+ * tema, como estaban. Necesita el catálogo y las capas cargados.
+ */
+export function openLink(search: string): void {
+  const link = parseUrl(search)
+  applying = true
+  try {
+    applyUrlState({ ...link, camera: link.camera ?? useAppStore.getState().camera })
+  } finally {
+    applying = false
+  }
+  committed = urlOf(useAppStore.getState())
+  if (committed !== here()) write('pushState', committed)
+}
+
+/**
  * Mantiene la URL al día con el store y aplica atrás y adelante. No escribe nada hasta que hay catálogo: antes,
  * indicador y año aún no se han leído y se perderían. La primera escritura solo normaliza (sin entrada nueva).
  */
