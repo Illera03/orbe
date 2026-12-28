@@ -6,6 +6,16 @@ async function camara(page: Page): Promise<number[]> {
   return (await page.locator('#map[data-idle]').getAttribute('data-camera', { timeout: 30_000 }))!.split(',').map(Number)
 }
 
+/** Elige en el buscador la primera opción para `consulta`, que debe ser `nombre`. */
+async function elegir(page: Page, consulta: string, nombre: string) {
+  // WebKit pierde a veces la orden de escribir (#149): se repite, como en ficha.e2e.ts.
+  await expect(async () => {
+    await page.getByRole('combobox').fill(consulta)
+    await expect(page.getByRole('option').first()).toHaveText(nombre, { timeout: 5_000 })
+  }).toPass()
+  await page.getByRole('option').first().click()
+}
+
 test.describe('cámara', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
@@ -28,8 +38,7 @@ test.describe('cámara', () => {
     test.slow()
     await page.goto('./?cam=0,20,2,0,0')
     await camara(page)
-    await page.getByRole('combobox').fill('japon')
-    await page.getByRole('option').first().click()
+    await elegir(page, 'japon', 'Japón')
     await expect(page).toHaveURL(/pais=JPN/)
     // Al acabar el vuelo la URL lleva la cámara nueva, sobre Japón.
     await expect.poll(() => Number(new URL(page.url()).searchParams.get('cam')?.split(',')[0]), { timeout: 30_000 }).toBeGreaterThan(125)
@@ -91,13 +100,11 @@ test.describe('cámara con movimiento reducido', () => {
     const lonDeLaUrl = () => Number(new URL(page.url()).searchParams.get('cam')?.split(',')[0])
     await page.goto('./?cam=0,20,2,0,0')
     await camara(page)
-    await page.getByRole('combobox').fill('japon')
-    await page.getByRole('option').first().click()
+    await elegir(page, 'japon', 'Japón')
     await expect(page).toHaveURL(/pais=JPN/)
     await expect.poll(lonDeLaUrl, { timeout: 30_000 }).toBeGreaterThan(125)
 
-    await page.getByRole('combobox').fill('nueva zelanda')
-    await page.getByRole('option').first().click()
+    await elegir(page, 'nueva zelanda', 'Nueva Zelanda')
     await expect(page).toHaveURL(/pais=NZL/)
     await expect.poll(lonDeLaUrl, { timeout: 30_000 }).toBeGreaterThan(160)
 

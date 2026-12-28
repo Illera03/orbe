@@ -141,6 +141,10 @@ test.describe('F3: leyenda', () => {
       const cortadas: string[] = []
       const largas = [...indicadores].sort((a, b) => b.unit[idioma].length - a.unit[idioma].length).slice(0, 7)
       const burbujas = indicadores.find((i) => i.layer === 'bubbles')!
+      // La leyenda no necesita el mapa, y pintarlo por software en CI se comía casi todo el tiempo de la prueba.
+      await page.addInitScript(() => {
+        HTMLCanvasElement.prototype.getContext = () => null
+      })
       await page.goto(`./${idioma}/?indicador=${indicadores[0].id}`)
       await page.addStyleTag({ content: ESPACIADO })
       for (const { id } of [...largas, burbujas]) {
@@ -239,6 +243,8 @@ for (const colorScheme of ['dark', 'light'] as const)
       await page.goto('./?indicador=desempleo&extrusion=1')
       const activos = page.getByRole('banner').locator('button[aria-pressed="true"]')
       await expect(activos).toHaveCount(4)
+      // A mitad de la transición del fondo el contraste es otro.
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
       const contrastes = await activos.evaluateAll((botones) => {
         const lienzo = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
         const luz = (...capas: string[]) => {
