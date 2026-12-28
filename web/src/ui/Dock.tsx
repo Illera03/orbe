@@ -3,12 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { setYearTransitionMs } from '../map/choropleth'
 import { bubbleMax } from '../map/bubbles'
 import type { ColorScale } from '../map/colorScale'
-import { useOverlayStore } from '../map/overlays'
 import { loadIndicator, type IndicatorMeta } from '../state/data'
 import { canExtrude, isExtruded, useAppStore } from '../state/store'
 import { commitYear } from '../state/urlSync'
 import { useActiveOverlays, useChosenOverlays } from './activeOverlays'
-import { MOBILE } from './catalog'
 import { legendGradient, legendLabels } from './legend'
 import { LayerLegend } from './LayerLegend'
 import { Sizes } from './LayerSymbol'
@@ -135,21 +133,13 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     }
   }, [playing, speed, meta, pause, halt])
 
-  // En móvil la ficha (de país o de un elemento) oculta el dock: si se abre durante la reproducción, se pausa (si no, no habría cómo pararla,
-  // WCAG 2.2.2). En escritorio el dock sigue a la vista y la reproducción continúa.
+  // En móvil las fichas y, en ventanas bajas, el catálogo y la clasificación ocultan el dock (app.css): durante la
+  // reproducción se pausa, o no habría cómo pararla (WCAG 2.2.2). Donde sigue a la vista, continúa.
   useEffect(() => {
-    if (!playing) return
-    const onSheet = () => globalThis.matchMedia?.(MOBILE).matches && pause()
-    const offCountry = useAppStore.subscribe((s, prev) => {
-      if (s.selectedCountry && s.selectedCountry !== prev.selectedCountry) onSheet()
-    })
-    const offFeature = useOverlayStore.subscribe((s, prev) => {
-      if (s.selected && s.selected !== prev.selected) onSheet()
-    })
-    return () => {
-      offCountry()
-      offFeature()
-    }
+    if (!playing || !slider.current) return
+    const observer = new ResizeObserver(([{ target }]) => target.getClientRects().length || pause())
+    observer.observe(slider.current)
+    return () => observer.disconnect()
   }, [playing, pause])
 
   // Espacio pausa y reanuda desde cualquier control del tiempo (en el botón evita además su clic nativo).

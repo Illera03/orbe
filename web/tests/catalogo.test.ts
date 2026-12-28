@@ -72,7 +72,7 @@ describe('ficha de fuente', () => {
 
   it('muestra nombre, fuente con enlace, año activo, unidad y licencia con enlace y atribución', () => {
     const html = render(base)
-    for (const text of ['Esperanza de vida', 'href="https://data.worldbank.org/x"', 'Banco Mundial', '2001', 'años', 'href="https://creativecommons.org/licenses/by/4.0/"', 'CC-BY-4.0', 'Banco Mundial, CC BY 4.0', es.source.clear]) {
+    for (const text of ['Esperanza de vida', 'href="https://data.worldbank.org/x"', 'Banco Mundial', '2001', 'años', 'href="https://creativecommons.org/licenses/by/4.0/"', '>CC BY 4.0<', 'Banco Mundial, CC BY 4.0', es.source.clear]) {
       expect(html).toContain(text)
     }
     expect(html).not.toContain(es.source.nonCommercial)

@@ -50,7 +50,7 @@ async function elegir(page: Page, abrirCatalogo: boolean) {
   await expect(dock).toContainText(`≥ ${vida.scale.domain[1]}`)
   const ficha = page.getByRole('region', { name: vida.name.es })
   await expect(ficha).toContainText(String(vida.latestYear))
-  await expect(ficha.getByRole('link', { name: vida.license.id })).toHaveAttribute('href', vida.license.url)
+  await expect(ficha.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', vida.license.url)
   return { dock, ficha }
 }
 

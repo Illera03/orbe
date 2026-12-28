@@ -150,3 +150,33 @@ test('tocar el deslizador durante la reproducción la para con una sola entrada 
   expect(await historial(page)).toBe(antes + 1)
   await quieto(page, año)
 })
+
+test.describe('móvil apaisado', () => {
+  test.use({ viewport: { width: 667, height: 375 }, isMobile: true, hasTouch: true })
+
+  test('abrir el catálogo o la clasificación les deja el sitio de la leyenda y pausa', async ({ page }) => {
+    await page.goto('./?indicador=esperanza-vida&anio=1960')
+    const { play } = controles(page)
+    for (const [boton, filas, minimo] of [['.catalog__toggle', '.catalog__option', 1], ['.ranking__toggle', '.ranking__row', 3]] as const) {
+      await play.click()
+      await expect(play).toHaveAttribute('aria-pressed', 'true')
+      await page.locator(boton).click()
+      await expect(page.locator('.dock')).toBeHidden()
+      await expect(page.locator('.year__button').first()).toHaveAttribute('aria-pressed', 'false')
+      await expect(page.locator(boton)).toBeFocused()
+      await expect(page.locator(filas).nth(minimo - 1)).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('Escape')
+      await expect(page.locator(boton)).toBeFocused()
+      await expect(play).toHaveAttribute('aria-pressed', 'false')
+    }
+
+    // En vertical caben los dos: al girar el móvil, el deslizador no se quita mientras tenga el foco.
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.locator('.catalog__toggle').click()
+    const { año } = controles(page)
+    await año.focus()
+    await page.setViewportSize({ width: 667, height: 375 })
+    await expect(año).toBeFocused()
+    await expect(año).toBeVisible()
+  })
+})

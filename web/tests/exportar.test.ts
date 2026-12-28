@@ -45,7 +45,7 @@ describe('indicatorCsv', () => {
       '# Fuente: Banco, S. A.',
       '# URL: https://example.org/d',
       '# Fecha de consulta: 2026-11-23',
-      '# Licencia: CC-BY-4.0',
+      '# Licencia: CC BY 4.0',
       '# URL de la licencia: https://example.org/l',
       '# Atribución: Banco (X.Y), CC BY 4.0',
       'iso3,país,año,valor',

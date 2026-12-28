@@ -4,6 +4,7 @@ import { axeWcag, expect, test } from './mapa'
 const json = (ruta: string) => JSON.parse(readFileSync(new URL(ruta, import.meta.url), 'utf8'))
 const es = json('../../src/i18n/es.json')
 const en = json('../../src/i18n/en.json')
+const indicadores: { name: { es: string; en: string } }[] = json('../../../data/catalog.json').indicators
 const vida = json('../../../data/catalog.json').indicators.find((i: { id: string }) => i.id === 'esperanza-vida')
 
 test.describe('catálogo en escritorio', () => {
@@ -22,7 +23,7 @@ test.describe('catálogo en escritorio', () => {
 
     const ficha = page.getByRole('region', { name: vida.name.es })
     await expect(ficha.getByRole('link', { name: vida.source.name })).toHaveAttribute('href', vida.source.url)
-    await expect(ficha.getByRole('link', { name: vida.license.id })).toHaveAttribute('href', vida.license.url)
+    await expect(ficha.getByRole('link', { name: 'CC BY 4.0' })).toHaveAttribute('href', vida.license.url)
     await expect(ficha).toContainText(String(vida.latestYear))
     await expect(ficha).toContainText(vida.unit.es)
     await expect(ficha).toContainText(vida.license.attribution)
@@ -71,7 +72,7 @@ test.describe('catálogo en móvil', () => {
     const ficha = page.getByRole('region', { name: vida.name.es })
     expect((await ficha.boundingBox())!.height).toBeLessThanOrEqual(46) // 44 px más el borde
     await expect(ficha).toContainText(String(vida.latestYear))
-    await expect(ficha.getByRole('link', { name: vida.license.id })).toBeVisible()
+    await expect(ficha.getByRole('link', { name: 'CC BY 4.0' })).toBeVisible()
     await expect(ficha.getByRole('link', { name: vida.source.name })).toBeHidden()
     await ficha.getByRole('button', { name: es.source.source, exact: true }).click()
     await expect(ficha.getByRole('link', { name: vida.source.name })).toBeVisible()
@@ -79,6 +80,19 @@ test.describe('catálogo en móvil', () => {
     // La hoja abierta oculta la ficha en vez de apilarse encima.
     await boton.click()
     await expect(ficha).toBeHidden()
+  })
+
+  test('la ficha plegada enseña entero el nombre de cualquier indicador, y el año sigue en el deslizador', async ({ page }) => {
+    await page.goto(`./?indicador=${vida.id}`)
+    await expect(page.getByRole('slider', { name: es.dock.year })).toHaveValue(String(vida.latestYear))
+    const cortados = await page.locator('.source__title').evaluate((titulo, nombres) => {
+      return nombres.filter((nombre) => {
+        titulo.textContent = nombre
+        // Un píxel de redondeo, y sin que la fila pase de sus 44 px.
+        return titulo.scrollHeight > titulo.clientHeight + 1 || titulo.scrollWidth > titulo.clientWidth || titulo.parentElement!.clientHeight > 44
+      })
+    }, indicadores.flatMap((i) => [i.name.es, i.name.en]))
+    expect(cortados).toEqual([])
   })
 })
 

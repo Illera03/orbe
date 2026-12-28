@@ -39,8 +39,8 @@ export function LicenseLink({ license }: { license: IndicatorMeta['license'] }) 
 
 /**
  * Nombre, fuente, año, unidad y licencia con su atribución y, debajo, lo mismo en breve de cada capa o indicador superpuesto. Nombre, unidad y textos de la fuente salen del catálogo.
- * Escritorio: la ficha va entera y no se pliega. Móvil (app.css): una fila de 44 px con nombre, año y licencia
- * siempre visibles; la fuente y la atribución quedan a un clic con «Fuente» (SPEC, principio 2). Hasta
+ * Escritorio: la ficha va entera y no se pliega. Móvil (app.css): una fila de 44 px con nombre, año (el del
+ * Dock hasta 479 px) y licencia siempre visibles; la fuente y la atribución quedan a un clic con «Fuente» (SPEC, principio 2). Hasta
  * 479 px (el botón de la clasificación ocupa la misma fila), «Fuente» es solo icono y «Quitar indicador» pasa a la ficha desplegada.
  */
 function SourceCardView({ meta, overlays }: { meta?: IndicatorMeta; overlays: ActiveOverlay[] }) {

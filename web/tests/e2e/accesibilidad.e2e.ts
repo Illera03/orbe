@@ -65,9 +65,13 @@ for (const [width, height, tactil] of [[640, 400, false], [640, 360, false], [81
         await expect(cabecera).toHaveAttribute('aria-expanded', 'true')
         await alcanzable(cabecera)
         await alcanzable(page.locator(panel).locator('a, .ranking__row').last())
-        await alcanzable(page.getByRole('slider', { name: es.dock.year }))
+        // El catálogo y la clasificación ocupan también el sitio de la leyenda y el año, que vuelven al cerrarlos.
+        const anio = page.getByRole('slider', { name: es.dock.year })
+        if (panel === '.source') await alcanzable(anio)
+        else await expect(anio).toBeHidden()
         await alcanzable(cabecera)
         await cabecera.click()
+        await alcanzable(anio)
       }
       await page.goto('./?pais=COD')
       const nombre = page.locator('.country__name')

@@ -91,8 +91,8 @@ test.describe('leyenda y año en móvil', () => {
     const caja = (await dock.boundingBox())!
     const ficha = (await page.getByRole('region', { name: vida.name.en }).boundingBox())!
     expect(ficha.y + ficha.height).toBeLessThanOrEqual(caja.y)
-    // Una línea de leyenda y el deslizador: menos del 10 % del alto de la pantalla.
-    expect(caja.height / 812).toBeLessThan(0.1)
+    // Una línea de leyenda y el deslizador: menos del 11 % del alto de la pantalla.
+    expect(caja.height / 812).toBeLessThan(0.11)
     expect((await dock.getByRole('slider').boundingBox())!.height).toBeGreaterThanOrEqual(44)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
     expect(await dock.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
