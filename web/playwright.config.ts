@@ -19,6 +19,7 @@ export default defineConfig({
     { name: 'chromium', testMatch: '*.e2e.ts', use: { ...devices['Desktop Chrome'] } },
     { name: 'webkit', testMatch: '*.e2e.ts', use: { ...devices['Desktop Safari'] } },
     { name: 'capturas', testMatch: 'capturas.ts', use: { ...devices['Desktop Chrome'] } },
+    { name: 'miniaturas', testMatch: 'miniaturas.ts', use: { ...devices['Desktop Chrome'] } },
   ],
   // Sirve el build de producción (base /orbe/), igual que GitHub Pages. En CI el paso anterior ya ha compilado.
   webServer: {

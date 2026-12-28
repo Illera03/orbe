@@ -35,6 +35,8 @@ for (const { vista, tema, plano } of casos) {
         const html = document.documentElement
         if (html.hasAttribute('data-theme')) html.dataset.theme = t
       }, tema)
+      // Las miniaturas de la entrada (en móvil, las que quedan fuera de la tira esperan a que se desplace).
+      await expect(page.locator('.featured__image').first()).toHaveJSProperty('complete', true)
       await page.screenshot({ path: `capturas/${nombre}.png`, fullPage: true })
       // El buscador no depende de la proyección: solo se captura sobre el globo.
       if (plano) return

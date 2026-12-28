@@ -231,6 +231,9 @@
     },
     "sources": "Fuentes y licencias"
   },
+  "featured": {
+    "title": "Mapas destacados"
+  },
   "loadError": {
     "message": "No se han podido cargar algunos datos.",
     "retry": "Reintentar"

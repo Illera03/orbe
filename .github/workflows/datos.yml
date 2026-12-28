@@ -61,6 +61,8 @@ jobs:
         with:
           token: ${{ secrets.DATA_PR_TOKEN }}
           fetch-depth: 0
+          # El token no se queda en .git/config, al alcance del pipeline y de npm: solo lo recibe el paso «PR mensual».
+          persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           enable-cache: true
@@ -94,16 +96,60 @@ jobs:
             sed -i -e "s#$GITHUB_WORKSPACE/##g" -e 's#/home/[A-Za-z0-9._-]*/#~/#g' "$RESUMEN"
             cat "$RESUMEN" >> "$GITHUB_STEP_SUMMARY"
           fi
+      # Miniaturas de las tarjetas destacadas cuyos datos cambian respecto a main; ninguna, y no se instala nada. Todos
+      # estos pasos llevan continue-on-error: si algo falla, el PR de datos sale igual, con las de main y un aviso.
+      - name: Tarjetas con datos nuevos
+        id: tarjetas
+        if: steps.resumen.outputs.code == '0' || steps.resumen.outputs.code == '2'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          # Fuera las de otra ejecución del mes, cuyo dato puede haber vuelto al de main. Quedan ya en el índice.
+          git checkout origin/main -- web/public/destacados
+          ids=$(git diff --name-only origin/main -- data | node web/tests/miniaturas.mjs --cambiadas)
+          echo "ids=$ids" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.tarjetas.outputs.ids != ''
+        continue-on-error: true
+        timeout-minutes: 3
+        with:
+          node-version-file: web/.nvmrc
+      - name: Regenerar sus miniaturas
+        id: miniaturas
+        if: steps.tarjetas.outputs.ids != ''
+        continue-on-error: true
+        timeout-minutes: 12
+        working-directory: web
+        env:
+          IDS: ${{ steps.tarjetas.outputs.ids }}
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+          npm run build
+          npm run miniaturas -- $IDS
+      - name: Aviso si no hay miniaturas nuevas
+        if: steps.tarjetas.outcome == 'failure' || steps.miniaturas.outcome == 'failure'
+        continue-on-error: true
+        env:
+          IDS: ${{ steps.tarjetas.outputs.ids }}
+        run: |
+          aviso="No se han podido regenerar las miniaturas de las tarjetas destacadas (${IDS:-sin determinar}); se quedan las de main."
+          echo "::warning::$aviso"
+          printf '\n> **Aviso:** %s Para hacerlas a mano: `npm --prefix web run miniaturas -- %s`.\n' "$aviso" "$IDS" >> "$RESUMEN"
       - name: PR mensual
         if: steps.resumen.outputs.code == '0' || steps.resumen.outputs.code == '2'
         env:
           GH_TOKEN: ${{ secrets.DATA_PR_TOKEN }}
           RAMA: ${{ steps.rama.outputs.rama }}
+          MINIATURAS: ${{ steps.miniaturas.outcome }}
         run: |
           git add -A data
+          # A medias no: si la generación falló, en el índice siguen las de main.
+          if [ "$MINIATURAS" = success ]; then git add -A web/public/destacados || echo "::warning::Miniaturas sin añadir"; fi
           if git diff --cached --quiet; then echo "Sin cambios en data/: no se abre PR"; exit 0; fi
           git commit -m "data(mensual): actualización de datos de ${RAMA#data/mensual-}"
-          git push origin "$RAMA"
+          # gh da a git el GH_TOKEN de este paso; el primer helper, vacío, descarta los del equipo.
+          git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin "$RAMA"
           pr=$(gh pr list --head "$RAMA" --base main --state open --json number --jq '.[0].number')
           if [ -n "$pr" ]; then
             gh pr edit "$pr" --body-file "$RESUMEN"
