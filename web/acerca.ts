@@ -208,7 +208,9 @@ ${section(
 ${service('GitHub Pages', a.privacy.github, 'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement')}
 ${service('OpenFreeMap', a.privacy.openfreemap, 'https://openfreemap.org/privacy/')}
 ${service('USGS', a.privacy.usgs, 'https://www.usgs.gov/privacy-policies')}
-</ul>`,
+</ul>
+${paragraphs(a.privacy.visits, a.privacy.counts)}
+<p>${link('https://www.goatcounter.com/help/privacy', t('privacy.policy', { name: 'GoatCounter' }))}</p>`,
 )}
 ${section(
   'code',
