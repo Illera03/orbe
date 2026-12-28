@@ -84,7 +84,7 @@ jobs:
           - { parte: chromium-1, navegador: chromium, orden: --project=chromium --shard=1/2 }
           - { parte: chromium-2, navegador: chromium, orden: --project=chromium --shard=2/2 }
           - { parte: webkit, navegador: webkit, orden: --project=webkit }
-          - { parte: firefox, navegador: firefox, orden: --project=firefox }
+          - { parte: firefox, navegador: firefox, orden: --project=firefox --headed, lanzador: xvfb-run -a }
           - { parte: capturas, navegador: chromium, orden: --project=capturas }
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -110,8 +110,9 @@ jobs:
       # Con caché solo se instalan las dependencias del sistema; sin ella, también los navegadores.
       - run: npx playwright install --with-deps ${{ matrix.navegador }}
         timeout-minutes: 8
+      # Firefox sin ventana no da WebGL2 en el runner; con ventana, bajo Xvfb, pinta el mapa por software (llvmpipe).
       # Traza de los fallos (con los tiempos de cada paso) en el artefacto informe-playwright-<parte>.
-      - run: npx playwright test ${{ matrix.orden }} --trace=retain-on-failure
+      - run: ${{ matrix.lanzador }} npx playwright test ${{ matrix.orden }} --trace=retain-on-failure
       - if: ${{ !cancelled() && matrix.parte == 'capturas' }}
         uses: actions/upload-artifact@v7
         with:

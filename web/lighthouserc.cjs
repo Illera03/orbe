@@ -23,8 +23,9 @@ module.exports = {
         ...(desktop ? { preset: 'desktop' } : {}),
         // Chrome sin sandbox en el runner de Linux y con WebGL por software: ya no lo activa solo cuando falta la GPU, y
         // sin él se mediría el aviso de «sin WebGL2» en vez del mapa (lo comprueba tests/lighthouse-resumen.mjs).
-        chromeFlags: `--no-sandbox --enable-unsafe-swiftshader ${process.env.TMP_FLAGS ?? ''}`,
-        ...(process.env.TMP_WAIT ? { maxWaitForLoad: Number(process.env.TMP_WAIT) } : {}),
+        // Con movimiento reducido el globo se pinta pero no gira: girando, la página nunca queda en reposo y cada pasada
+        // agota los 45 s de espera.
+        chromeFlags: '--no-sandbox --enable-unsafe-swiftshader --force-prefers-reduced-motion',
       },
     },
     assert: {
