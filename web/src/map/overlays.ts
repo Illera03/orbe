@@ -194,21 +194,26 @@ export function overlayLayers(layer: MountedLayer, theme: ThemeName, source: str
   ]
 }
 
+/** Dibuja el icono de una capa, de `size` px de lado desde el origen, con su halo por fuera. */
+export function paintIcon(ctx: CanvasRenderingContext2D, { icon, color }: LayerStyle, theme: ThemeName, size: number, halo: number): void {
+  const path = new Path2D(icon)
+  ctx.scale(size / ICON_BOX, size / ICON_BOX)
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = (2 * halo * ICON_BOX) / size
+  ctx.strokeStyle = mapColors(theme).layerHalo
+  ctx.stroke(path)
+  ctx.fillStyle = layerColor(theme, color)
+  ctx.fill(path)
+}
+
 function iconImage(style: LayerStyle, theme: ThemeName): ImageData {
   const { size, halo } = iconMetrics(style)
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = Math.ceil((size + 2 * halo) * ICON_PIXEL_RATIO)
   const ctx = canvas.getContext('2d')!
-  const path = new Path2D(style.icon)
-  const scale = (size / ICON_BOX) * ICON_PIXEL_RATIO
-  ctx.translate(halo * ICON_PIXEL_RATIO, halo * ICON_PIXEL_RATIO)
-  ctx.scale(scale, scale)
-  ctx.lineJoin = 'round'
-  ctx.lineWidth = (2 * halo * ICON_BOX) / size
-  ctx.strokeStyle = mapColors(theme).layerHalo
-  ctx.stroke(path)
-  ctx.fillStyle = layerColor(theme, style.color)
-  ctx.fill(path)
+  ctx.scale(ICON_PIXEL_RATIO, ICON_PIXEL_RATIO)
+  ctx.translate(halo, halo)
+  paintIcon(ctx, style, theme, size, halo)
   return ctx.getImageData(0, 0, canvas.width, canvas.height)
 }
 

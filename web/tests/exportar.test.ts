@@ -4,6 +4,7 @@ import en from '../src/i18n/en.json'
 import es from '../src/i18n/es.json'
 import type { IndicatorMeta } from '../src/state/data'
 import { csvField, indicatorCsv } from '../src/ui/export/csv'
+import { attributionLines, wrapText } from '../src/ui/export/text'
 
 let t: Record<'es' | 'en', TFunction>
 beforeAll(async () => {
@@ -61,5 +62,30 @@ describe('indicatorCsv', () => {
     expect(lines).toContain(`# ${en.source.nonCommercial}`)
     expect(lines).toContain('iso3,country,year,value')
     expect(lines).toContain('DEU,Germany,2001,1234567.5')
+  })
+})
+
+describe('atribución de la imagen', () => {
+  const volcanes = {
+    name: { es: 'Volcanes', en: 'Volcanoes' },
+    license: { id: 'GVP-terms', url: '', attribution: 'Global Volcanism Program, 2026.', commercial: false },
+  }
+
+  it('lleva siempre el mapa base completo, sin HTML, y la literal de cada dato, con lo no comercial marcado', () => {
+    const base = 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors · Natural Earth'
+    expect(attributionLines([], 'es', t.es)).toEqual([base])
+    expect(attributionLines([meta, volcanes], 'es', t.es)).toEqual([
+      base,
+      'Prueba: Banco (X.Y), CC BY 4.0',
+      'Volcanes: Global Volcanism Program, 2026. (Uso no comercial)',
+    ])
+  })
+
+  it('el texto largo salta de línea sin perder nada, aunque una palabra no quepa', () => {
+    const text = 'Compiled by Venzke, E. https://doi.org/10.5479/si.GVP.VOTW5-2026.5.4 fin'
+    const lines = wrapText(text, 20, (s) => s.length)
+    expect(lines.every((l) => l.length > 0 && l.length <= 20)).toBe(true)
+    expect(lines.join('').replaceAll(' ', '')).toBe(text.replaceAll(' ', ''))
+    expect(wrapText('uno dos tres', 7, (s) => s.length)).toEqual(['uno dos', 'tres'])
   })
 })

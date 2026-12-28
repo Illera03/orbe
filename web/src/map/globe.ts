@@ -60,6 +60,8 @@ const BASE_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> ' +
   '<a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> ' +
   '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>'
+/** La misma marca en texto, para la imagen exportada. */
+export const BASE_CREDITS = BASE_ATTRIBUTION.replace(/<[^>]*>/g, '')
 
 /**
  * Quién dibuja los límites según el zoom, cada relevo con un fundido de un nivel para que no se vean dobles: de lejos,
@@ -203,6 +205,8 @@ let active: maplibregl.Map | null = null
 export function setActiveMap(map: maplibregl.Map | null): void {
   active = map
 }
+
+export const getActiveMap = () => active
 
 /** Píxeles de una longitud CSS (`clamp()`, `dvh`…) medida en el documento; sin DOM (Vitest), `fallback`. */
 function cssPx(value: string, fallback: number): number {

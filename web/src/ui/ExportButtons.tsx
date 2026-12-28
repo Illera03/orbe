@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
@@ -19,6 +19,11 @@ export function ExportButtons({ meta }: { meta?: IndicatorMeta }) {
   const { t } = useTranslation()
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
+  const statusLine = useRef<HTMLParagraphElement>(null)
+  // La ficha se desplaza: el aviso, sobre todo el de error, no debe quedar fuera de la vista.
+  useEffect(() => {
+    if (status) statusLine.current?.scrollIntoView({ block: 'nearest' })
+  }, [status])
 
   const save = async (create: () => Promise<{ blob: Blob; name: string }>, failed: string) => {
     if (busy) return
@@ -37,17 +42,22 @@ export function ExportButtons({ meta }: { meta?: IndicatorMeta }) {
   const saveCsv = (indicator: IndicatorMeta) =>
     save(async () => (await import('./export')).exportCsv(indicator, useAppStore.getState().language, t), t('export.csvFailed'))
 
+  const savePng = () => save(async () => (await import('./export')).exportPng(t), t('export.imageFailed'))
+
   // `aria-disabled` y no `disabled`, que quitaría el foco del botón.
   return (
     <div className="export">
       <div className="export__buttons" role="group" aria-label={t('export.title')}>
+        <button type="button" className="export__button" aria-disabled={busy} onClick={() => void savePng()}>
+          {t('export.image')}
+        </button>
         {meta && (
           <button type="button" className="export__button" aria-disabled={busy} onClick={() => void saveCsv(meta)}>
             {t('export.data')}
           </button>
         )}
       </div>
-      <p className="export__status" role="status">
+      <p ref={statusLine} className="export__status" role="status">
         {status}
       </p>
     </div>

@@ -117,9 +117,11 @@
   },
   "export": {
     "title": "Download",
+    "image": "Image (PNG)",
     "data": "Data (CSV)",
     "working": "Preparing the file…",
     "done": "File created: {{name}}",
+    "imageFailed": "The image could not be created. If the map is moving, wait for it to stop and try again.",
     "csvFailed": "The data file could not be created. Please try again.",
     "csv": {
       "indicator": "Indicator",
