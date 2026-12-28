@@ -14,7 +14,7 @@
     "imagen-social": "node tests/imagen-social.mjs",
     "lint": "eslint .",
     "test": "vitest run",
-    "e2e": "playwright test --project=chromium --project=webkit",
+    "e2e": "playwright test --project=chromium --project=webkit --project=firefox",
     "capturas": "playwright test --project=capturas",
     "miniaturas": "node tests/miniaturas.mjs"
   },

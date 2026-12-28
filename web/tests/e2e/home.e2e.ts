@@ -9,7 +9,7 @@ for (const lng of ['es', 'en']) {
   test.describe(`home (${lng})`, () => {
     test.use({ locale: lng })
 
-    test('carga con el título y el idioma del navegador', async ({ page }) => {
+    test('carga con el título y el idioma del navegador', { tag: '@esencial' }, async ({ page }) => {
       await page.goto('./')
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(textos(lng).app.title)
       await expect(page.locator('html')).toHaveAttribute('lang', new RegExp(`^${lng}(-|$)`)) // WebKit añade la región
@@ -25,8 +25,8 @@ test('axe-core sin violaciones serias ni críticas', async ({ page }) => {
   expect(graves.map((v) => `${v.id}: ${v.help}`)).toEqual([])
 })
 
-// Informativo para MAPA-1: deja en el informe qué WebGL ofrece el navegador headless.
-test('informa de WebGL', async ({ page }) => {
+// Sin WebGL2 el resto de pruebas miraría una página sin mapa. Deja en el informe quién lo pinta.
+test('hay WebGL2', { tag: '@esencial' }, async ({ page }) => {
   await page.goto('./')
   const gl = await page.evaluate(() => {
     const ctx = document.createElement('canvas').getContext('webgl2')
@@ -36,6 +36,7 @@ test('informa de WebGL', async ({ page }) => {
   })
   test.info().annotations.push({ type: 'webgl', description: gl })
   console.log(`[webgl] ${test.info().project.name}: ${gl}`)
+  expect(gl).not.toBe('sin WebGL2')
 })
 
 test.describe('tema oscuro', () => {

@@ -40,7 +40,7 @@ async function centro(page: Page) {
 test.describe('capas en escritorio', () => {
   test.use({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' })
 
-  test('se activan en el panel, con su variante, leyenda y fuente, y se quitan', async ({ page }) => {
+  test('se activan en el panel, con su variante, leyenda y fuente, y se quitan', { tag: '@esencial' }, async ({ page }) => {
     await simular(page)
     await page.goto('./?cam=0,20,1.5,0,0')
     await page.getByRole('button', { name: es.layers.title, exact: true }).click()

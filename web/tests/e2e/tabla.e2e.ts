@@ -37,7 +37,7 @@ test.describe('tabla en escritorio', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
-  test('se abre con teclado, ordena por país con aria-sort y se cierra con Escape', async ({ page, browserName }) => {
+  test('se abre con teclado, ordena por país con aria-sort y se cierra con Escape', { tag: '@esencial' }, async ({ page, browserName }) => {
     // WebKit en macOS solo lleva el Tab a los botones con Alt (acceso total por teclado desactivado).
     const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab'
     await page.goto('./?indicador=esperanza-vida')

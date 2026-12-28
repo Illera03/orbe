@@ -31,7 +31,7 @@ async function axe(page: Page) {
 test.describe('tarjetas destacadas en escritorio', () => {
   test.use({ viewport: { width: 1280, height: 800 }, locale: 'es-ES', colorScheme: 'light' })
 
-  test('una tarjeta aplica su estado sin recargar, en una entrada, y «atrás» las devuelve', async ({ page }) => {
+  test('una tarjeta aplica su estado sin recargar, en una entrada, y «atrás» las devuelve', { tag: '@esencial' }, async ({ page }) => {
     await cargada(page)
     await expect(grupo(page).getByRole('link')).toHaveCount(tarjetas.length)
     const antes = await entradas(page)

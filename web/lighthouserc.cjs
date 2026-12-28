@@ -4,38 +4,52 @@
 const PORT = 4174
 const desktop = process.env.LH_FORM === 'desktop'
 
-// Umbrales: unos 5 puntos por debajo del peor rendimiento de las ejecuciones de main entre #34 y #47
-// (WebGL por software del runner, D39), para que bloqueen regresiones; los objetivos de SPEC se miden a mano.
-// Con el TBT ya en 0 en el runner, el rendimiento no baja de ~0,60 aunque empeore el hilo principal:
-// eso lo vigila tests/presupuesto-js.mjs. Los umbrales cuentan con que lhci juzga la mejor de las 3 ejecuciones
-// (agregación optimista por defecto); con mediana o con una sola, el 0,52 suelto visto en #49 daría un falso rojo.
-const LEVEL = 'error'
+// SPEC fija LCP y CLS solo en escritorio.
+const CARGA = desktop
+  ? {
+      'largest-contentful-paint': ['error', { maxNumericValue: 2500 }],
+      'cumulative-layout-shift': ['error', { maxNumericValue: 0.1 }],
+    }
+  : {}
 
 module.exports = {
   ci: {
     collect: {
       startServerCommand: `npm run preview -- --port ${PORT} --strictPort`,
       startServerReadyPattern: 'Local',
-      url: [`http://localhost:${PORT}/orbe/`],
+      url: [`http://localhost:${PORT}/orbe/`, `http://localhost:${PORT}/orbe/es/acerca/`],
       numberOfRuns: 3,
       settings: {
         ...(desktop ? { preset: 'desktop' } : {}),
-        // Chrome sin sandbox en el runner de Linux.
-        chromeFlags: '--no-sandbox',
+        // Chrome sin sandbox en el runner de Linux y con WebGL por software: ya no lo activa solo cuando falta la GPU, y
+        // sin él se mediría el aviso de «sin WebGL2» en vez del mapa (lo comprueba tests/lighthouse-resumen.mjs).
+        chromeFlags: '--no-sandbox --enable-unsafe-swiftshader',
       },
     },
     assert: {
-      assertions: {
-        'categories:performance': [LEVEL, { minScore: desktop ? 0.56 : 0.57 }],
-        'categories:seo': [LEVEL, { minScore: 0.9 }],
-        // SPEC fija LCP y CLS solo en escritorio.
-        ...(desktop
-          ? {
-              'largest-contentful-paint': [LEVEL, { maxNumericValue: 2500 }],
-              'cumulative-layout-shift': [LEVEL, { maxNumericValue: 0.1 }],
-            }
-          : {}),
-      },
+      // lhci juzga la mejor de las 3 ejecuciones (agregación optimista por defecto).
+      assertMatrix: [
+        {
+          // Umbrales de D39, con el globo y WebGL por software: bloquean regresiones; los de SPEC se miden a mano.
+          matchingUrlPattern: '/orbe/(\\?.*)?$',
+          assertions: {
+            'categories:performance': ['error', { minScore: desktop ? 0.56 : 0.57 }],
+            'categories:accessibility': ['error', { minScore: 0.95 }],
+            'categories:seo': ['error', { minScore: 0.9 }],
+            ...CARGA,
+          },
+        },
+        {
+          // Estática y sin JavaScript.
+          matchingUrlPattern: '/acerca/$',
+          assertions: {
+            'categories:performance': ['error', { minScore: 0.95 }],
+            'categories:accessibility': ['error', { minScore: 0.95 }],
+            'categories:seo': ['error', { minScore: 0.9 }],
+            ...CARGA,
+          },
+        },
+      ],
     },
     upload: {
       target: 'filesystem',

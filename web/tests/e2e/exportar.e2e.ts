@@ -44,7 +44,7 @@ const mirar = (page: Page, datos: Buffer) =>
 test.describe('en escritorio', () => {
   test.use({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' })
 
-  test('el CSV lleva la cabecera y todos los años', async ({ page }) => {
+  test('el CSV lleva la cabecera y todos los años', { tag: '@esencial' }, async ({ page }) => {
     await page.goto('./?indicador=esperanza-vida')
     const { nombre, datos } = await descargar(page, es.export.data)
     expect(nombre).toBe('orbe-esperanza-vida.csv')
@@ -64,7 +64,7 @@ test.describe('en escritorio', () => {
     { vista: 'globo', url: './?indicador=esperanza-vida&anio=2000&capas=volcanes', fichero: 'orbe-esperanza-vida-2000.png' },
     { vista: '3D', url: './?indicador=pib-per-capita-ppa&extrusion=1', fichero: /^orbe-pib-per-capita-ppa-\d{4}\.png$/ },
   ])
-    test(`el PNG sale con el mapa en ${vista}`, async ({ page }) => {
+    test(`el PNG sale con el mapa en ${vista}`, { tag: '@esencial' }, async ({ page }) => {
       await page.goto(url)
       // Sin esperar al mapa: lo hace la propia exportación.
       const { nombre, datos } = await descargar(page, es.export.image)
