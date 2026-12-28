@@ -182,7 +182,10 @@
     "loading": "Cargando la tabla…",
     "error": "No se ha podido cargar la tabla. Ciérrala y vuelve a abrirla.",
     "view": "Mostrar",
-    "tiles": "Esta capa tiene demasiados elementos para una tabla: el mapa solo carga los de la zona que se ve.",
+    "tiles": "Esta capa solo se puede consultar con el mapa, que ahora no está disponible.",
+    "visible_one": "{{count}} elemento en la zona visible del mapa. Muévelo o acércalo para ver otros.",
+    "visible_other": "{{count}} elementos en la zona visible del mapa. Muévelo o acércalo para ver otros.",
+    "visibleTop": "Los {{count}} primeros por «{{field}}» en la zona visible del mapa. Muévelo o acércalo para ver otros.",
     "empty": "Ahora mismo no hay ningún elemento."
   },
   "country": {

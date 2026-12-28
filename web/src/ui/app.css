@@ -1442,7 +1442,8 @@ body {
 }
 
 .table__close,
-.table__sort {
+.table__sort,
+.table__open {
   border: 0;
   background: transparent;
   color: inherit;
@@ -1476,6 +1477,20 @@ body {
   margin-bottom: var(--space-2);
   text-align: left;
   font: var(--font-weight-strong) var(--font-size-md) / var(--font-line-tight) var(--font-display);
+}
+
+.table__intro {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-table-text-muted);
+  font: var(--font-weight-regular) var(--font-size-sm) / var(--font-line-base) var(--font-sans);
+}
+
+.table__open {
+  min-height: var(--size-control);
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
 }
 
 .table__th {
@@ -1585,7 +1600,8 @@ body {
 }
 
 .table__close:focus-visible,
-.table__sort:focus-visible {
+.table__sort:focus-visible,
+.table__open:focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: calc(-1 * var(--focus-width));
 }
@@ -1623,7 +1639,8 @@ body {
     font-size: var(--font-size-md);
   }
 
-  .table__sort {
+  .table__sort,
+  .table__open {
     min-height: var(--size-control-touch);
   }
 }

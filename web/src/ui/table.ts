@@ -34,17 +34,18 @@ export function nameFlows(features: readonly { properties: Properties | null }[]
   return features.map(({ properties: p }) => ({ properties: { ...p, origin: name(p?.origin), destination: name(p?.destination) } }))
 }
 
-/** Un elemento por fila y un valor por campo; sin `sort`, en el orden de la fuente. Sin valor, siempre al final. */
+/** Un elemento por fila, con sus propiedades y un valor por campo; sin `sort`, en el orden de la fuente. Sin valor, siempre al final. */
 export function featureRows(
   features: readonly { properties: Properties | null }[],
   fields: readonly LayerField[],
   language: Language,
   t: TFunction,
   sort: FeatureSort | null,
-): (FieldValue | null)[][] {
+): { properties: Properties; cells: (FieldValue | null)[] }[] {
   const formats = fields.map((f) => fieldFormatter(f, language, t))
   const collator = new Intl.Collator(language)
   const rows = features.map(({ properties }) => ({
+    properties: properties ?? {},
     key: sort && rawValue(sort.field, properties ?? {}, language),
     cells: formats.map((format) => format(properties ?? {})),
   }))
@@ -55,7 +56,7 @@ export function featureRows(
       return sign * (typeof a.key === 'number' && typeof b.key === 'number' ? a.key - b.key : collator.compare(String(a.key), String(b.key)))
     })
   }
-  return rows.map((r) => r.cells)
+  return rows
 }
 
 export type SortKey = 'country' | 'value'

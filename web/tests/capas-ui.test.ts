@@ -128,7 +128,7 @@ describe('campo de países', () => {
 
   it('la tabla ordena por el nombre, no por el código, y deja al final los que no son de ningún país', () => {
     const rows = [':undersea', 'JPN', 'ITA', 'CHL-BOL', 'ATA'].map((pais) => ({ properties: { pais } }))
-    expect(featureRows(rows, [field], 'es', i18n.t, { field, dir: 'asc' }).map(([c]) => c!.text)).toEqual(['Antártida', 'Chile y Bolivia', 'Italia', 'Japón', 'Ninguno (submarino)'])
+    expect(featureRows(rows, [field], 'es', i18n.t, { field, dir: 'asc' }).map(({ cells: [c] }) => c!.text)).toEqual(['Antártida', 'Chile y Bolivia', 'Italia', 'Japón', 'Ninguno (submarino)'])
   })
 })
 
@@ -198,7 +198,7 @@ describe('lo superpuesto', () => {
     const fields = layerFields({ kind: 'flows', fields: [{ property: 'value', label: { es: 'Personas', en: 'People' }, format: 'number' }] }, i18n.t)
     expect(fields.map((f) => f.label.es)).toEqual([es.layers.origin, es.layers.destination, 'Personas'])
     const rows = (country: string | null, sort: FeatureSort | null = null) =>
-      featureRows(nameFlows(flowFeatures(visibleFlows(flows, country), countries).features, 'es'), fields, 'es', i18n.t, sort).map((r) => r.map((c) => c!.text))
+      featureRows(nameFlows(flowFeatures(visibleFlows(flows, country), countries).features, 'es'), fields, 'es', i18n.t, sort).map((r) => r.cells.map((c) => c!.text))
     expect(rows('ESP')).toEqual([['Marruecos', 'España', '5'], ['España', 'Francia', '3']])
     expect(rows(null)).toHaveLength(3)
     // Por nombre, no por código.
@@ -209,7 +209,7 @@ describe('lo superpuesto', () => {
     const features = [{ properties: { alto: 9 } }, { properties: { alto: null } }, { properties: { alto: 100 } }, { properties: null }]
     const alto = faros.fields[0]
     const texts = (dir: 'asc' | 'desc' | null) =>
-      featureRows(features, [alto], 'es', i18n.t, dir && { field: alto, dir }).map(([c]) => c?.text ?? null)
+      featureRows(features, [alto], 'es', i18n.t, dir && { field: alto, dir }).map(({ cells: [c] }) => c?.text ?? null)
     expect(texts(null)).toEqual(['9,0 m', null, '100,0 m', null])
     expect(texts('asc')).toEqual(['9,0 m', '100,0 m', null, null])
     expect(texts('desc')).toEqual(['100,0 m', '9,0 m', null, null])
