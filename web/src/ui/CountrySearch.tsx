@@ -102,6 +102,9 @@ export function CountrySearch() {
   }
 
   const choose = (result: Result) => {
+    close()
+    // Antes de elegir el país: lo que mueva el foco después cuenta como cosa del usuario (focusMoved).
+    if (expanded) collapse()
     if (result.kind === 'indicator') {
       setIndicator(result.entry.id)
       setChosen(null)
@@ -115,8 +118,6 @@ export function CountrySearch() {
       setChosen(result.entry.a3)
       setQuery(result.entry.name)
     }
-    close()
-    if (expanded) collapse()
   }
 
   // En una ventana baja la lista se desplaza: la opción elegida con las flechas, siempre a la vista.

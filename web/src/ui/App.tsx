@@ -9,6 +9,7 @@ import { Dock } from './Dock'
 import { FeatureCard } from './FeatureCard'
 import { FeaturedMaps } from './FeaturedMaps'
 import { LiveLayerStatus } from './LayerLegend'
+import { watchFocus } from './focusMoved'
 import { lazyChunk, LazyBoundary, LoadError } from './LoadError'
 import { keepOneCard } from './oneCard'
 import { MapControls } from './MapControls'
@@ -39,6 +40,7 @@ export function App() {
   const open = !!selected || !!feature
 
   useEffect(keepOneCard, [])
+  useEffect(watchFocus, [])
 
   const title = `${t('app.title')} · ${t('app.tagline')}`
   useEffect(() => {

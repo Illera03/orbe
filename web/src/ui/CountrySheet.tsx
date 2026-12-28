@@ -7,6 +7,7 @@ import { shared } from '../theme/tokens'
 import { loadCountries, type Country } from './countryIndex'
 import { CountryDetails } from './CountryDetails'
 import { countryNames } from './countryName'
+import { focusMoved } from './focusMoved'
 import { focusFallback } from './LoadError'
 
 // Solo las URL (eager, sin código por bandera); cada SVG es un asset suelto que el <img> pide al abrir su país.
@@ -73,7 +74,9 @@ export default function CountrySheet({ a3 }: { a3: string }) {
   useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null
     const title = heading.current
-    title?.focus({ preventScroll: true })
+    // Si la ficha llega cuando el usuario ya está en otro control, no se lo quita; salvo si acaba de ocultarlo ella.
+    const busy = focusMoved() && opener && opener !== document.body && opener.getClientRects().length > 0
+    if (!busy) title?.focus({ preventScroll: true })
     return () => {
       // Ya fuera del DOM la ficha, la clasificación vuelve a verse y a admitir el foco. (En el doble montaje de
       // StrictMode el encabezado sigue conectado y el foco se queda en él.)

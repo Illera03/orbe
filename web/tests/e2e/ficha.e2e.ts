@@ -521,3 +521,39 @@ for (const [nombre, viewport] of [
     })
   })
 }
+
+for (const [nombre, viewport] of [['escritorio', { width: 1280, height: 800 }], ['móvil', { width: 375, height: 812 }]] as const)
+  test.describe(`ficha que llega tarde, ${nombre}`, () => {
+    test.use({ viewport, reducedMotion: 'reduce' })
+
+    test('no quita el foco a quien ya escribe en el buscador; si nadie lo ha movido, sí lo recibe', async ({ page }) => {
+      let soltar = () => {}
+      await page.route('**/CountrySheet-*.js', async (r) => {
+        await new Promise<void>((ok) => (soltar = ok))
+        await r.continue()
+      })
+      const buscar = async (texto: string) => {
+        if (nombre === 'móvil') await page.getByRole('button', { name: es.search.open }).click()
+        await page.getByRole('combobox').fill('')
+        await page.getByRole('combobox').pressSequentially(texto)
+        await expect(page.getByRole('option').first()).toBeVisible()
+      }
+      await page.goto('./')
+      await buscar('japon')
+      await page.getByRole('option').first().click()
+      await expect(page).toHaveURL(/pais=JPN/)
+      await buscar('nueva zel')
+      soltar()
+      await expect(page.locator('.country')).toBeVisible()
+      await page.getByRole('combobox').pressSequentially('anda')
+      await expect(page.getByRole('combobox')).toHaveValue('nueva zelanda')
+      await expect(page.getByRole('option').first()).toBeVisible()
+
+      await page.goto('./')
+      await buscar('japon')
+      await page.getByRole('option').first().click()
+      await expect(page).toHaveURL(/pais=JPN/)
+      soltar()
+      await expect(page.locator('#country-title')).toBeFocused()
+    })
+  })
