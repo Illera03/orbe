@@ -55,6 +55,8 @@
     "github": "aloja la web y sus datos. También recibe la dirección completa de la página, con lo que estás viendo, al abrirla y cada vez que se cargan más datos.",
     "openfreemap": "sirve el mapa base, así que recibe qué zonas del mapa se cargan.",
     "usgs": "da los terremotos recientes. Solo se le piden si está activa la capa de terremotos.",
+    "visits": "Para saber cuánta gente visita Orbe se usa GoatCounter, un servicio de estadísticas sin cookies. Al cargar una página se le envía cuál es (por ejemplo, la portada en español), la dirección de la web desde la que llegas, sin la página concreta, y una señal si el navegador parece automatizado. No se le envía lo que estás viendo: ni el indicador, ni el país, ni la posición del mapa. Si lo bloqueas, Orbe funciona igual.",
+    "counts": "GoatCounter también recibe tu dirección IP y los datos que manda tu navegador en cualquier petición. Según su política de privacidad, de ahí saca el navegador, el sistema, el idioma y el lugar aproximado (por ejemplo, el país), y guarda cuántas visitas hay de cada uno. No guarda la dirección IP en su base de datos: la tiene en memoria hasta ocho horas, junto con la identificación del navegador, para no contar dos veces la misma visita.",
     "policy": "Política de privacidad de {{name}}"
   },
   "code": {
