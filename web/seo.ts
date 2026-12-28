@@ -140,6 +140,39 @@ function notFound(): string {
 `
 }
 
+/**
+ * GoatCounter (INT-26), solo en la web pública y tras `load`, para no competir con la carga. La ruta es la de la página
+ * construida, no la de la barra. `no_onload` permite cambiar `get_data` antes de contar: por su cuenta el script manda
+ * también `location.search`, sin opción para quitarlo, y el `referrer` entero.
+ */
+const analytics = (path: string) => `<script>
+      if (location.origin === '${new URL(SITE).origin}') addEventListener('load', () => {
+        const from = document.referrer && new URL(document.referrer)
+        window.goatcounter = {
+          no_onload: true,
+          path: '${path}',
+          referrer: from && from.origin !== location.origin ? from.protocol + '//' + from.host : '',
+        }
+        const script = document.createElement('script')
+        script.src = 'https://gc.zgo.at/count.v5.js'
+        script.integrity = 'sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ'
+        script.crossOrigin = 'anonymous'
+        script.dataset.goatcounter = 'https://illera.goatcounter.com/count'
+        script.onload = () => {
+          const { get_data } = goatcounter
+          goatcounter.get_data = (vars) => { const { p, r, b } = get_data(vars); return { p, r, b } }
+          const count = () => {
+            if (document.visibilityState !== 'visible') return
+            document.removeEventListener('visibilitychange', count)
+            try { goatcounter.count() } catch { /* sin localStorage, el script falla */ }
+          }
+          document.addEventListener('visibilitychange', count)
+          count()
+        }
+        document.head.append(script)
+      })
+    </script>`
+
 export function seo(): Plugin {
   return {
     name: 'orbe-seo',
@@ -161,19 +194,22 @@ export function seo(): Plugin {
       if (index?.type !== 'asset') throw new Error('No hay index.html en el build')
       const html = String(index.source)
       const emit = (fileName: string, source: string) => this.emitFile({ type: 'asset', fileName, source })
+      const counted = (fileName: string, source: string) =>
+        source.replace('</head>', () => `${analytics(BASE + fileName.replace(/index\.html$/, ''))}\n  </head>`)
+      const emitPage = (fileName: string, source: string) => emit(fileName, counted(fileName, source))
       const fontUrl = (_pkg: string, file: string) => {
         const font = Object.keys(bundle).find((f) => f.startsWith(`assets/${file}-`) && f.endsWith('.woff2'))
         if (!font) throw new Error(`No está la fuente ${file} en el build`)
         return `${BASE}${font}`
       }
       for (const l of LANGUAGES) {
-        emit(`${l}/index.html`, home(html, l))
-        emit(`${ABOUT_PATHS[l]}index.html`, aboutPage(l, fontUrl))
+        emitPage(`${l}/index.html`, home(html, l))
+        emitPage(`${ABOUT_PATHS[l]}index.html`, aboutPage(l, fontUrl))
       }
-      index.source = home(html, null)
+      index.source = counted('index.html', home(html, null))
       emit('sitemap.xml', sitemap())
       emit('robots.txt', robots)
-      emit('404.html', notFound())
+      emitPage('404.html', notFound())
     },
   }
 }

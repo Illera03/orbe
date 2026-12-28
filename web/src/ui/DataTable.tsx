@@ -44,6 +44,7 @@ export default function DataTable({ views, onClose }: { views: TableView[]; onCl
     if (d && !d.open) d.showModal()
     // Si se quita sin que el usuario la cierre, el botón que la abrió está desactivado y no puede recibir el foco.
     return () => {
+      if (picked.current) return // Del foco se encarga la ficha: este fotograma puede llegar cuando ya se ha cerrado.
       requestAnimationFrame(() => {
         if (!document.activeElement || document.activeElement === document.body) focusFallback()
       })

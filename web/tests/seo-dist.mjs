@@ -81,4 +81,20 @@ assert.equal(unico(noEncontrada, 'name="robots"', 'content'), 'noindex')
 for (const idioma of ['es', 'en']) assert.ok(noEncontrada.includes(`<a href="/orbe/${idioma}/">${textos[idioma].notFound.home}</a>`))
 assert.ok(!/<script[^>]*src=|(?:src|href)="(?!\/orbe\/)/.test(noEncontrada), '404.html carga la app o usa rutas relativas')
 
-console.log('dist: portadas, «Acerca de», sitemap, robots y 404 correctos')
+// GoatCounter (INT-26): una vez por página, con integridad, solo en la web pública y con la ruta fija de la página.
+for (const [fichero, ruta] of [
+  ['index.html', '/orbe/'],
+  ['es/index.html', '/orbe/es/'],
+  ['en/index.html', '/orbe/en/'],
+  ['es/acerca/index.html', '/orbe/es/acerca/'],
+  ['en/about/index.html', '/orbe/en/about/'],
+  ['404.html', '/orbe/404.html'],
+]) {
+  const html = leer(`dist/${fichero}`)
+  assert.equal(html.split('https://gc.zgo.at/count.v5.js').length, 2, `${fichero}: GoatCounter`)
+  assert.match(html, /integrity = 'sha384-[\w+/]{64}'\n\s*script\.crossOrigin = 'anonymous'/, fichero)
+  assert.ok(html.includes("if (location.origin === 'https://illera03.github.io')"), fichero)
+  assert.ok(html.includes(` path: '${ruta}',`), `${fichero}: ruta de GoatCounter`)
+}
+
+console.log('dist: portadas, «Acerca de», sitemap, robots, 404 y analítica correctos')
