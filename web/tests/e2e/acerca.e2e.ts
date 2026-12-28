@@ -8,7 +8,7 @@ const textos = { es: json('about.es'), en: json('about.en') }
 test.use({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
 
 for (const movil of [false, true])
-  test(`ir y volver con «atrás» conserva la vista, ${movil ? 'móvil' : 'escritorio'}`, async ({ page }) => {
+  test(`ir y volver con «atrás» conserva la vista, ${movil ? 'móvil' : 'escritorio'}`, { tag: '@esencial' }, async ({ page }) => {
     if (movil) await page.setViewportSize({ width: 320, height: 640 })
     // En móvil la ficha del país taparía el catálogo.
     await page.goto(`./en/?indicador=esperanza-vida&anio=2000&capas=rios${movil ? '' : '&pais=ESP'}`)
@@ -27,7 +27,7 @@ for (const movil of [false, true])
     await expect(page.locator('#map')).toHaveAttribute('data-choropleth', /^esperanza-vida:2000/, { timeout: 30_000 })
   })
 
-test('cambia de idioma y vuelve al atlas en ese idioma, sin pedir nada a otros servidores', async ({ page, baseURL }) => {
+test('cambia de idioma y vuelve al atlas en ese idioma, sin pedir nada a otros servidores', { tag: '@esencial' }, async ({ page, baseURL }) => {
   const ajenas: string[] = []
   const anotar = (r: { url(): string; resourceType(): string }) => {
     if (!r.url().startsWith(baseURL!) || r.resourceType() === 'script') ajenas.push(r.url())

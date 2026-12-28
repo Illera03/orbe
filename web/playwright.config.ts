@@ -18,6 +18,8 @@ export default defineConfig({
   projects: [
     { name: 'chromium', testMatch: '*.e2e.ts', use: { ...devices['Desktop Chrome'] } },
     { name: 'webkit', testMatch: '*.e2e.ts', use: { ...devices['Desktop Safari'] } },
+    // Solo los recorridos esenciales (`tag: '@esencial'`).
+    { name: 'firefox', testMatch: '*.e2e.ts', grep: /@esencial/, use: { ...devices['Desktop Firefox'] } },
     { name: 'capturas', testMatch: 'capturas.ts', use: { ...devices['Desktop Chrome'] } },
     { name: 'miniaturas', testMatch: 'miniaturas.ts', use: { ...devices['Desktop Chrome'] } },
   ],
