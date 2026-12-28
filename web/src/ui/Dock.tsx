@@ -16,14 +16,14 @@ import { nextSpeed, PAUSE_EVENT, play, startYear, stepMs, type Speed } from './p
 import { bubbleRefs, type SizeRef } from './sizeRefs'
 
 /** Lo que el 3D no enseña: lo superpuesto, que oculta, o el propio 3D si el indicador no lo admite. */
-function ExtrusionNote({ meta }: { meta: IndicatorMeta }) {
+function useExtrusionNote(meta: IndicatorMeta | undefined): string | null {
   const { t } = useTranslation()
   const language = useAppStore((s) => s.language)
   const extrusion = useAppStore((s) => s.extrusion)
   const overlays = useChosenOverlays()
-  if (!extrusion || (canExtrude(meta) && !overlays.length)) return null
+  if (!meta || !extrusion || (canExtrude(meta) && !overlays.length)) return null
   const names = new Intl.ListFormat(language, { type: 'unit' }).format(overlays.map((o) => o.name[language]))
-  return <p className="dock__note">{canExtrude(meta) ? t('extrusion.hidden', { names }) : t('extrusion.off')}</p>
+  return canExtrude(meta) ? t('extrusion.hidden', { names }) : t('extrusion.off')
 }
 
 /** Leyenda de lo superpuesto y leyenda y año del indicador activo, abajo en el centro; nada sin ninguno. */
@@ -31,14 +31,26 @@ export function Dock() {
   const meta = useAppStore((s) => s.catalog?.indicators.find((i) => i.id === s.indicatorId))
   const { t } = useTranslation()
   const overlays = useActiveOverlays()
-  if (!meta && !overlays.length) return null
+  const note = useExtrusionNote(meta)
   return (
-    <section className="dock panel" aria-label={t(meta ? 'dock.title' : 'dock.legend')}>
-      {overlays.length > 0 && <LayerLegend overlays={overlays} />}
-      {meta && <ExtrusionNote meta={meta} />}
-      {/* key: al cambiar de indicador se descarta la escala del anterior. */}
-      {meta && <DockView key={meta.id} meta={meta} />}
-    </section>
+    <>
+      {/* Siempre montada: una región viva que aparece ya con su texto no se anuncia. */}
+      <p className="visually-hidden" role="status">
+        {note}
+      </p>
+      {(meta || overlays.length > 0) && (
+        <section className="dock panel" aria-label={t(meta ? 'dock.title' : 'dock.legend')}>
+          {overlays.length > 0 && <LayerLegend overlays={overlays} />}
+          {note && (
+            <p className="dock__note" aria-hidden="true">
+              {note}
+            </p>
+          )}
+          {/* key: al cambiar de indicador se descarta la escala del anterior. */}
+          {meta && <DockView key={meta.id} meta={meta} />}
+        </section>
+      )}
+    </>
   )
 }
 

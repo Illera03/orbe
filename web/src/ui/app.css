@@ -84,6 +84,19 @@ body {
 .search__popup {
   position: fixed;
   z-index: 10;
+  /* Hasta el borde de la ventana: si es baja, la lista se desplaza. */
+  bottom: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.search__popup > * {
+  pointer-events: auto;
+}
+
+.search__list {
+  overflow-y: auto;
 }
 
 .search__list,
@@ -177,6 +190,8 @@ body {
 .toggle__button[aria-pressed='true'],
 .topbar__action[aria-pressed='true'] {
   background: var(--color-control-active-bg);
+  /* El tinte solo da 1,2:1: el contorno, del color del texto activo, es lo que dice cuál está puesto (WCAG 1.4.11). */
+  box-shadow: inset 0 0 0 var(--border-width) currentcolor;
   color: var(--color-control-active-text);
   font-weight: var(--font-weight-strong);
 }
@@ -627,8 +642,8 @@ body {
 /*
  * Móvil o táctil: una sola fila sobre la atribución con el botón del catálogo (solo icono si hay ficha) y la ficha
  * resumida. La hoja del catálogo, al abrirse, ocupa la fila entera y oculta la ficha.
- * --dock: alto de la leyenda con el año (Dock) bajo esta fila; 0 sin indicador. Vive en .stage: lo sigue también la
- * clasificación.
+ * Con leyenda (Dock), las tres piezas van en una rejilla, más abajo. Sin ella, --dock es el alto de las tarjetas de
+ * mapas destacados.
  */
 @media (max-width: 640px), (pointer: coarse) {
   /* Con la búsqueda abierta la barra tiene una segunda fila: el campo, su relleno y la separación. */
@@ -636,9 +651,13 @@ body {
     --search-row: calc(var(--size-control-touch) + var(--space-1) * 2);
   }
 
+  /* Bajo la barra superior (botón táctil, relleno y borde): la cabecera de un panel abierto nunca queda detrás. */
+  .stage {
+    --below-bar: calc(var(--space-2) * 3 + var(--size-control-touch) + var(--border-width) * 2 + var(--search-row, 0px));
+  }
+
   .sidebar {
-    /* Bajo la barra superior (botón táctil, relleno y borde): la cabecera del catálogo abierto nunca queda detrás. */
-    top: calc(var(--space-2) * 3 + var(--size-control-touch) + var(--border-width) * 2 + var(--search-row, 0px));
+    top: var(--below-bar);
     left: var(--space-2);
     right: var(--space-2);
     bottom: calc(var(--space-12) + var(--dock, 0px));
@@ -694,8 +713,9 @@ body {
 
   .source {
     flex: 1;
+    box-sizing: border-box;
     min-width: 0;
-    max-height: 50vh;
+    max-height: min(50vh, 100%);
     margin-top: 0;
     padding: 0 0 0 var(--space-3);
   }
@@ -791,7 +811,6 @@ body {
 
 /*
  * Leyenda y año (Dock): abajo en el centro, sin invadir la columna izquierda; el lateral derecho queda para el ranking.
- * Filas de alto fijo (leyenda --space-6, año un control) para que la fila móvil de la ficha sepa cuánto subir (--dock).
  */
 .dock {
   /* Centrado si cabe; si no, pegado a la columna izquierda y limitado al hueco hasta --dock-right (lo subirá el ranking). */
@@ -941,16 +960,25 @@ body {
   }
 }
 
+/* En una línea si cabe; si no, en las que hagan falta. */
 .legend {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  height: var(--space-6);
-  white-space: nowrap;
+  gap: var(--space-1) var(--space-2);
+  min-height: var(--space-6);
 }
 
+/* Los cortes van bajo la barra: su sitio es la separación con lo que siga. */
 .legend:has(.legend__tick) {
+  row-gap: var(--space-4);
   margin-bottom: var(--space-3);
+}
+
+.legend__value,
+.legend__tick,
+.legend__nodata {
+  white-space: nowrap;
 }
 
 .legend__bar {
@@ -979,6 +1007,7 @@ body {
   justify-self: end;
   max-width: 100%;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 
@@ -1054,15 +1083,13 @@ body {
   flex-basis: 100%;
 }
 
-/* Lo que no se ve en 3D, en una línea. */
+/* Lo que no se ve en 3D. */
 .dock__note {
-  height: var(--space-6);
+  box-sizing: border-box;
+  min-height: var(--space-6);
   margin: 0;
-  overflow: hidden;
+  padding: var(--space-1) 0;
   color: var(--color-text-muted);
-  line-height: var(--space-6);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .overlays + .legend {
@@ -1203,27 +1230,44 @@ body {
   outline-offset: var(--focus-offset);
 }
 
-/* Móvil o táctil: a todo el ancho sobre la atribución, con el deslizador de 44 px; la fila de la ficha sube encima. */
+/*
+ * Móvil o táctil: entre la barra y la atribución, una rejilla con la fila de catálogo, fuente y clasificación y, debajo,
+ * la leyenda con el año (deslizador de 44 px). La leyenda ocupa las líneas que necesite y la fila sube con ella; un panel
+ * abierto se encoge hasta el hueco que queda, y si ni así cabe todo (ventanas bajas o con mucho zoom) la rejilla se
+ * desplaza (WCAG 1.4.4 y 1.4.10).
+ */
 @media (max-width: 640px), (pointer: coarse) {
-  /* Alto del dock por partes: lo superpuesto (una fila) y la leyenda con el año, si los hay. */
-  .stage {
-    --dock-height: calc(var(--dock-note, 0px) + var(--dock-overlays, 0px) + var(--dock-main, 0px) + var(--space-1) * 2 + var(--border-width) * 2);
+  .stage:has(.dock) {
+    --sheet-min: calc(var(--space-12) * 3);
+    top: var(--below-bar);
+    bottom: var(--space-12);
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 0 var(--space-2);
   }
 
-  .stage:has(.overlays) {
-    --dock-overlays: var(--size-control-touch);
+  .stage:has(.dock):has(.catalog[data-open], .source[data-expanded], .ranking[data-open]) {
+    grid-template-rows: auto minmax(var(--sheet-min), 1fr) auto;
   }
 
-  .stage:has(.dock__note) {
-    --dock-note: var(--space-6);
+  .stage:has(.dock) :is(.sidebar, .ranking, .dock) {
+    position: relative;
+    inset: auto;
   }
 
-  .stage:has(.year) {
-    --dock-main: calc(var(--space-6) + var(--size-control-touch));
+  .stage:has(.dock) .sidebar {
+    grid-area: 2 / 1;
   }
 
-  .stage:has(.legend .sizes) {
-    --dock-main: calc(var(--size-control-touch) * 2);
+  .dock {
+    grid-area: 3 / 1 / auto / -1;
+    width: auto;
+    margin-top: var(--space-2);
+  }
+
+  .stage:has(.overlays[data-expanded]) .sidebar {
+    display: none;
   }
 
   .overlays__toggle {
@@ -1235,28 +1279,26 @@ body {
     border-top: 0;
   }
 
-  .stage:has(.overlays[data-expanded]) .sidebar {
-    display: none;
-  }
-
-  .stage:has(.dock) {
-    --dock: calc(var(--dock-height) + var(--space-2));
-  }
-
-  .dock {
-    left: var(--space-2);
-    right: var(--space-2);
-    bottom: var(--space-12);
-    width: auto;
-    height: var(--dock-height);
-  }
-
-  .dock:has(.overlays[data-expanded]) {
+  /* Burbujas: tamaños y unidad, en varias líneas si no caben juntos. */
+  .legend:has(.sizes) {
+    grid-template-columns: minmax(0, auto) minmax(min-content, 1fr);
     height: auto;
+    min-height: var(--size-control-touch);
   }
 
-  /* Una sola línea: los cortes intermedios quedan solo para lectores de pantalla. */
+  .legend > .sizes {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .legend:has(.sizes) .legend__unit {
+    text-align: right;
+    white-space: normal;
+  }
+
+  /* Los cortes intermedios quedan solo para lectores de pantalla. */
   .legend:has(.legend__tick) {
+    row-gap: var(--space-1);
     margin-bottom: 0;
   }
 
@@ -1282,19 +1324,16 @@ body {
   }
 }
 
+/* Solo en ventanas bajas: en las demás cabe todo, y así no se recortan las sombras. */
+@media (max-width: 640px) and (max-height: 480px), (pointer: coarse) and (max-height: 480px) {
+  .stage:has(.dock) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
 /* Móvil apaisado: lo superpuesto, la leyenda y el año en una sola fila, o no quedaría mapa. */
 @media (min-width: 641px) and (max-height: 480px) and (pointer: coarse) {
-  .stage:has(.dock) {
-    --dock-overlays: 0px;
-    --dock-main: var(--size-control-touch);
-  }
-
-  .stage:has(.overlays),
-  .stage:has(.legend .sizes) {
-    --dock-overlays: 0px;
-    --dock-main: var(--size-control-touch);
-  }
-
   .dock {
     display: flex;
     flex-wrap: wrap;
@@ -1313,12 +1352,22 @@ body {
     min-width: 0;
   }
 
+  /* Lo que no cabe en la fila pasa a otra: el deslizador conserva siempre un ancho útil. */
+  .overlays {
+    min-width: calc(var(--space-12) * 2);
+  }
+
   .dock > .legend {
-    flex: none;
+    flex: 0 1 auto;
   }
 
   .dock > .year {
     flex: 2;
+    min-width: min-content;
+  }
+
+  .year__slider {
+    min-width: calc(var(--space-12) * 2);
   }
 
   .legend__bar {
@@ -1375,13 +1424,25 @@ body {
   pointer-events: none;
 }
 
-.topbar__action:focus-visible + .topbar__hint {
+/* Cubre el hueco hasta el botón: se puede llevar el puntero a la explicación sin que desaparezca (WCAG 1.4.13). */
+.topbar__hint::before {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: calc(var(--space-2) + var(--border-width));
+  content: '';
+}
+
+.topbar__action:focus-visible + .topbar__hint:not([data-dismissed]) {
   opacity: 1;
+  pointer-events: auto;
 }
 
 @media (hover: hover) {
-  .topbar__action:hover + .topbar__hint {
+  .topbar__extrusion:hover .topbar__hint:not([data-dismissed]) {
     opacity: 1;
+    pointer-events: auto;
   }
 }
 
@@ -1393,6 +1454,11 @@ body {
 
   .topbar__hint {
     max-width: 100%;
+  }
+
+  /* Aquí el hueco incluye el relleno de la barra. */
+  .topbar__hint::before {
+    height: calc(var(--space-2) + var(--space-1) + var(--border-width) * 2);
   }
 }
 
@@ -1442,7 +1508,8 @@ body {
 }
 
 .table__close,
-.table__sort {
+.table__sort,
+.table__open {
   border: 0;
   background: transparent;
   color: inherit;
@@ -1478,6 +1545,20 @@ body {
   font: var(--font-weight-strong) var(--font-size-md) / var(--font-line-tight) var(--font-display);
 }
 
+.table__intro {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-table-text-muted);
+  font: var(--font-weight-regular) var(--font-size-sm) / var(--font-line-base) var(--font-sans);
+}
+
+.table__open {
+  min-height: var(--size-control);
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
+}
+
 .table__th {
   position: sticky;
   z-index: 1;
@@ -1491,6 +1572,9 @@ body {
 
 .table__grid .table__numeric {
   text-align: right;
+}
+
+.table__grid td.table__numeric {
   white-space: nowrap;
 }
 
@@ -1585,7 +1669,8 @@ body {
 }
 
 .table__close:focus-visible,
-.table__sort:focus-visible {
+.table__sort:focus-visible,
+.table__open:focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: calc(-1 * var(--focus-width));
 }
@@ -1611,6 +1696,11 @@ body {
     min-height: var(--size-control-touch);
   }
 
+  /* Sin meterse bajo el cierre aunque la tabla sea más ancha que la pantalla. */
+  .table__intro {
+    max-width: calc(100vw - var(--size-control-touch) - var(--space-8));
+  }
+
   .table__th:last-child,
   .table__caption,
   .table__view {
@@ -1623,7 +1713,8 @@ body {
     font-size: var(--font-size-md);
   }
 
-  .table__sort {
+  .table__sort,
+  .table__open {
     min-height: var(--size-control-touch);
   }
 }
@@ -1647,18 +1738,19 @@ body {
 
 /*
  * En escritorio por debajo de 1000 px la leyenda (pegada a la columna izquierda) llega bajo la clasificación: esta termina encima
- * de la leyenda (alto: relleno, leyenda con cortes y deslizador) en vez de estrecharla con --dock-right.
+ * de la leyenda (alto: relleno, leyenda con cortes y en dos líneas, y deslizador) en vez de estrecharla con --dock-right.
  */
 @media (min-width: 641px) and (max-width: 999px) and (not (pointer: coarse)) {
   .stage:has(.dock) .ranking {
     max-height: calc(
       100% - var(--space-12) - var(--space-4) - var(--space-8) - var(--space-1) * 2 - var(--space-6) - var(--space-3) -
-        var(--size-control) - var(--border-width) * 2 - var(--space-2) * 2 - var(--dock-extra, 0px) - var(--dock-note, 0px)
+        var(--size-control) - var(--border-width) * 2 - var(--space-4) * 2 - var(--dock-extra, 0px) - var(--dock-note, 0px)
     );
   }
 
+  /* Hasta dos líneas. */
   .stage:has(.dock__note) {
-    --dock-note: var(--space-6);
+    --dock-note: var(--space-12);
   }
 
   /* La fila de lo superpuesto o, en burbujas, la leyenda más alta. */
@@ -1737,6 +1829,7 @@ body {
 .ranking__row {
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-md);
+  line-height: var(--font-line-tight);
   font-variant-numeric: var(--font-numeric-table);
 }
 
@@ -1750,9 +1843,7 @@ body {
 .ranking__name {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .ranking__row[data-hovered] {
@@ -1801,22 +1892,19 @@ body {
 }
 
 @media (max-width: 640px), (pointer: coarse) {
-  /* La fila inferior deja sitio al botón de la clasificación. */
-  .stage:has(.ranking) .sidebar {
-    right: calc(var(--space-2) * 2 + var(--size-control-touch));
-  }
-
+  /* En la rejilla del Dock, que está siempre que hay clasificación. */
   .ranking {
-    top: auto;
-    right: var(--space-2);
-    bottom: calc(var(--space-12) + var(--dock, 0px));
+    grid-area: 2 / 2;
+    align-self: end;
+    box-sizing: border-box;
     width: auto;
-    max-height: none;
+    max-height: 100%;
+    margin-left: var(--space-2);
   }
 
   .ranking[data-open] {
-    z-index: 6;
-    left: var(--space-2);
+    grid-column: 1 / -1;
+    margin-left: 0;
   }
 
   /* La hoja abierta oculta la fila de catálogo y ficha en vez de apilarse encima (como la del catálogo, D49). */
@@ -1854,14 +1942,27 @@ body {
   }
 }
 
-/* Por debajo de 370 px la ficha no cabe junto a los dos botones: el de la clasificación sube encima de la fila. */
+/*
+ * Por debajo de 370 px la ficha no cabe junto a los dos botones: el de la clasificación sube encima de la fila, y con un
+ * panel abierto se quita para no tapar su texto.
+ */
 @media (max-width: 369px) {
-  .stage:has(.ranking) .sidebar {
-    right: var(--space-2);
+  .stage:has(.dock):not(:has(.catalog[data-open], .source[data-expanded], .ranking[data-open])) {
+    grid-template-rows: 1fr auto auto;
   }
 
   .ranking:not([data-open]) {
-    bottom: calc(var(--space-12) + var(--dock, 0px) + var(--size-control-touch) + var(--space-2));
+    grid-area: 1 / 1 / auto / -1;
+    justify-self: end;
+    margin-bottom: var(--space-2);
+  }
+
+  .stage:has(.catalog[data-open], .source[data-expanded]) .ranking {
+    display: none;
+  }
+
+  .stage:has(.dock) .sidebar {
+    grid-column: 1 / -1;
   }
 }
 
@@ -2310,6 +2411,33 @@ body {
 
   .country__close {
     margin-left: auto;
+  }
+}
+
+/* Y además estrecha (400 % de zoom): el asa va junto al botón de cerrar y el nombre se queda con el resto. */
+@media (max-width: 480px) and (max-height: 480px) {
+  .country__handle {
+    right: calc(var(--space-3) * 2 + var(--size-control-touch));
+    left: auto;
+    width: var(--size-control-touch);
+    transform: none;
+  }
+
+  .country__grip {
+    width: var(--space-6);
+  }
+
+  .country__flag {
+    display: none;
+  }
+
+  .country__names {
+    max-width: none;
+    margin-right: calc(var(--size-control-touch) + var(--space-3));
+  }
+
+  .country__name {
+    font-size: var(--font-size-md);
   }
 }
 

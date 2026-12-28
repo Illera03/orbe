@@ -15,6 +15,7 @@ const GAP = 16
  * Tooltip del elemento de una capa bajo el puntero (`hovered`), según sus `fields`, o, si no hay, del país
  * (`hoveredCountry`) con el indicador activo y los superpuestos: valor con unidad y año, o «Sin dato». Sigue al puntero sin salirse de la ventana y no captura eventos.
  * Es solo visual (`aria-hidden`): la clasificación da lo mismo a teclado y lector de pantalla.
+ * Esc lo quita hasta que el puntero se mueva (WCAG 1.4.13), sin gastar esa pulsación: también cierra lo que toque.
  * En táctil no aparece (el toque emula un `mousemove`): el toque selecciona el país y la ficha muestra el valor.
  */
 export function Tooltip() {
@@ -29,7 +30,7 @@ export function Tooltip() {
   const { countries } = useIndicatorValues(indicators[0])
   const box = useRef<HTMLDivElement>(null)
   const pointer = useRef({ x: 0, y: 0 })
-  const [touch, setTouch] = useState(false)
+  const [hidden, setHidden] = useState(false)
 
   // Abajo a la derecha del puntero; si no cabe, al otro lado.
   const place = useCallback(() => {
@@ -45,21 +46,24 @@ export function Tooltip() {
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
       pointer.current = { x: e.clientX, y: e.clientY }
-      setTouch(e.pointerType === 'touch')
+      setHidden(e.pointerType === 'touch')
       place()
     }
+    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && setHidden(true)
     // Un toque rápido puede no dar `pointermove`; `pointerdown` llega siempre antes del `mousemove` emulado.
     addEventListener('pointermove', onMove, { passive: true })
     addEventListener('pointerdown', onMove, { passive: true })
+    addEventListener('keydown', onKeyDown)
     return () => {
       removeEventListener('pointermove', onMove)
       removeEventListener('pointerdown', onMove)
+      removeEventListener('keydown', onKeyDown)
     }
   }, [place])
   // Al cambiar el contenido cambia el tamaño: se vuelve a colocar antes de pintar.
   useLayoutEffect(place)
 
-  if (touch) return null
+  if (hidden) return null
   if (feature && layer) {
     const { title, rows } = describeFeature(layer, feature.properties, language, t)
     return (

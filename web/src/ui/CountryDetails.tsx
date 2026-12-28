@@ -100,7 +100,7 @@ export function CountryDetails({ a3, countries, facts }: { a3: string; countries
               {/* Texto literal que pide la licencia: en inglés en ambos idiomas. */}
               <span lang="en">{s.license.attribution}</span>
               <br />
-              <ExternalLink href={s.source.url}>{s.source.name}</ExternalLink> · <LicenseLink license={s.license} />
+              <ExternalLink href={s.source.url} lang="en">{s.source.name}</ExternalLink> · <LicenseLink license={s.license} />
             </li>
           ))}
         </ul>

@@ -29,6 +29,12 @@ export function CatalogPanel() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- la carga es externa; solo marca el fallo
   useEffect(load, [load])
 
+  const retry = () => {
+    load()
+    // El botón desaparece con el aviso: el foco no debe caer en <body>.
+    toggle.current?.focus()
+  }
+
   // Al cruzar el corte móvil (rotación, redimensionado) el panel toma el estado de esa disposición.
   useEffect(() => {
     const query = globalThis.matchMedia?.(MOBILE)
@@ -85,7 +91,7 @@ export function CatalogPanel() {
         {failed ? (
           <p className="catalog__status" role="alert">
             {t('catalog.error')}{' '}
-            <button type="button" className="catalog__retry" onClick={load}>
+            <button type="button" className="catalog__retry" onClick={retry}>
               {t('loadError.retry')}
             </button>
           </p>

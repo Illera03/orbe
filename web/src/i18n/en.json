@@ -182,7 +182,10 @@
     "loading": "Loading the table…",
     "error": "The table could not be loaded. Close it and open it again.",
     "view": "Show",
-    "tiles": "This layer has too many items for a table: the map only loads those in the visible area.",
+    "tiles": "This layer can only be browsed with the map, which is not available right now.",
+    "visible_one": "{{count}} item in the visible area of the map. Move it or zoom in to see others.",
+    "visible_other": "{{count}} items in the visible area of the map. Move it or zoom in to see others.",
+    "visibleTop": "Top {{count}} by “{{field}}” in the visible area of the map. Move it or zoom in to see others.",
     "empty": "There are no items right now."
   },
   "country": {
