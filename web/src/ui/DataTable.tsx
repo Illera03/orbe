@@ -5,7 +5,7 @@ import { valuesForYear } from '../map/colorScale'
 import { loadFlows } from '../map/flows'
 import { getActiveMap } from '../map/globe'
 import { overlaySource, useOverlayStore, type OverlayFeature } from '../map/overlays'
-import { sourceFailed } from '../map/pmtiles'
+import { retrySources, sourceFailed } from '../map/pmtiles'
 import { loadData, loadIndicator, type IndicatorData, type IndicatorMeta, type Layer } from '../state/data'
 import { useAppStore, type Language } from '../state/store'
 import { loadCountries, type Country } from './countryIndex'
@@ -79,6 +79,8 @@ interface Column {
   label: string
   /** A la derecha y sin partir. */
   numeric?: boolean
+  /** Sin valor, vacía: no es que falte el dato (una ciudad que no es capital). */
+  optional?: boolean
   sort?: 'asc' | 'desc'
   onSort: () => void
 }
@@ -131,7 +133,7 @@ function Grid({ caption, columns, rows, intro, children }: { caption: string; co
               </th>
               {cells.map((value, i) => (
                 <td key={columns[i + 1].key} className={className(columns[i + 1], value)} lang={value?.lang}>
-                  {value?.text ?? t('values.noData')}
+                  {value?.text ?? (columns[i + 1].optional ? null : t('values.noData'))}
                 </td>
               ))}
             </tr>
@@ -196,7 +198,10 @@ function IndicatorTable({ meta, year: fixedYear }: { meta: IndicatorMeta; year?:
 type Row = { properties: Properties | null }
 const NONE: Row[] = []
 
-/** De una capa PMTiles, lo que enseña el mapa detrás de la tabla; se rehace si aún le faltaban teselas. */
+/**
+ * De una capa PMTiles, lo que enseña el mapa al abrir la tabla. Espera a que tenga todas sus teselas y ya no cambia: con el
+ * globo girando, las filas se moverían bajo el foco. Si habían fallado, abrirla las vuelve a pedir.
+ */
 function useVisibleFeatures(layer: Layer, language: Language): { features: Row[] | null; total: number; failed: boolean } {
   const [state, setState] = useState<{ features: Row[] | null; total: number; failed: boolean }>({ features: null, total: 0, failed: false })
   useEffect(() => {
@@ -204,26 +209,29 @@ function useVisibleFeatures(layer: Layer, language: Language): { features: Row[]
     const { data } = layer
     if (data.type !== 'pmtiles' || !map) return
     const source = overlaySource(layer.id)
-    let pending = true
     const update = () => {
       if (sourceFailed(map, source, data.sourceLayer)) return setState({ features: null, total: 0, failed: true })
+      if (!map.getSource(source) || !map.isSourceLoaded(source)) return
       const all = visibleFeatures(map, layer, language)
-      // Vacía y sin terminar de cargar aún no quiere decir que no haya nada.
-      if (!all || (!all.length && !map.loaded())) return
-      pending = false
+      if (!all) return
+      stop()
       setState({ features: all.slice(0, MAX_VISIBLE).map((properties) => ({ properties })), total: all.length, failed: false })
     }
-    // Con el globo girando no llega `idle`: vale lo primero que traigan las teselas.
-    const onData = (e: { sourceId?: string }) => {
-      if (pending && e.sourceId === source) update()
+    // Con el globo girando no llega `idle`.
+    const onSource = (e: { type: string; sourceId?: string }) => {
+      if (e.sourceId === source) update()
     }
-    update()
-    map.on('idle', update)
-    map.on('sourcedata', onData)
-    return () => {
+    const stop = () => {
       map.off('idle', update)
-      map.off('sourcedata', onData)
+      map.off('sourcedata', onSource)
+      map.off('error', onSource)
     }
+    map.on('idle', update)
+    map.on('sourcedata', onSource)
+    map.on('error', onSource)
+    if (sourceFailed(map, source, data.sourceLayer)) retrySources(map)
+    update()
+    return stop
   }, [layer, language])
   return state
 }
@@ -301,6 +309,7 @@ function LayerTable({ view, onPick }: { view: Extract<TableView, { layer: object
         key: field.label.es,
         label: field.label[language],
         numeric: field.format === 'number' || field.format === 'year',
+        optional: data.type === 'pmtiles' && field.format === 'text',
         sort: sort?.field === field ? sort.dir : undefined,
         onSort: () =>
           setSort((s) => ({ field, dir: s?.field === field ? (s.dir === 'asc' ? 'desc' : 'asc') : field.format === 'text' ? 'asc' : 'desc' })),

@@ -123,6 +123,10 @@ const failures = new WeakMap<maplibregl.Map, Map<string, { x: number; y: number;
 export const sourceFailed = (map: maplibregl.Map, id: string, sourceLayer: string): boolean =>
   !!failures.get(map)?.has(id) && !map.querySourceFeatures(id, { sourceLayer }).length
 
+const retries = new WeakMap<maplibregl.Map, () => void>()
+/** Vuelve a pedir ya lo que falló. */
+export const retrySources = (map: maplibregl.Map) => retries.get(map)?.()
+
 /**
  * MapLibre no vuelve a pedir lo que falló mientras siga a la vista: se repite al volver la red o al acabar de mover el
  * mapa. Sirve para cualquier fuente de teselas. Devuelve la función que lo desconecta.
@@ -148,6 +152,7 @@ export function recoverSources(map: maplibregl.Map): () => void {
       else if (source.url) source.setUrl(source.url)
     }
   }
+  retries.set(map, retry)
   map.on('error', onError)
   map.on('moveend', retry)
   addEventListener('online', retry)

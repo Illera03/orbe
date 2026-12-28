@@ -32,12 +32,20 @@ export function FeatureCard({ feature }: { feature: OverlayFeature }) {
   const layer = useAppStore((s) => s.layers?.find((l) => l.id === feature.layer))
   const heading = useRef<HTMLHeadingElement>(null)
 
+  /** Desde dónde se abrió, si no fue el mapa: el botón de la tabla. */
+  const opener = useRef<Element | null>(null)
+
+  useEffect(() => {
+    opener.current = document.activeElement
+  }, [])
   // También al pasar de un elemento a otro: el foco en el título nuevo es lo que lo anuncia.
   useEffect(() => heading.current?.focus({ preventScroll: true }), [feature])
   useEffect(
     () => () => {
       requestAnimationFrame(() => {
-        if (!document.activeElement || document.activeElement === document.body) focusFallback()
+        const lost = () => !document.activeElement || document.activeElement === document.body
+        if (lost() && opener.current instanceof HTMLElement && !opener.current.closest('#map')) opener.current.focus()
+        if (lost()) focusFallback()
       })
     },
     [],

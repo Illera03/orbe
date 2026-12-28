@@ -53,8 +53,8 @@ Los códigos F1 a F11 remiten a [Fallos](#fallos). Los corregidos tienen su prue
 | 1.4.5 Imágenes de texto | AA | Cumple | Todo el texto es texto; las miniaturas no llevan |
 | 1.4.10 Reflujo | AA | Cumple | F2 y F3, corregidos: la leyenda ocupa las líneas que necesita y a 320 × 256 los paneles se alcanzan desplazándose. «Acerca de» también se adapta. El mapa está exento |
 | 1.4.11 Contraste no textual | AA | Cumple | F6, corregido: el contorno del botón activo da 3:1 o más en ambos temas. Bien: borde de controles 3,4:1 o más, foco 3,3:1 o más, series de las gráficas 4,5:1 o más, y capas con relleno o halo a 3:1 (D69) |
-| 1.4.12 Espaciado del texto | AA | Cumple | F3 y F11, corregidos: con el espaciado ampliado no se corta la leyenda de ningún indicador a 320, 375 ni 660 px, y los nombres de la clasificación pasan a otra línea |
-| 1.4.13 Contenido al pasar el ratón o recibir el foco | AA | Cumple | F5, corregido: Esc quita los datos que siguen al puntero y la explicación del botón 3D, y esta admite el puntero encima |
+| 1.4.12 Espaciado del texto | AA | Cumple | F3 y F11, corregidos: con el espaciado ampliado no se corta la leyenda de ningún indicador a 320, 375 ni 660 px, ni en móvil apaisado (667 × 375, 740 × 360 y 844 × 390), donde el deslizador del año conserva 90 px o más; los nombres de la clasificación pasan a otra línea |
+| 1.4.13 Contenido al pasar el ratón o recibir el foco | AA | Cumple | F5, corregido: Esc quita los datos que siguen al puntero y la explicación del botón 3D, y esta admite el puntero encima. Con una ficha abierta, Esc quita primero la explicación |
 
 ### 2. Operable
 
@@ -68,12 +68,12 @@ Los códigos F1 a F11 remiten a [Fallos](#fallos). Los corregidos tienen su prue
 | 2.3.1 Umbral de tres destellos | A | Cumple | Nada parpadea; a 2× el mapa cambia dos veces por segundo |
 | 2.4.1 Evitar bloques | A | Cumple | Regiones `header`, `main` y `aside`, y encabezados en cada panel |
 | 2.4.2 Título de la página | A | Cumple | Título propio en el atlas, «Acerca de» y el 404, en cada idioma |
-| 2.4.3 Orden del foco | A | Cumple | F7, corregido: al quitar el indicador el foco va al mapa (o a la ficha abierta) y al reintentar el catálogo, a su cabecera. Bien: orden lógico, y el foco vuelve a su origen al cerrar ficha, tabla y paneles |
+| 2.4.3 Orden del foco | A | Cumple | F7, corregido: al quitar el indicador el foco va al mapa (o a la ficha abierta) y al reintentar el catálogo, a su cabecera. Bien: orden lógico, y el foco vuelve a su origen al cerrar ficha (también la que se abre desde una fila de la tabla), tabla y paneles |
 | 2.4.4 Propósito de los enlaces (en contexto) | A | Cumple | El texto dice la fuente o la licencia y avisa de que se abre otra pestaña; la fila o el apartado dan el contexto |
 | 2.4.5 Múltiples vías | AA | Cumple | El sitio tiene el atlas y «Acerca de»: cada página enlaza a la otra y permite pasar a su versión en el otro idioma, y todas están en `sitemap.xml` |
 | 2.4.6 Encabezados y etiquetas | AA | Cumple | Revisados en el árbol de accesibilidad: cada panel, grupo y control se describe por su nombre |
 | 2.4.7 Foco visible | AA | Cumple | Contorno de 2 px en los controles. En el mapa es el del navegador, en el borde de la ventana: se ve en ambos temas (cambian entre 1.900 y 4.200 píxeles), aunque es fino |
-| 2.4.11 Foco no tapado (mínimo) | AA | Cumple | F2, corregido: la barra ya no tapa la cabecera de ningún panel a 640 × 360, 640 × 400, 812 × 375 ni 320 × 256. A 1280 × 800, 1024 × 600 y 320 × 640 no se tapa del todo ningún control |
+| 2.4.11 Foco no tapado (mínimo) | AA | Cumple | F2, corregido: la barra ya no tapa la cabecera de ningún panel a 640 × 360, 640 × 400, 812 × 375 ni 320 × 256, y en móvil apaisado el deslizador del año ya no se queda sin ancho. A 1280 × 800, 1024 × 600 y 320 × 640 no se tapa del todo ningún control |
 | 2.5.1 Gestos del puntero | A | **No cumple** | F8: en táctil, alejar, girar e inclinar el mapa exige dos dedos. Acercar sí se puede con doble toque |
 | 2.5.2 Cancelación del puntero | A | Cumple | Pulsar un botón y soltar fuera no hace nada; el mapa actúa al soltar y arrastrar no elige país |
 | 2.5.3 Etiqueta en el nombre | A | Cumple | Regla `label-content-name-mismatch` de axe sin infracciones, y revisión de los nombres (`EN, cambiar idioma a inglés`, `Velocidad 1×`) |

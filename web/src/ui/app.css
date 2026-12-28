@@ -1083,15 +1083,13 @@ body {
   flex-basis: 100%;
 }
 
-/* Lo que no se ve en 3D, en una línea. */
+/* Lo que no se ve en 3D. */
 .dock__note {
-  height: var(--space-6);
+  box-sizing: border-box;
+  min-height: var(--space-6);
   margin: 0;
-  overflow: hidden;
+  padding: var(--space-1) 0;
   color: var(--color-text-muted);
-  line-height: var(--space-6);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .overlays + .legend {
@@ -1281,11 +1279,6 @@ body {
     border-top: 0;
   }
 
-  .dock__note {
-    height: auto;
-    white-space: normal;
-  }
-
   /* Burbujas: tamaños y unidad, en varias líneas si no caben juntos. */
   .legend:has(.sizes) {
     grid-template-columns: minmax(0, auto) minmax(min-content, 1fr);
@@ -1359,12 +1352,22 @@ body {
     min-width: 0;
   }
 
+  /* Lo que no cabe en la fila pasa a otra: el deslizador conserva siempre un ancho útil. */
+  .overlays {
+    min-width: calc(var(--space-12) * 2);
+  }
+
   .dock > .legend {
-    flex: none;
+    flex: 0 1 auto;
   }
 
   .dock > .year {
     flex: 2;
+    min-width: min-content;
+  }
+
+  .year__slider {
+    min-width: calc(var(--space-12) * 2);
   }
 
   .legend__bar {
@@ -1745,8 +1748,9 @@ body {
     );
   }
 
+  /* Hasta dos líneas. */
   .stage:has(.dock__note) {
-    --dock-note: var(--space-6);
+    --dock-note: var(--space-12);
   }
 
   /* La fila de lo superpuesto o, en burbujas, la leyenda más alta. */

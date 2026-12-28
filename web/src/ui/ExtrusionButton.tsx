@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { canExtrude, useAppStore } from '../state/store'
 
@@ -14,12 +14,20 @@ export function ExtrusionButton() {
   const [shown, setShown] = useState(false)
   const [dismissed, setDismissed] = useState(false)
   const hintId = useId()
+  const hintBox = useRef<HTMLSpanElement>(null)
   const hint = canExtrude(meta) ? null : t(meta ? 'extrusion.diverging' : 'extrusion.noIndicator')
-  // En la ventana: al señalarlo, el foco está en otro sitio.
+  // En la ventana, porque al señalarlo el foco está en otro sitio, y antes que nadie: un Esc cierra una sola cosa.
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && setDismissed(true)
-    addEventListener('keydown', onKeyDown)
-    return () => removeEventListener('keydown', onKeyDown)
+    const onKeyDown = (e: KeyboardEvent) => {
+      // Si se ve lo decide app.css (puntero o foco).
+      if (e.key !== 'Escape' || !hintBox.current || getComputedStyle(hintBox.current).opacity === '0' || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      e.stopPropagation()
+      setShown(false)
+      setDismissed(true)
+    }
+    addEventListener('keydown', onKeyDown, true)
+    return () => removeEventListener('keydown', onKeyDown, true)
   }, [])
   return (
     <span className="topbar__extrusion" onPointerEnter={() => setDismissed(false)}>
@@ -40,11 +48,6 @@ export function ExtrusionButton() {
         }}
         onFocus={() => setDismissed(false)}
         onBlur={() => setShown(false)}
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape' || !shown) return
-          e.preventDefault() // un Esc cierra una sola cosa (la ficha escucha en document)
-          setShown(false)
-        }}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           {/* Tres columnas de distinta altura. */}
@@ -59,7 +62,7 @@ export function ExtrusionButton() {
         </svg>
       </button>
       {hint && (
-        <span id={hintId} className="topbar__hint panel" data-shown={shown || undefined} data-dismissed={dismissed || undefined}>
+        <span ref={hintBox} id={hintId} className="topbar__hint panel" data-shown={shown || undefined} data-dismissed={dismissed || undefined}>
           {hint}
         </span>
       )}
