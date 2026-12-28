@@ -631,8 +631,14 @@ body {
  * clasificación.
  */
 @media (max-width: 640px), (pointer: coarse) {
+  /* Con la búsqueda abierta la barra tiene una segunda fila: el campo, su relleno y la separación. */
+  .topbar:has(.topbar__search[data-open]) ~ .stage {
+    --search-row: calc(var(--size-control-touch) + var(--space-1) * 2);
+  }
+
   .sidebar {
-    top: auto;
+    /* Bajo la barra superior (botón táctil, relleno y borde): la cabecera del catálogo abierto nunca queda detrás. */
+    top: calc(var(--space-2) * 3 + var(--size-control-touch) + var(--border-width) * 2 + var(--search-row, 0px));
     left: var(--space-2);
     right: var(--space-2);
     bottom: calc(var(--space-12) + var(--dock, 0px));
@@ -643,7 +649,9 @@ body {
 
   .catalog {
     flex: 1;
+    box-sizing: border-box;
     min-width: 0;
+    max-height: 100%;
   }
 
   .sidebar:has(.source) .catalog:not([data-open]) {
