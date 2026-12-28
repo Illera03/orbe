@@ -83,6 +83,34 @@ test.describe('catálogo en móvil', () => {
   })
 })
 
+for (const [width, height] of [[320, 568], [667, 375]] as const)
+  test.describe(`catálogo en móvil a ${width}×${height}`, () => {
+    test.use({ viewport: { width, height }, isMobile: true, hasTouch: true, locale: 'es-ES' })
+
+    test('la cabecera del panel abierto queda bajo la barra y lo cierra, también con la búsqueda abierta', async ({ page }) => {
+      await page.goto(`./?indicador=${vida.id}&capas=rios`)
+      await expect(page.getByRole('region', { name: vida.name.es })).toBeVisible()
+      await expect(page.locator('.dock .overlays')).toBeVisible()
+      const cabecera = page.getByRole('button', { name: es.catalog.title })
+      const barra = page.getByRole('banner')
+      for (const buscar of [false, true]) {
+        await cabecera.tap()
+        await expect(cabecera).toHaveAttribute('aria-expanded', 'true')
+        if (buscar) {
+          await page.getByRole('button', { name: es.search.open }).tap()
+          await expect(page.getByRole('combobox')).toBeVisible()
+        }
+        const caja = (await cabecera.boundingBox())!
+        const limite = (await barra.boundingBox())!
+        expect(caja.y).toBeGreaterThanOrEqual(limite.y + limite.height)
+        await expect(page.getByRole('link', { name: es.catalog.about })).toBeInViewport({ ratio: 1 })
+        // Un toque en su centro, sin que Playwright desplace nada antes.
+        await page.touchscreen.tap(caja.x + caja.width / 2, caja.y + caja.height / 2)
+        await expect(cabecera).toHaveAttribute('aria-expanded', 'false')
+      }
+    })
+  })
+
 test.describe('ficha en móvil a 320 px', () => {
   test.use({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true, locale: 'es-ES' })
 

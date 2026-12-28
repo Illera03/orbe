@@ -36,7 +36,7 @@
     "title": "Borders",
     "criterion": "Borders follow Natural Earth’s de facto view: they show who administers each territory in practice, not who claims it. This is a technical choice, not a political position.",
     "zoom": "As you zoom in, borders that are disputed or not internationally recognised appear as dashed lines. Closer still, boundaries come from OpenStreetMap and may not match the earlier ones.",
-    "codes": "Data is matched to countries by ISO 3166-1 code. Some territories without a code, such as Somaliland or Northern Cyprus, appear on the map but have no data. For volcanoes in disputed areas, Orbe states who administers or claims the territory according to the Global Volcanism Program."
+    "codes": "Data is matched to countries by ISO 3166-1 code, except for Kosovo: it has no official code, so Orbe uses XKX, as the World Bank does. Other territories without a code, such as Somaliland or Northern Cyprus, appear on the map but have no data. For volcanoes in disputed areas, Orbe states who administers or claims the territory according to the Global Volcanism Program."
   },
   "limits": {
     "title": "Limits of the data",
@@ -52,7 +52,7 @@
     "storage": "If you change the theme or the language, your choice is saved in your browser’s local storage (localStorage). It stays on your device, and you can delete it along with the site’s data.",
     "url": "The page address records what you are looking at, such as the indicator, the country or the map position, so that you can share it.",
     "services": "To work, your browser requests files from these services, which receive your IP address:",
-    "github": "hosts the site and its data. When you open a link, it also receives the full page address.",
+    "github": "hosts the site and its data. It also receives the full page address, including what you are looking at, when you open the page and each time more data loads.",
     "openfreemap": "delivers the base map, so it receives which areas of the map are loaded.",
     "usgs": "provides recent earthquakes. It is only contacted while the earthquake layer is on.",
     "policy": "{{name}} privacy policy"

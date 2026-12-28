@@ -36,7 +36,7 @@
     "title": "Fronteras",
     "criterion": "Las fronteras siguen la representación de facto de Natural Earth: muestran quién administra cada territorio en la práctica, no quién lo reclama. Es un criterio técnico, no una posición política.",
     "zoom": "Al acercarte, las fronteras en disputa o sin reconocimiento internacional se dibujan a trazos. Más cerca aún, los límites son los de OpenStreetMap, que pueden no coincidir con los anteriores.",
-    "codes": "Los datos se asignan con los códigos de país ISO 3166-1. Algunos territorios sin código, como Somalilandia o Chipre del Norte, se ven en el mapa pero no tienen datos. En los volcanes situados en zonas en disputa se indica quién administra o reclama el territorio según el Global Volcanism Program."
+    "codes": "Los datos se asignan con los códigos de país ISO 3166-1, salvo los de Kosovo: no tiene código oficial y se usa XKX, como hace el Banco Mundial. Otros territorios sin código, como Somalilandia o Chipre del Norte, se ven en el mapa pero no tienen datos. En los volcanes situados en zonas en disputa se indica quién administra o reclama el territorio según el Global Volcanism Program."
   },
   "limits": {
     "title": "Límites de los datos",
@@ -52,7 +52,7 @@
     "storage": "Si cambias el tema o el idioma, tu elección se guarda en el almacenamiento local del navegador (localStorage). Se queda en tu dispositivo y puedes borrarla con los datos del sitio.",
     "url": "La dirección de la página recoge lo que estás viendo, como el indicador, el país o el encuadre, para que puedas compartirlo.",
     "services": "Para funcionar, tu navegador pide archivos a estos servicios, que reciben tu dirección IP:",
-    "github": "aloja la web y sus datos. Al abrir un enlace también recibe la dirección completa de la página.",
+    "github": "aloja la web y sus datos. También recibe la dirección completa de la página, con lo que estás viendo, al abrirla y cada vez que se cargan más datos.",
     "openfreemap": "sirve el mapa base, así que recibe qué zonas del mapa se cargan.",
     "usgs": "da los terremotos recientes. Solo se le piden si está activa la capa de terremotos.",
     "policy": "Política de privacidad de {{name}}"
