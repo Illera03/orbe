@@ -55,11 +55,11 @@ function localizeLabels(layers: LayerSpecification[]): LayerSpecification[] {
       : l,
   )
 }
-// Marca legal exigida por la ODbL; los nombres propios no se traducen.
+// Marca legal exigida por la ODbL; los nombres propios no se traducen (`lang`: WCAG 3.1.2).
 const BASE_ATTRIBUTION =
   '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> ' +
   '<a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> ' +
-  '<a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap contributors</a>'
+  '<a href="https://www.openstreetmap.org/copyright" target="_blank" lang="en">© OpenStreetMap contributors</a>'
 /** La misma marca en texto, para la imagen exportada. */
 export const BASE_CREDITS = BASE_ATTRIBUTION.replace(/<[^>]*>/g, '')
 

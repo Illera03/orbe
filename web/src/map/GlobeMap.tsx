@@ -8,6 +8,7 @@ import { attachSelection } from './selection'
 import { attachCamera, attachTilt, flyToCountry, jumpTo } from './camera'
 import { createMap } from './createMap'
 import { FpsMeter, fpsRequested } from './FpsMeter'
+import { attachMoves, useMovesStore } from './moves'
 import { attachOverlays } from './overlays'
 import { animateProjection, cameraMs, fitGlobeZoom, globeStyle, LANGUAGE_STATE, PROJECTION_STATE, setActiveMap } from './globe'
 import { lazyPmtilesTiles, preloadPmtiles, recoverSources } from './pmtiles'
@@ -60,9 +61,15 @@ export function GlobeMap() {
     // Gira al entrar (solo en globo y sin cámara ni país en la URL) hasta la primera interacción; data-spinning, para e2e.
     const stopSpin =
       useAppStore.getState().projection === 'globe' && !camera && !selectedCountry
-        ? spinUntilInteraction(map, () => delete el.dataset.spinning)
+        ? spinUntilInteraction(map, () => {
+            delete el.dataset.spinning
+            useMovesStore.setState({ spinning: false })
+          })
         : null
-    if (stopSpin) el.dataset.spinning = ''
+    if (stopSpin) {
+      el.dataset.spinning = ''
+      useMovesStore.setState({ spinning: true })
+    }
     const detachCamera = attachCamera(map, () => 'spinning' in el.dataset, () => stopSpin?.())
     const detachTilt = attachTilt(map)
     // Un enlace con país y sin cámara lo encuadra al entrar, ya con el estilo: antes la proyección aún es Mercator y
@@ -137,6 +144,7 @@ export function GlobeMap() {
     const detachOverlays = attachOverlays(map, el)
     const detachChoropleth = attachChoropleth(map, el)
     const detachSelection = attachSelection(map, el)
+    const detachMoves = attachMoves(map)
     setActiveMap(map)
     mapRef.current = map
     return () => {
@@ -146,6 +154,7 @@ export function GlobeMap() {
       detachSelection()
       detachCamera()
       detachTilt()
+      detachMoves()
       unsubscribe()
       stopSpin?.()
       stopMorph?.()

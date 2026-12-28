@@ -8,6 +8,7 @@ const es = JSON.parse(readFileSync(new URL('../../src/i18n/es.json', import.meta
 async function atribucionVisible(page: Page) {
   const attrib = page.locator('.maplibregl-ctrl-attrib')
   await expect(attrib).toContainText('© OpenStreetMap contributors', { timeout: 30_000 })
+  await expect(attrib.locator('[lang="en"]')).toHaveText('© OpenStreetMap contributors')
   await expect(attrib).toContainText('OpenFreeMap')
   await expect(attrib).toBeInViewport({ ratio: 1 })
   await expect(attrib).not.toHaveClass(/maplibregl-compact/)

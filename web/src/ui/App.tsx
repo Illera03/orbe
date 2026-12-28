@@ -11,6 +11,7 @@ import { FeaturedMaps } from './FeaturedMaps'
 import { LiveLayerStatus } from './LayerLegend'
 import { lazyChunk, LazyBoundary, LoadError } from './LoadError'
 import { keepOneCard } from './oneCard'
+import { MapControls } from './MapControls'
 import { Ranking } from './Ranking'
 import { SourceCard } from './SourceCard'
 import { TopBar } from './TopBar'
@@ -62,6 +63,7 @@ export function App() {
       <TopBar />
       <main className="stage">
         <GlobeMap />
+        <MapControls />
         <div className="sidebar">
           <CatalogPanel />
           <SourceCard />
