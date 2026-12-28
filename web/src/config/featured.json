@@ -1,0 +1,32 @@
+[
+  {
+    "id": "vida",
+    "question": { "es": "¿Dónde se vive más años?", "en": "Where do people live longest?" },
+    "url": "?indicador=esperanza-vida"
+  },
+  {
+    "id": "terremotos",
+    "question": { "es": "Terremotos de las últimas 24 horas", "en": "Earthquakes in the last 24 hours" },
+    "url": "?cam=150,10,1.9,0,0&capas=terremotos"
+  },
+  {
+    "id": "co2",
+    "question": { "es": "¿Quién emite más CO₂ por persona?", "en": "Who emits the most CO₂ per person?" },
+    "url": "?indicador=co2-per-capita&cam=75,30,1.7,0,0"
+  },
+  {
+    "id": "migrantes",
+    "question": { "es": "¿De dónde son los migrantes del mundo?", "en": "Where do the world’s migrants come from?" },
+    "url": "?cam=40,30,1.7,0,0&capas=migrantes-origen"
+  },
+  {
+    "id": "riqueza",
+    "question": { "es": "¿Dónde se concentra la riqueza por persona?", "en": "Which countries are richest per person?" },
+    "url": "?indicador=pib-per-capita-ppa&extrusion=1"
+  },
+  {
+    "id": "renovables",
+    "question": { "es": "¿Dónde es más renovable la electricidad?", "en": "Where is electricity most renewable?" },
+    "url": "?indicador=electricidad-renovable&cam=-45,10,1.9,0,0"
+  }
+]

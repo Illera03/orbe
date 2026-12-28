@@ -94,13 +94,50 @@ jobs:
             sed -i -e "s#$GITHUB_WORKSPACE/##g" -e 's#/home/[A-Za-z0-9._-]*/#~/#g' "$RESUMEN"
             cat "$RESUMEN" >> "$GITHUB_STEP_SUMMARY"
           fi
+      # Miniaturas de las tarjetas destacadas cuyos datos cambian respecto a main; ninguna, y no se instala nada. Si algo
+      # falla aquí, el PR de datos sale igual, con las miniaturas de antes y un aviso.
+      - name: Tarjetas con datos nuevos
+        id: tarjetas
+        if: steps.resumen.outputs.code == '0' || steps.resumen.outputs.code == '2'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          ids=$(git diff --name-only origin/main -- data | node web/tests/miniaturas.mjs --cambiadas)
+          echo "ids=$ids" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.tarjetas.outputs.ids != ''
+        continue-on-error: true
+        with:
+          node-version-file: web/.nvmrc
+      - name: Regenerar sus miniaturas
+        id: miniaturas
+        if: steps.tarjetas.outputs.ids != ''
+        continue-on-error: true
+        timeout-minutes: 12
+        working-directory: web
+        env:
+          IDS: ${{ steps.tarjetas.outputs.ids }}
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+          npm run build
+          npm run miniaturas -- $IDS
+      - name: Aviso si no hay miniaturas nuevas
+        if: steps.tarjetas.outcome == 'failure' || steps.miniaturas.outcome == 'failure'
+        env:
+          IDS: ${{ steps.tarjetas.outputs.ids }}
+        run: |
+          git checkout -- web
+          aviso="No se han podido regenerar las miniaturas de las tarjetas destacadas (${IDS:-sin determinar}); se quedan las de antes."
+          echo "::warning::$aviso"
+          printf '\n> **Aviso:** %s Para hacerlas a mano: `npm --prefix web run miniaturas -- %s`.\n' "$aviso" "$IDS" >> "$RESUMEN"
       - name: PR mensual
         if: steps.resumen.outputs.code == '0' || steps.resumen.outputs.code == '2'
         env:
           GH_TOKEN: ${{ secrets.DATA_PR_TOKEN }}
           RAMA: ${{ steps.rama.outputs.rama }}
         run: |
-          git add -A data
+          git add -A data web/public/destacados
           if git diff --cached --quiet; then echo "Sin cambios en data/: no se abre PR"; exit 0; fi
           git commit -m "data(mensual): actualización de datos de ${RAMA#data/mensual-}"
           git push origin "$RAMA"
