@@ -114,8 +114,8 @@ function SourceCardView({ meta, overlays }: { meta?: IndicatorMeta; overlays: Ac
             <p className="source__attribution" lang="en">{meta.license.attribution}</p>
           </>
         )}
-        {/* Antes de las capas, que pueden ser muchas y dejarlo fuera de la vista. key: el aviso es del indicador que se exportó. */}
-        <ExportButtons key={meta?.id} meta={meta} />
+        {/* Antes de las capas, que pueden ser muchas y dejarlo fuera de la vista. */}
+        <ExportButtons meta={meta} />
         {overlays.length > 0 && (
           <ul className="source__layers" aria-label={meta && t('source.layers')}>
             {overlays.map((o) => (

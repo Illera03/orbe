@@ -141,11 +141,15 @@ class Column {
     this.y += BAR.height + GAP / 2
     ctx.font = TEXT.small.font
     ctx.fillStyle = text
-    labels.forEach((label, i) => {
+    // De derecha a izquierda: una cifra que rozaría a la siguiente se aparta lo justo.
+    let limit = Infinity
+    for (let i = labels.length - 1; i >= 0; i--) {
       const t = i / (labels.length - 1)
-      ctx.textAlign = t === 0 ? 'left' : t === 1 ? 'right' : 'center'
-      ctx.fillText(label, PAD + t * width, this.y + TEXT.small.line / 2)
-    })
+      const size = ctx.measureText(labels[i]).width
+      const left = Math.min(t * width - (t === 0 ? 0 : t === 1 ? size : size / 2), limit - size)
+      ctx.fillText(labels[i], PAD + left, this.y + TEXT.small.line / 2)
+      limit = left - GAP / 2
+    }
     this.y += TEXT.small.line
   }
 
@@ -284,7 +288,7 @@ export async function exportPng(t: TFunction): Promise<{ blob: Blob; name: strin
   footer(ctx)
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-  if (!blob) throw new Error('El navegador no ha creado la imagen')
+  if (!blob) throw new Error('El navegador no ha creado la imagen', { cause: 'busy' })
   const id = main?.id ?? overlays.map((o) => o.id).join('-')
   const shown = main ? year : overlays.length === 1 ? overlays[0].year : undefined
   return { blob, name: `orbe-${id}${shown == null ? '' : `-${shown}`}.png` }

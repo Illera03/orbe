@@ -54,6 +54,8 @@ export const useOverlayStore = create<OverlayState>()(() => EMPTY)
 export const LIVE = { timeout: 20_000, quickRetry: 3_000, backoff: 15_000 }
 
 const PREFIX = 'overlay-'
+/** Fuente de MapLibre de una capa superpuesta. */
+export const overlaySource = (id: string) => PREFIX + id
 /** Clave de feature-state con el diámetro de la burbuja de cada país. */
 const DIAMETER = 'diameter'
 // Diámetro de punto, lado de icono y grosor de línea, en px, de las capas sin `size`.
@@ -296,7 +298,7 @@ function bubbleYear({ years, latestYear }: IndicatorMeta): number {
 export function attachOverlays(map: MaplibreMap, el: HTMLElement): () => void {
   // En orden de activación.
   let entries: Entry[] = []
-  const sourceId = (entry: Entry) => PREFIX + entry.layer.id
+  const sourceId = (entry: Entry) => overlaySource(entry.layer.id)
   const layerIds = (entry: Entry) => {
     const id = sourceId(entry)
     if (isBubbles(entry.layer) || entry.layer.kind === 'points') return [id]

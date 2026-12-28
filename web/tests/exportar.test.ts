@@ -60,6 +60,7 @@ describe('indicatorCsv', () => {
   it('en inglés cambia los textos y no las cifras, y marca lo no comercial', () => {
     const lines = indicatorCsv({ ...meta, license: { ...meta.license, commercial: false } }, data, countries, 'en', t.en).split('\r\n')
     expect(lines).toContain(`# ${en.source.nonCommercial}`)
+    expect(lines).toContain('# Licence URL: https://example.org/l')
     expect(lines).toContain('iso3,country,year,value')
     expect(lines).toContain('DEU,Germany,2001,1234567.5')
   })
@@ -72,7 +73,7 @@ describe('atribución de la imagen', () => {
   }
 
   it('lleva siempre el mapa base completo, sin HTML, y la literal de cada dato, con lo no comercial marcado', () => {
-    const base = 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors · Natural Earth'
+    const base = 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors (openstreetmap.org/copyright) · Natural Earth'
     expect(attributionLines([], 'es', t.es)).toEqual([base])
     expect(attributionLines([meta, volcanes], 'es', t.es)).toEqual([
       base,

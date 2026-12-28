@@ -116,13 +116,20 @@ function httpUrl(path: string): string {
   return `${location.origin}${import.meta.env.BASE_URL}${path}`
 }
 
+/** Teselas fallidas de cada fuente de un mapa; `null` si no llegó ni su descripción. */
+const failures = new WeakMap<maplibregl.Map, Map<string, { x: number; y: number; z: number }[] | null>>()
+
+/** Si de una fuente a la vista no ha llegado nada porque falló su descarga; si llegó y ahí no hay elementos, no. */
+export const sourceFailed = (map: maplibregl.Map, id: string, sourceLayer: string): boolean =>
+  !!failures.get(map)?.has(id) && !map.querySourceFeatures(id, { sourceLayer }).length
+
 /**
  * MapLibre no vuelve a pedir lo que falló mientras siga a la vista: se repite al volver la red o al acabar de mover el
  * mapa. Sirve para cualquier fuente de teselas. Devuelve la función que lo desconecta.
  */
 export function recoverSources(map: maplibregl.Map): () => void {
-  /** Teselas fallidas de cada fuente; `null` si no llegó ni su descripción. */
   const failed = new Map<string, { x: number; y: number; z: number }[] | null>()
+  failures.set(map, failed)
   const onError = (e: { error: unknown; sourceId?: string; tile?: maplibregl.Tile }) => {
     // Con un oyente, MapLibre deja de escribir los errores en la consola.
     console.error(e.error)

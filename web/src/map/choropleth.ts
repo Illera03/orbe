@@ -153,7 +153,7 @@ export function hoverCountry(a3: string | null): void {
  * Conecta la coropleta al store: pinta `indicatorId`/`year` sin recargar el estilo; al cambiar solo el año interpola
  * desde el año pintado hasta el nuevo en `yearTransitionMs` (salto directo con `prefers-reduced-motion`), lo vuelve a pintar si un cambio
  * de tema lo borra (D32) y publica en `hoveredCountry` el país bajo el puntero. Marca `data-choropleth="<id>:<año>"`
- * en `el` cuando el mapa ya lo ha dibujado, y cuántos países se elevan en `data-extruded` (e2e). Un indicador en burbujas (`overlays.ts`) solo deja aquí la tierra lisa y el
+ * en `el` cuando el mapa ya lo ha dibujado, y cuántos países se elevan en `data-extruded` (e2e), o `data-choropleth-failed` si no llegaron sus datos. Un indicador en burbujas (`overlays.ts`) solo deja aquí la tierra lisa y el
  * rayado donde falta el dato. Devuelve la función que lo desconecta.
  */
 export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => void {
@@ -279,6 +279,7 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
     if (frame) cancelAnimationFrame(frame)
     frame = 0
     delete el.dataset.choropleth
+    delete el.dataset.choroplethFailed
     if (!next || year == null) {
       painted = null
       paint()
@@ -301,6 +302,7 @@ export function attachChoropleth(map: maplibregl.Map, el: HTMLElement): () => vo
       } catch (error) {
         // Sin datos se queda el mapa como estaba; el aviso al usuario es de la interfaz (estado de carga de INT-4).
         console.error(error)
+        if (key === nextKey) el.dataset.choroplethFailed = nextKey
         key = ''
         return
       }

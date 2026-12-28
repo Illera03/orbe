@@ -19,7 +19,7 @@ async function descargar(page: Page, boton: string) {
   return { nombre, datos: readFileSync(await fichero.path()) }
 }
 
-/** Tamaño del PNG y qué parte de él lleva un color vivo (los de la escala; ni el fondo, ni el mar, ni los textos). */
+/** Tamaño del PNG y qué parte de él lleva un color vivo (los de la escala; ni el fondo, ni el mar, ni los textos) y el mar de cada tema. */
 const mirar = (page: Page, datos: Buffer) =>
   page.evaluate(async (base64) => {
     const imagen = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
@@ -30,8 +30,15 @@ const mirar = (page: Page, datos: Buffer) =>
     ctx.drawImage(imagen, 0, 0)
     const { data } = ctx.getImageData(0, 0, imagen.width, imagen.height)
     let vivos = 0
-    for (let i = 0; i < data.length; i += 4) if (Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]) > 60) vivos++
-    return { ancho: imagen.width, alto: imagen.height, vivos: vivos / (data.length / 4) }
+    const mar = { oscuro: 0, claro: 0 }
+    const es = (i: number, rgb: number[]) => rgb.every((c, k) => Math.abs(data[i + k] - c) < 4)
+    for (let i = 0; i < data.length; i += 4) {
+      const [r, g, b] = data.subarray(i, i + 3)
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 60) vivos++
+      if (es(i, [12, 27, 51])) mar.oscuro++
+      if (es(i, [203, 216, 227])) mar.claro++
+    }
+    return { ancho: imagen.width, alto: imagen.height, vivos: vivos / (data.length / 4), mar }
   }, datos.toString('base64'))
 
 test.describe('en escritorio', () => {
@@ -88,11 +95,89 @@ test.describe('en escritorio', () => {
     })
   })
 
+  test('si se cambia de tema y el estilo tarda, espera al mapa del tema nuevo', async ({ page }) => {
+    await page.goto('./?indicador=esperanza-vida&capas=volcanes&cam=0,20,2,0,0')
+    await page.locator('#map[data-idle][data-choropleth]').waitFor(LENTO)
+    await page.route('https://tiles.openfreemap.org/styles/positron', async (r) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      await r.continue()
+    })
+    await page.getByRole('button', { name: es.topbar.themes.light }).click()
+    const { mar } = await mirar(page, (await descargar(page, es.export.image)).datos)
+    expect(mar.oscuro).toBe(0)
+    expect(mar.claro).toBeGreaterThan(10_000)
+  })
+
+  test('solo cita las capas que han cargado, aunque ahí no tengan nada', async ({ page }) => {
+    // En medio del Pacífico, sin ciudades a la vista. Cada capa citada alarga la imagen con su leyenda y su atribución.
+    const alto = async (capas: string) => {
+      await page.goto(`./?indicador=esperanza-vida&capas=${capas}&cam=-130,-40,3,0,0&proyeccion=plano`)
+      return (await mirar(page, (await descargar(page, es.export.image)).datos)).alto
+    }
+    const sinCiudades = await alto('volcanes')
+    expect(await alto('volcanes,ciudades')).toBeGreaterThan(sinCiudades)
+    await page.route('**/data/layers/ciudades.pmtiles', (r) => r.abort())
+    expect(await alto('volcanes,ciudades')).toBe(sinCiudades)
+  })
+
+  test('cambiar de indicador a mitad no repite el fichero ni calla el resultado', async ({ page }) => {
+    const ficheros: string[] = []
+    page.on('download', (d) => ficheros.push(d.suggestedFilename()))
+    await page.route('**/data/indicators/densidad.json', async (r) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+      await r.continue()
+    })
+    await page.goto('./?indicador=esperanza-vida')
+    const boton = page.getByRole('button', { name: es.export.image })
+    const densidad = catalogo.indicators.find((i: { id: string }) => i.id === 'densidad')
+    await expect(boton).toBeVisible()
+    await page.evaluate(
+      ([imagen, indicador]) => {
+        const pulsar = (texto: string) => [...document.querySelectorAll('button')].find((b) => b.textContent!.startsWith(texto))!.click()
+        pulsar(imagen)
+        pulsar(indicador)
+      },
+      [es.export.image, densidad.name.es],
+    )
+    await expect(page.getByText(es.export.working)).toBeVisible()
+    await boton.click({ force: true })
+    const nombre = `orbe-densidad-${densidad.latestYear}.png`
+    await expect(page.getByText(es.export.done.replace('{{name}}', nombre))).toBeVisible(LENTO)
+    await expect(boton).toHaveAttribute('aria-disabled', 'false')
+    // Margen para que llegase otro.
+    await page.waitForTimeout(1500)
+    expect(ficheros).toEqual([nombre])
+  })
+
+  for (const [falta, ruta] of [
+    ['el indicador', '**/data/indicators/esperanza-vida.json'],
+    ['el mapa base', 'https://tiles.openfreemap.org/styles/**'],
+    ['los países', '**/data/geo/countries.pmtiles'],
+  ])
+    test(`sin ${falta}, el PNG dice que faltan datos sin agotar la espera`, async ({ page }) => {
+      await page.route(ruta, (r) => r.abort())
+      await page.goto('./?indicador=esperanza-vida')
+      await page.getByRole('button', { name: es.export.image }).click()
+      await expect(page.getByText(es.export.failed.data)).toBeVisible({ timeout: 10_000 })
+    })
+
+  test('sin WebGL2 dice al momento que no hay mapa', async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string, ...rest: unknown[]) {
+        return id === 'webgl2' ? null : original.call(this, id as '2d', ...(rest as []))
+      } as typeof original
+    })
+    await page.goto('./?indicador=esperanza-vida')
+    await page.getByRole('button', { name: es.export.image }).click()
+    await expect(page.getByText(es.export.failed.map)).toBeVisible({ timeout: 3_000 })
+  })
+
   test('si falla la descarga de los datos, lo dice y se puede repetir', async ({ page }) => {
     await page.route('**/data/geo/countries.json', (r) => r.abort())
     await page.goto('./?indicador=esperanza-vida')
     await page.getByRole('button', { name: es.export.data }).click()
-    await expect(page.getByText(es.export.csvFailed)).toBeVisible(LENTO)
+    await expect(page.getByText(es.export.failed.data)).toBeVisible(LENTO)
     await page.unroute('**/data/geo/countries.json')
     expect((await descargar(page, es.export.data)).nombre).toBe('orbe-esperanza-vida.csv')
   })

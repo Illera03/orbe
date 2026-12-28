@@ -10,7 +10,8 @@ export const attributionLines = (
   language: Language,
   t: TFunction,
 ): string[] => [
-  `${BASE_CREDITS} · Natural Earth`,
+  // La dirección, escrita: en una imagen no hay enlace a la licencia y la guía de OpenStreetMap la pide.
+  `${BASE_CREDITS} (openstreetmap.org/copyright) · Natural Earth`,
   ...sources.map(
     ({ name, license }) =>
       `${name[language]}: ${license.attribution}${license.commercial ? '' : ` (${t('source.nonCommercial')})`}`,

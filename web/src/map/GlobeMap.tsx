@@ -18,7 +18,7 @@ import './globe.css'
 // MapLibre 5+ solo funciona con WebGL2.
 const hasWebGL2 = () => !!document.createElement('canvas').getContext('webgl2')
 
-/** Mapa a pantalla completa de la home. Marca `data-idle` cuando MapLibre ha terminado de pintar `data-choropleth` con la coropleta dibujada y `data-selected` con el país seleccionado y `data-overlays` con las capas superpuestas (e2e y capturas). */
+/** Mapa a pantalla completa de la home. Marca `data-idle` cuando MapLibre ha terminado de pintar `data-choropleth` con la coropleta dibujada y `data-selected` con el país seleccionado y `data-overlays` con las capas superpuestas; `data-map-theme` es el tema ya dibujado y `data-style-failed`, que no llegó el elegido (exportación, e2e y capturas). */
 export function GlobeMap() {
   const { t } = useTranslation()
   const container = useRef<HTMLDivElement>(null)
@@ -39,13 +39,18 @@ export function GlobeMap() {
     if (camera) jumpTo(map, camera)
     else map.setZoom(fitGlobeZoom(el.clientWidth, el.clientHeight, map.getCenter().lat, map.getVerticalFieldOfView()))
     let stopMorph: (() => void) | null = null
+    /** Tema del último estilo que ha llegado: hasta entonces se sigue viendo el anterior. */
+    let arrived: ThemeName | null = null
     const apply = (theme: ThemeName) => {
       stopMorph?.()
       // Sin esto, quien espera a data-idle tras el cambio vería el idle del estilo anterior.
       delete el.dataset.idle
+      delete el.dataset.styleFailed
       el.style.backgroundImage = starsBackground(theme)
       // La proyección se lee al llegar el estilo: así vale también la elegida mientras se descargaba.
       const transformStyle = (_prev: unknown, next: maplibregl.StyleSpecification) => {
+        arrived = theme
+        delete el.dataset.mapTheme
         const s = useAppStore.getState()
         return globeStyle(next, theme, countriesUrl, provincesTiles, s.projection, s.language, isExtruded(s))
       }
@@ -99,6 +104,12 @@ export function GlobeMap() {
         if (s.projection === 'mercator') labels()
       }, from)
     })
+    map.on('error', (e: { error: unknown; sourceId?: string }) => {
+      // Sin fuente y sin que haya llegado el estilo pedido, lo que ha fallado es el estilo.
+      if (!e.sourceId && arrived !== useAppStore.getState().theme) el.dataset.styleFailed = ''
+      // MapLibre solo pide otro fotograma si falla una tesela: sin él, una fuente entera caída dejaría el mapa sin `idle`.
+      if (e.sourceId) map.triggerRepaint()
+    })
     map.on('idle', () => {
       // A mitad de la animación del botón el mapa puede quedarse quieto un fotograma: aún no está listo.
       if (stopMorph) return
@@ -117,6 +128,7 @@ export function GlobeMap() {
       // Límites 1:10m dibujados, para el e2e.
       const limits = map.queryRenderedFeatures({ layers: ['provinces-line', 'borders-line'] })
       el.dataset.limits = ['provinces', 'borders'].map((l) => limits.filter((f) => f.sourceLayer === l).length).join(',')
+      if (arrived) el.dataset.mapTheme = arrived
       el.dataset.idle = ''
     })
     map.on('dataloading', () => delete el.dataset.idle)

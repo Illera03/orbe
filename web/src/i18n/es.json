@@ -121,8 +121,11 @@
     "data": "Datos (CSV)",
     "working": "Preparando el archivo…",
     "done": "Archivo creado: {{name}}",
-    "imageFailed": "No se ha podido crear la imagen. Si el mapa se está moviendo, espera a que se pare y vuelve a intentarlo.",
-    "csvFailed": "No se ha podido crear el archivo de datos. Inténtalo de nuevo.",
+    "failed": {
+      "map": "No hay ningún mapa del que crear la imagen: este navegador no puede mostrarlo.",
+      "busy": "No se ha podido crear la imagen. Espera a que el mapa termine de cargar y vuelve a intentarlo.",
+      "data": "No se ha podido crear el archivo porque faltan datos por cargar. Comprueba la conexión y vuelve a intentarlo."
+    },
     "csv": {
       "indicator": "Indicador",
       "description": "Descripción",
