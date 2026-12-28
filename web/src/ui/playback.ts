@@ -28,3 +28,6 @@ export function play(opts: {
   }, stepMs(opts.speed))
   return () => clearInterval(id)
 }
+
+/** Evento de `window` con el que otra parte de la interfaz pide pausar la reproducción, cuyo estado es del Dock. */
+export const PAUSE_EVENT = 'orbe:pause'

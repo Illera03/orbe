@@ -12,7 +12,7 @@ import { MOBILE } from './catalog'
 import { legendGradient, legendLabels } from './legend'
 import { LayerLegend } from './LayerLegend'
 import { Sizes } from './LayerSymbol'
-import { nextSpeed, play, startYear, stepMs, type Speed } from './playback'
+import { nextSpeed, PAUSE_EVENT, play, startYear, stepMs, type Speed } from './playback'
 import { bubbleRefs, type SizeRef } from './sizeRefs'
 
 /** Lo que el 3D no enseña: lo superpuesto, que oculta, o el propio 3D si el indicador no lo admite. */
@@ -113,11 +113,13 @@ function DockView({ meta }: { meta: IndicatorMeta }) {
     }
     document.addEventListener('visibilitychange', onVisibility)
     addEventListener('popstate', onPopState)
+    addEventListener(PAUSE_EVENT, pause)
     return () => {
       stop()
       setYearTransitionMs(TRANSITION_MS)
       document.removeEventListener('visibilitychange', onVisibility)
       removeEventListener('popstate', onPopState)
+      removeEventListener(PAUSE_EVENT, pause)
     }
   }, [playing, speed, meta, pause, halt])
 

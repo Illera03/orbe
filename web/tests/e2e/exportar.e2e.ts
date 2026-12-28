@@ -69,6 +69,25 @@ test.describe('en escritorio', () => {
       expect(vivos).toBeGreaterThan(0.05)
     })
 
+  test.describe('con las transiciones entre años', () => {
+    test.use({ reducedMotion: 'no-preference' })
+
+    test('durante la reproducción, el PNG la pausa y sale con el año en que se queda', async ({ page }) => {
+      await page.goto('./?indicador=esperanza-vida&anio=1990')
+      await page.locator('#map[data-choropleth]').waitFor(LENTO)
+      const reproducir = page.getByRole('button', { name: es.dock.play })
+      const anio = page.getByRole('slider', { name: es.dock.year })
+      await reproducir.click()
+      await expect(anio).not.toHaveValue('1990')
+      const { nombre } = await descargar(page, es.export.image)
+      await expect(reproducir).toHaveAttribute('aria-pressed', 'false')
+      const parado = await anio.inputValue()
+      expect(Number(parado)).toBeLessThan(2024)
+      expect(nombre).toBe(`orbe-esperanza-vida-${parado}.png`)
+      await expect(page).toHaveURL(new RegExp(`anio=${parado}`))
+    })
+  })
+
   test('si falla la descarga de los datos, lo dice y se puede repetir', async ({ page }) => {
     await page.route('**/data/geo/countries.json', (r) => r.abort())
     await page.goto('./?indicador=esperanza-vida')

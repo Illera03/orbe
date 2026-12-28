@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { IndicatorMeta } from '../state/data'
 import { useAppStore } from '../state/store'
+import { PAUSE_EVENT } from './playback'
 
 /** El enlace se suelta tarde: Safari en iOS aún lo lee mientras pregunta si se descarga. */
 const REVOKE_MS = 60_000
@@ -42,7 +43,11 @@ export function ExportButtons({ meta }: { meta?: IndicatorMeta }) {
   const saveCsv = (indicator: IndicatorMeta) =>
     save(async () => (await import('./export')).exportCsv(indicator, useAppStore.getState().language, t), t('export.csvFailed'))
 
-  const savePng = () => save(async () => (await import('./export')).exportPng(t), t('export.imageFailed'))
+  const savePng = () => {
+    // Al reproducir, el mapa nunca se queda quieto: se exporta el año en que se para.
+    dispatchEvent(new Event(PAUSE_EVENT))
+    return save(async () => (await import('./export')).exportPng(t), t('export.imageFailed'))
+  }
 
   // `aria-disabled` y no `disabled`, que quitaría el foco del botón.
   return (
